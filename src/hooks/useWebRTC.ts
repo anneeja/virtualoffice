@@ -1,0 +1,316 @@
+import { useEffect, useState, useRef, useCallback } from 'react'
+import Peer from 'peerjs'
+import type { MediaConnection } from 'peerjs'
+import type { Player } from './useMultiplayer'
+
+export interface PeerStreamData {
+  peerId: string
+  stream: MediaStream
+  volume: number
+  distance: number
+  isInSameZone: boolean
+  isProximityActive: boolean
+}
+
+export const useWebRTC = (isJoined: boolean) => {
+  const [peerId, setPeerId] = useState<string | null>(null)
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
+  const [isMuted, setIsMuted] = useState(false)
+  const [isVideoOff, setIsVideoOff] = useState(false)
+  const [isScreenSharing, setIsScreenSharing] = useState(false)
+  const [remoteStreams, setRemoteStreams] = useState<Record<string, PeerStreamData>>({})
+
+  const peerRef = useRef<Peer | null>(null)
+  const callsRef = useRef<Map<string, MediaConnection>>(new Map())
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const gainNodesRef = useRef<Map<string, GainNode>>(new Map())
+
+  // Initialize Local Media Stream
+  useEffect(() => {
+    let stream: MediaStream | null = null
+
+    const startMedia = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: true,
+        })
+        setLocalStream(stream)
+      } catch (err) {
+        console.warn('Microphone or Camera access denied or not available. Using fallback dummy stream.', err)
+        // Fallback: create silent canvas stream so video element still mounts
+        const canvas = document.createElement('canvas')
+        canvas.width = 160
+        canvas.height = 120
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.fillStyle = '#2d3748'
+          ctx.fillRect(0, 0, 160, 120)
+        }
+        const dummyStream = canvas.captureStream()
+        setLocalStream(dummyStream)
+      }
+    }
+
+    startMedia()
+
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop())
+      }
+    }
+  }, [])
+
+  // Initialize PeerJS
+  useEffect(() => {
+    if (!isJoined || !localStream) return
+
+    const isDevPort = window.location.port === '3000'
+    const peerHost = window.location.hostname
+    const peerPort = isDevPort
+      ? 3001
+      : Number(window.location.port) || (window.location.protocol === 'https:' ? 443 : 80)
+    const isSecure = window.location.protocol === 'https:'
+
+    const peer = new Peer({
+      host: peerHost,
+      port: peerPort,
+      path: '/peerjs',
+      secure: isSecure,
+    })
+
+    peerRef.current = peer
+
+    peer.on('open', (id) => {
+      console.log('[PeerJS] Registered with Peer ID:', id)
+      setPeerId(id)
+    })
+
+    peer.on('call', (call) => {
+      // Answer incoming call with local stream
+      call.answer(localStream)
+      setupCall(call)
+    })
+
+    peer.on('error', (err) => {
+      console.warn('[PeerJS] Error:', err)
+    })
+
+    return () => {
+      peer.destroy()
+    }
+  }, [isJoined, localStream])
+
+  // Setup Web Audio API Context for Spatial Proximity Audio
+  useEffect(() => {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+    if (AudioContextClass) {
+      audioContextRef.current = new AudioContextClass()
+    }
+    return () => {
+      if (audioContextRef.current) {
+        audioContextRef.current.close()
+      }
+    }
+  }, [])
+
+  const setupCall = useCallback((call: MediaConnection) => {
+    const callerId = call.peer
+    callsRef.current.set(callerId, call)
+
+    call.on('stream', (remoteStream) => {
+      // Attach to Web Audio API Gain Node
+      if (audioContextRef.current && remoteStream.getAudioTracks().length > 0) {
+        try {
+          const source = audioContextRef.current.createMediaStreamSource(remoteStream)
+          const gainNode = audioContextRef.current.createGain()
+          gainNode.gain.value = 1.0
+          source.connect(gainNode)
+          gainNode.connect(audioContextRef.current.destination)
+          gainNodesRef.current.set(callerId, gainNode)
+        } catch (e) {
+          console.warn('Web Audio routing error:', e)
+        }
+      }
+
+      setRemoteStreams((prev) => ({
+        ...prev,
+        [callerId]: {
+          peerId: callerId,
+          stream: remoteStream,
+          volume: 1,
+          distance: 0,
+          isInSameZone: false,
+          isProximityActive: true,
+        },
+      }))
+    })
+
+    call.on('close', () => {
+      callsRef.current.delete(callerId)
+      gainNodesRef.current.delete(callerId)
+      setRemoteStreams((prev) => {
+        const copy = { ...prev }
+        delete copy[callerId]
+        return copy
+      })
+    })
+  }, [])
+
+  // Call a remote peer if not already connected
+  const callPeer = useCallback(
+    (remotePeerId: string) => {
+      if (!peerRef.current || !localStream || callsRef.current.has(remotePeerId)) return
+
+      const call = peerRef.current.call(remotePeerId, localStream)
+      if (call) {
+        setupCall(call)
+      }
+    },
+    [localStream, setupCall]
+  )
+
+  // Calculate Proximity Audio Volume & Zone Isolation
+  const updateProximityAudio = useCallback(
+    (localX: number, localY: number, localZone: string | null, players: Record<string, Player>) => {
+      const PROXIMITY_RADIUS = 180 // Maximum hearing distance in pixels
+
+      for (const [, player] of Object.entries(players)) {
+        if (!player.peerId) continue
+        const remotePeerId = player.peerId
+
+        // Auto call peer if within potential range
+        if (!callsRef.current.has(remotePeerId) && peerRef.current && localStream) {
+          callPeer(remotePeerId)
+        }
+
+        const dx = player.x - localX
+        const dy = player.y - localY
+        const dist = Math.sqrt(dx * dx + dy * dy)
+
+        const isLocalInPrivateRoom = localZone?.includes('Boardroom') || localZone?.includes('Quiet')
+        const isRemoteInPrivateRoom = player.zone?.includes('Boardroom') || player.zone?.includes('Quiet')
+
+        let targetVolume = 0
+        let isSameZone = false
+
+        if (isLocalInPrivateRoom || isRemoteInPrivateRoom) {
+          // If in private meeting room: must be in the exact same room
+          if (localZone === player.zone) {
+            targetVolume = 1.0 // crystal clear
+            isSameZone = true
+          } else {
+            targetVolume = 0.0 // soundproof glass wall!
+          }
+        } else {
+          // Common Area / Open Workspace: distance-based linear attenuation
+          if (dist <= PROXIMITY_RADIUS) {
+            targetVolume = Math.max(0, 1 - dist / PROXIMITY_RADIUS)
+          } else {
+            targetVolume = 0.0
+          }
+        }
+
+        // Apply gain smoothly to Web Audio Node
+        const gainNode = gainNodesRef.current.get(remotePeerId)
+        if (gainNode && audioContextRef.current) {
+          gainNode.gain.setTargetAtTime(targetVolume, audioContextRef.current.currentTime, 0.05)
+        }
+
+        // Update state for UI video bubble visibility
+        setRemoteStreams((prev) => {
+          if (!prev[remotePeerId]) return prev
+          return {
+            ...prev,
+            [remotePeerId]: {
+              ...prev[remotePeerId],
+              volume: targetVolume,
+              distance: Math.round(dist),
+              isInSameZone: isSameZone,
+              isProximityActive: targetVolume > 0.05,
+            },
+          }
+        })
+      }
+    },
+    [callPeer, localStream]
+  )
+
+  // Toggle Microphone
+  const toggleMute = useCallback(() => {
+    if (localStream) {
+      localStream.getAudioTracks().forEach((track) => {
+        track.enabled = !track.enabled
+      })
+      setIsMuted((prev) => !prev)
+    }
+  }, [localStream])
+
+  // Toggle Camera
+  const toggleVideo = useCallback(() => {
+    if (localStream) {
+      localStream.getVideoTracks().forEach((track) => {
+        track.enabled = !track.enabled
+      })
+      setIsVideoOff((prev) => !prev)
+    }
+  }, [localStream])
+
+  // Screen Sharing
+  const toggleScreenShare = useCallback(async () => {
+    if (isScreenSharing) {
+      // Revert to camera
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+        const videoTrack = camStream.getVideoTracks()[0]
+
+        // Replace track on all active peer connections
+        callsRef.current.forEach((call) => {
+          const sender = (call as any).peerConnection?.getSenders()?.find((s: any) => s.track?.kind === 'video')
+          if (sender) {
+            sender.replaceTrack(videoTrack)
+          }
+        })
+
+        setLocalStream(camStream)
+        setIsScreenSharing(false)
+      } catch (err) {
+        console.warn('Failed to revert camera', err)
+      }
+    } else {
+      // Start screen sharing
+      try {
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true })
+        const screenTrack = screenStream.getVideoTracks()[0]
+
+        callsRef.current.forEach((call) => {
+          const sender = (call as any).peerConnection?.getSenders()?.find((s: any) => s.track?.kind === 'video')
+          if (sender) {
+            sender.replaceTrack(screenTrack)
+          }
+        })
+
+        screenTrack.onended = () => {
+          toggleScreenShare()
+        }
+
+        setIsScreenSharing(true)
+      } catch (err) {
+        console.warn('Screen share canceled or failed', err)
+      }
+    }
+  }, [isScreenSharing])
+
+  return {
+    peerId,
+    localStream,
+    isMuted,
+    isVideoOff,
+    isScreenSharing,
+    remoteStreams,
+    toggleMute,
+    toggleVideo,
+    toggleScreenShare,
+    updateProximityAudio,
+  }
+}
