@@ -8,7 +8,8 @@ interface LobbyModalProps {
 
 export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
   const [name, setName] = useState('')
-  const [selectedAvatar, setSelectedAvatar] = useState('char1')
+  const [selectedAvatar, setSelectedAvatar] = useState('pet-kitten')
+  const [avatarFilter, setAvatarFilter] = useState<'all' | 'pet' | 'manga'>('all')
 
   const previews = useMemo(() => {
     const map: Record<string, string> = {}
@@ -17,6 +18,15 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
     }
     return map
   }, [])
+
+  const filteredAvatars = useMemo(
+    () =>
+      AVATAR_STYLES.filter((av) => {
+        const cat = av.category || 'manga'
+        return avatarFilter === 'all' || cat === avatarFilter
+      }),
+    [avatarFilter]
+  )
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault()
@@ -61,13 +71,36 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
             />
           </div>
 
-          {/* Pixel Avatar Selector */}
+          {/* Avatar Selector (Manga Cast & Codex Pets) */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Choose Avatar
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
-              {AVATAR_STYLES.map((av) => (
+            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Choose Character ({AVATAR_STYLES.length})
+              </label>
+              <div className="flex items-center gap-1">
+                {[
+                  { id: 'all' as const, label: '✨ All' },
+                  { id: 'pet' as const, label: '🐾 Codex Pets' },
+                  { id: 'manga' as const, label: '🎨 Manga' },
+                ].map((tab) => (
+                  <button
+                    type="button"
+                    key={tab.id}
+                    onClick={() => setAvatarFilter(tab.id)}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition cursor-pointer ${
+                      avatarFilter === tab.id
+                        ? 'bg-indigo-600 text-white border-indigo-400'
+                        : 'bg-slate-800/80 text-slate-400 border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+              {filteredAvatars.map((av) => (
                 <button
                   type="button"
                   key={av.id}

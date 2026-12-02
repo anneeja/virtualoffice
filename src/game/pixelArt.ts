@@ -1,10 +1,22 @@
 export type HairStyle = 'spiky' | 'bob' | 'messy' | 'long' | 'twintails' | 'cool'
 export type OutfitStyle = 'blazer' | 'cardigan' | 'hoodie' | 'coat' | 'ribbon' | 'jacket'
+export type AvatarCategory = 'manga' | 'pet'
+export type PetVariant =
+  | 'kitten'
+  | 'shiba'
+  | 'fox'
+  | 'otter'
+  | 'slime'
+  | 'dragon'
+  | 'bot'
+  | 'calico'
 
 export interface AvatarStyle {
   id: string
   name: string
   role: string
+  category?: AvatarCategory
+  petVariant?: PetVariant
   badgeColor: string
   skin: string
   skinShadow: string
@@ -156,6 +168,199 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     shoes: '#0891b2',
     accessory: 'scarf',
     accessoryColor: '#e11d48',
+  },
+  // Codex Pets Roster (inspired by codexpets.app)
+  {
+    id: 'pet-kitten',
+    name: 'Jiji (Codex Cat)',
+    role: '🐈‍⬛ Coding Kitten',
+    category: 'pet',
+    petVariant: 'kitten',
+    badgeColor: '#f59e0b',
+    skin: '#27272a',
+    skinShadow: '#18181b',
+    hair: '#3f3f46',
+    hairShadow: '#18181b',
+    hairHighlight: '#f472b6',
+    eyeColor: '#fbbf24',
+    eyeDark: '#b45309',
+    hairStyle: 'spiky',
+    outfitStyle: 'hoodie',
+    shirt: '#27272a',
+    shirtShadow: '#18181b',
+    accent: '#ef4444',
+    pants: '#18181b',
+    shoes: '#f472b6',
+    accessory: 'scarf',
+    accessoryColor: '#ef4444',
+  },
+  {
+    id: 'pet-shiba',
+    name: 'Mochi (Shiba)',
+    role: '🐶 Shiba Dev',
+    category: 'pet',
+    petVariant: 'shiba',
+    badgeColor: '#ea580c',
+    skin: '#f59e0b',
+    skinShadow: '#d97706',
+    hair: '#fef3c7',
+    hairShadow: '#fde68a',
+    hairHighlight: '#ffffff',
+    eyeColor: '#3b82f6',
+    eyeDark: '#1e293b',
+    hairStyle: 'spiky',
+    outfitStyle: 'hoodie',
+    shirt: '#f59e0b',
+    shirtShadow: '#d97706',
+    accent: '#ef4444',
+    pants: '#fef3c7',
+    shoes: '#d97706',
+    accessory: 'scarf',
+    accessoryColor: '#dc2626',
+  },
+  {
+    id: 'pet-fox',
+    name: 'Tsubaki (Kitsune)',
+    role: '🦊 Spirit Fox',
+    category: 'pet',
+    petVariant: 'fox',
+    badgeColor: '#fb7185',
+    skin: '#fff7ed',
+    skinShadow: '#fed7aa',
+    hair: '#f8fafc',
+    hairShadow: '#e2e8f0',
+    hairHighlight: '#f43f5e',
+    eyeColor: '#ec4899',
+    eyeDark: '#831843',
+    hairStyle: 'bob',
+    outfitStyle: 'ribbon',
+    shirt: '#f8fafc',
+    shirtShadow: '#cbd5e1',
+    accent: '#e11d48',
+    pants: '#e2e8f0',
+    shoes: '#e11d48',
+    accessory: 'clip',
+    accessoryColor: '#f43f5e',
+  },
+  {
+    id: 'pet-otter',
+    name: 'Boba (Otter)',
+    role: '🧋 Boba Otter',
+    category: 'pet',
+    petVariant: 'otter',
+    badgeColor: '#b45309',
+    skin: '#a16207',
+    skinShadow: '#78350f',
+    hair: '#fef3c7',
+    hairShadow: '#fde68a',
+    hairHighlight: '#f472b6',
+    eyeColor: '#0f172a',
+    eyeDark: '#020617',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#92400e',
+    shirtShadow: '#78350f',
+    accent: '#f472b6',
+    pants: '#78350f',
+    shoes: '#451a03',
+    accessory: 'star',
+    accessoryColor: '#f472b6',
+  },
+  {
+    id: 'pet-slime',
+    name: 'Rimuru (Slime)',
+    role: '💧 Sage Slime',
+    category: 'pet',
+    petVariant: 'slime',
+    badgeColor: '#06b6d4',
+    skin: '#38bdf8',
+    skinShadow: '#0284c7',
+    hair: '#7dd3fc',
+    hairShadow: '#0369a1',
+    hairHighlight: '#e0f2fe',
+    eyeColor: '#fde047',
+    eyeDark: '#ca8a04',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#38bdf8',
+    shirtShadow: '#0284c7',
+    accent: '#fde047',
+    pants: '#0284c7',
+    shoes: '#0369a1',
+    accessory: 'star',
+    accessoryColor: '#facc15',
+  },
+  {
+    id: 'pet-dragon',
+    name: 'Pyro (Dragon)',
+    role: '🐉 Diff Dragon',
+    category: 'pet',
+    petVariant: 'dragon',
+    badgeColor: '#10b981',
+    skin: '#10b981',
+    skinShadow: '#047857',
+    hair: '#a7f3d0',
+    hairShadow: '#065f46',
+    hairHighlight: '#fde047',
+    eyeColor: '#f97316',
+    eyeDark: '#9a3412',
+    hairStyle: 'spiky',
+    outfitStyle: 'jacket',
+    shirt: '#10b981',
+    shirtShadow: '#047857',
+    accent: '#fbbf24',
+    pants: '#065f46',
+    shoes: '#fbbf24',
+    accessory: 'badge',
+    accessoryColor: '#fbbf24',
+  },
+  {
+    id: 'pet-bot',
+    name: 'Tasky (Codex Bot)',
+    role: '🤖 AI Helper Bot',
+    category: 'pet',
+    petVariant: 'bot',
+    badgeColor: '#6366f1',
+    skin: '#f8fafc',
+    skinShadow: '#cbd5e1',
+    hair: '#0f172a',
+    hairShadow: '#020617',
+    hairHighlight: '#22d3ee',
+    eyeColor: '#22d3ee',
+    eyeDark: '#0891b2',
+    hairStyle: 'cool',
+    outfitStyle: 'jacket',
+    shirt: '#e2e8f0',
+    shirtShadow: '#94a3b8',
+    accent: '#22d3ee',
+    pants: '#475569',
+    shoes: '#0f172a',
+    accessory: 'badge',
+    accessoryColor: '#22d3ee',
+  },
+  {
+    id: 'pet-calico',
+    name: 'Nyanko (Lucky Cat)',
+    role: '🐱 Fortune Neko',
+    category: 'pet',
+    petVariant: 'calico',
+    badgeColor: '#f43f5e',
+    skin: '#fffbeb',
+    skinShadow: '#fde68a',
+    hair: '#ea580c',
+    hairShadow: '#1e293b',
+    hairHighlight: '#facc15',
+    eyeColor: '#f59e0b',
+    eyeDark: '#92400e',
+    hairStyle: 'bob',
+    outfitStyle: 'ribbon',
+    shirt: '#fffbeb',
+    shirtShadow: '#fef3c7',
+    accent: '#dc2626',
+    pants: '#fde68a',
+    shoes: '#ea580c',
+    accessory: 'scarf',
+    accessoryColor: '#dc2626',
   },
 ]
 
@@ -328,7 +533,7 @@ function drawBackHair(
 }
 
 /**
- * Draws a crisp Anime / Manga Chibi character onto a 64x80 HTMLCanvasElement.
+ * Draws a crisp Anime / Manga Chibi character or Codex Pet onto a 64x80 HTMLCanvasElement.
  */
 export function drawCharacterToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -340,6 +545,11 @@ export function drawCharacterToCanvas(
   ctx.clearRect(0, 0, 64, 80)
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
+
+  if (av.petVariant) {
+    drawPetToCanvas(ctx, av, dir, state, frame)
+    return
+  }
 
   const isWalking = state === 'walk'
   const bobY = isWalking ? (frame % 2 === 0 ? -2.4 : 0.6) : frame === 1 ? 0.9 : 0
@@ -843,6 +1053,347 @@ function drawFrontMangaHairDown(
   ctx.beginPath()
   ctx.arc(cx + 2, cy - 5.5, 9.2, Math.PI * 1.66, Math.PI * 1.84)
   ctx.stroke()
+}
+
+function drawPetToCanvas(
+  ctx: CanvasRenderingContext2D,
+  av: AvatarStyle,
+  dir: Direction,
+  state: 'idle' | 'walk',
+  frame: number
+) {
+  const variant = av.petVariant || 'kitten'
+  const isWalking = state === 'walk'
+  const isBlinking = !isWalking && frame === 2
+  const hop = isWalking ? (frame % 2 === 0 ? -3.4 : 0.6) : frame === 1 ? 0.8 : 0
+  const tailWag = isWalking ? (frame === 0 ? -4 : frame === 2 ? 4 : 0) : frame === 1 ? 2 : 0
+  const pawStep = isWalking ? (frame === 0 ? -2.8 : frame === 2 ? 2.8 : 0) : 0
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+  ctx.beginPath()
+  ctx.ellipse(32, 74, isWalking && frame % 2 === 0 ? 13 : 16, 4.8, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  const cx = 32
+  const cy = 47 + hop
+
+  // 1. Sage Slime (bouncy translucent cyan chibi slime + floating golden ring)
+  if (variant === 'slime') {
+    const squashX = isWalking && frame % 2 === 1 ? 1.09 : 1
+    const squashY = isWalking && frame % 2 === 1 ? 0.91 : 1
+    const rx = 20 * squashX
+    const ry = 18 * squashY
+
+    // Floating golden Sage halo
+    ctx.strokeStyle = '#fde047'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.ellipse(cx, cy - ry - 7, 13, 3.6, 0, 0, Math.PI * 2)
+    ctx.stroke()
+
+    // Squishy slime dome
+    const grad = ctx.createRadialGradient(cx - 5, cy - 8, 3, cx, cy, 24)
+    grad.addColorStop(0, '#bae6fd')
+    grad.addColorStop(0.55, '#38bdf8')
+    grad.addColorStop(1, '#0284c7')
+    ctx.fillStyle = grad
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(cx - rx, cy + 12)
+    ctx.bezierCurveTo(cx - rx - 1, cy - ry, cx + rx + 1, cy - ry, cx + rx, cy + 12)
+    ctx.quadraticCurveTo(cx, cy + 17, cx - rx, cy + 12)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Gloss shine
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'
+    ctx.beginPath()
+    ctx.ellipse(cx - 8, cy - 8, 5, 2.4, -0.4, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (dir !== 'up') {
+      const shiftX = dir === 'left' ? -5 : dir === 'right' ? 5 : 0
+      drawAnimeEye(ctx, cx - 6 + shiftX, cy + 1, av, isBlinking, 0.85)
+      drawAnimeEye(ctx, cx + 6 + shiftX, cy + 1, av, isBlinking, 0.85)
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(cx + shiftX, cy + 6.5, 2.4, 0.15 * Math.PI, 0.85 * Math.PI)
+      ctx.stroke()
+    }
+    return
+  }
+
+  // 2. Codex Bot / Tasky (floating mini AI robot with glowing LED visor & antenna)
+  if (variant === 'bot') {
+    // Antenna
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(cx, cy - 23)
+    ctx.lineTo(cx, cy - 30)
+    ctx.stroke()
+    ctx.fillStyle = '#22d3ee'
+    ctx.beginPath()
+    ctx.arc(cx, cy - 31, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    // Little stubby hover body
+    roundRect(ctx, cx - 12, cy + 4, 24, 15, 7, '#e2e8f0', INK, 1.7)
+    roundRect(ctx, cx - 5, cy + 8, 10, 6, 3, '#22d3ee', INK, 1.2)
+    // Arms
+    roundRect(ctx, cx - 17, cy + 6 + pawStep * 0.6, 5, 10, 2.5, '#cbd5e1', INK, 1.4)
+    roundRect(ctx, cx + 12, cy + 6 - pawStep * 0.6, 5, 10, 2.5, '#cbd5e1', INK, 1.4)
+
+    // Rounded TV/Helmet head
+    roundRect(ctx, cx - 16, cy - 23, 32, 27, 10, '#f8fafc', INK, 1.8)
+    // Ear pods
+    roundRect(ctx, cx - 19, cy - 14, 4, 10, 2, '#22d3ee', INK, 1.3)
+    roundRect(ctx, cx + 15, cy - 14, 4, 10, 2, '#22d3ee', INK, 1.3)
+
+    if (dir !== 'up') {
+      const shiftX = dir === 'left' ? -3.5 : dir === 'right' ? 3.5 : 0
+      roundRect(ctx, cx - 12 + shiftX * 0.4, cy - 19, 24, 18, 6, '#0f172a')
+      ctx.strokeStyle = '#22d3ee'
+      ctx.fillStyle = '#22d3ee'
+      ctx.lineWidth = 2.2
+      ctx.lineCap = 'round'
+      if (isBlinking) {
+        // Happy ^ ^ eyes
+        for (const ex of [cx - 5.5 + shiftX, cx + 5.5 + shiftX]) {
+          ctx.beginPath()
+          ctx.arc(ex, cy - 9.5, 3, Math.PI * 1.1, Math.PI * 1.9)
+          ctx.stroke()
+        }
+      } else {
+        for (const ex of [cx - 5.5 + shiftX, cx + 5.5 + shiftX]) {
+          ctx.beginPath()
+          ctx.ellipse(ex, cy - 10, 2.3, 3.2, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      // Mini smile
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(cx + shiftX, cy - 5, 2.2, 0.1 * Math.PI, 0.9 * Math.PI)
+      ctx.stroke()
+    }
+    return
+  }
+
+  // 3. Cute Chibi Animal Companions (kitten, shiba, fox, otter, dragon, calico)
+  // Tail & optional dragon wings behind body
+  if (dir !== 'up') {
+    if (variant === 'dragon') {
+      const flap = isWalking && frame % 2 === 0 ? -4 : 0
+      ctx.fillStyle = '#fbbf24'
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.5
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(cx + side * 10, cy + 4)
+        ctx.lineTo(cx + side * 23, cy - 6 + flap)
+        ctx.lineTo(cx + side * 19, cy + 10 + flap)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+      }
+    }
+
+    // Swishing tail behind right/left side
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.6
+    ctx.fillStyle = variant === 'fox' ? '#fff7ed' : av.skin
+    ctx.beginPath()
+    if (variant === 'fox') {
+      // Fluffy kitsune tail with crimson tip
+      ctx.ellipse(cx + (dir === 'left' ? 14 : -14), cy + 12 + tailWag * 0.5, 9, 6, -0.4, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    } else if (variant === 'shiba') {
+      // Curly Shiba tail
+      ctx.arc(cx + (dir === 'left' ? 13 : -13), cy + 9 + tailWag * 0.4, 6.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    } else {
+      ctx.moveTo(cx + 9, cy + 15)
+      ctx.quadraticCurveTo(cx + 22, cy + 10 + tailWag, cx + 19, cy - 1 + tailWag)
+      ctx.quadraticCurveTo(cx + 15, cy + 10 + tailWag, cx + 8, cy + 11)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      if (variant === 'dragon') {
+        ctx.fillStyle = '#f97316'
+        ctx.beginPath()
+        ctx.arc(cx + 19, cy - 2 + tailWag, 3.6, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  }
+
+  // Cute stubby body & paws
+  roundRect(ctx, cx - 11.5, cy + 2, 23, 18, 9, av.skin, INK, 1.7)
+  // Cream tummy patch for Shiba, Otter, Dragon, Calico
+  if (variant !== 'kitten') {
+    ctx.fillStyle = variant === 'dragon' ? '#fde68a' : '#fffbeb'
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + 12, 6.5, 6.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Feet
+  roundRect(ctx, cx - 10, cy + 16 + pawStep, 7.5, 6.5, 3.2, av.skinShadow, INK, 1.5)
+  roundRect(ctx, cx + 2.5, cy + 16 - pawStep, 7.5, 6.5, 3.2, av.skinShadow, INK, 1.5)
+
+  // Boba Otter holds a cute boba cup!
+  if (variant === 'otter' && dir !== 'up') {
+    roundRect(ctx, cx - 5, cy + 6, 10, 11, 3, '#fbcfe8', INK, 1.3)
+    ctx.fillStyle = '#78350f'
+    ctx.fillRect(cx - 4, cy + 13, 8, 3)
+    ctx.strokeStyle = '#be185d'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(cx + 1, cy + 6)
+    ctx.lineTo(cx + 2, cy + 2)
+    ctx.stroke()
+  }
+
+  // Collar / Bandana / Bell
+  if (variant === 'shiba' || variant === 'calico' || variant === 'kitten' || variant === 'fox') {
+    roundRect(ctx, cx - 10.5, cy + 1, 21, 5, 2.5, av.accent, INK, 1.3)
+    if (variant === 'calico' || variant === 'kitten') {
+      ctx.fillStyle = '#facc15'
+      ctx.beginPath()
+      ctx.arc(cx, cy + 6, 2.8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.1
+      ctx.stroke()
+    }
+  }
+
+  // Chibi Pet Head
+  const headY = cy - 13
+  // Ears / Horns
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.6
+  if (variant === 'otter') {
+    for (const sx of [-12, 12]) {
+      ctx.fillStyle = av.skin
+      ctx.beginPath()
+      ctx.arc(cx + sx, headY - 9, 4.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+  } else if (variant === 'dragon') {
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#fbbf24'
+      ctx.beginPath()
+      ctx.moveTo(cx + side * 6, headY - 12)
+      ctx.lineTo(cx + side * 12, headY - 22)
+      ctx.lineTo(cx + side * 13, headY - 9)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+  } else {
+    // Pointed cat / shiba / fox ears
+    for (const side of [-1, 1]) {
+      ctx.fillStyle =
+        variant === 'calico'
+          ? side === -1
+            ? '#ea580c'
+            : '#1e293b'
+          : av.skin
+      ctx.beginPath()
+      ctx.moveTo(cx + side * 4, headY - 12)
+      ctx.lineTo(cx + side * 14, headY - 23)
+      ctx.lineTo(cx + side * 15, headY - 6)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      // Inner ear
+      ctx.fillStyle = variant === 'fox' ? '#fb7185' : '#fbcfe8'
+      ctx.beginPath()
+      ctx.moveTo(cx + side * 7, headY - 12)
+      ctx.lineTo(cx + side * 12.5, headY - 19)
+      ctx.lineTo(cx + side * 13, headY - 9)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+
+  // Main rounded chibi pet head
+  ctx.fillStyle = av.skin
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.ellipse(cx, headY, 15.5, 13.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // Markings (Shiba white cheeks, Calico patch, Fox cheek tufts)
+  if (variant === 'shiba' && dir !== 'up') {
+    ctx.fillStyle = '#fffbeb'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY + 5, 13, 8, 0, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (variant === 'calico') {
+    ctx.fillStyle = '#ea580c'
+    ctx.beginPath()
+    ctx.arc(cx - 8, headY - 7, 5.5, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (variant === 'otter' && dir !== 'up') {
+    ctx.fillStyle = '#fef3c7'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY + 3.5, 11, 7.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  if (dir === 'up') {
+    // Back of head + tail visible at center-bottom
+    ctx.fillStyle = variant === 'fox' ? '#f43f5e' : av.skinShadow
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + 12 + tailWag * 0.4, 7.5, 6, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    return
+  }
+
+  // Face details (eyes, cute nose, :3 mouth, blush)
+  const shiftX = dir === 'left' ? -4 : dir === 'right' ? 4 : 0
+  drawAnimeEye(ctx, cx - 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
+  drawAnimeEye(ctx, cx + 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
+
+  // Soft cheek blush
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.4)'
+  ctx.beginPath()
+  ctx.ellipse(cx - 10 + shiftX, headY + 4, 2.8, 1.5, 0, 0, Math.PI * 2)
+  ctx.ellipse(cx + 10 + shiftX, headY + 4, 2.8, 1.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Cute tiny pet nose & :3 mouth
+  ctx.fillStyle = variant === 'kitten' ? '#f472b6' : '#1e293b'
+  ctx.beginPath()
+  ctx.arc(cx + shiftX, headY + 3.2, 1.7, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.3
+  ctx.beginPath()
+  ctx.arc(cx - 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
+  ctx.arc(cx + 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
+  ctx.stroke()
+
+  if (variant === 'fox' && av.accessory === 'clip') {
+    roundRect(ctx, cx + 6, headY - 11, 6, 3.2, 1.5, '#f43f5e', INK, 1)
+  }
 }
 
 /**
