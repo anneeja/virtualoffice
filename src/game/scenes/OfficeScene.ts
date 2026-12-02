@@ -47,7 +47,7 @@ interface DeskEntity {
   id: string
   x: number
   y: number
-  baseSprite: Phaser.Physics.Arcade.Image
+  baseSprite: Phaser.Physics.Arcade.Image | Phaser.Physics.Arcade.Sprite
   accSprite: Phaser.GameObjects.Image
   ownerText: Phaser.GameObjects.Text
   promptText: Phaser.GameObjects.Text
@@ -133,13 +133,14 @@ export class OfficeScene extends Phaser.Scene {
   private boardroomTile!: Phaser.GameObjects.TileSprite
   private quietTile!: Phaser.GameObjects.TileSprite
   private loungeTile!: Phaser.GameObjects.TileSprite
-  private wallSprites: Phaser.Physics.Arcade.Image[] = []
+  private wallSprites: Array<Phaser.Physics.Arcade.Image | Phaser.Physics.Arcade.Sprite> = []
 
   // Decorate mode state
   private decorTool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null = null
   private ghostSprite: Phaser.GameObjects.Image | null = null
   private ghostRing: Phaser.GameObjects.Arc | null = null
   private festiveTimer: Phaser.Time.TimerEvent | null = null
+  private decorFxTimer: Phaser.Time.TimerEvent | null = null
 
   private activeStationId: string | null = null
   private activeDeskId: string | null = null
@@ -196,6 +197,7 @@ export class OfficeScene extends Phaser.Scene {
     this.cameras.main.setZoom(this.targetZoom)
 
     this.setupEventListeners()
+    this.startDecorAmbientFx()
 
     EventBus.emit('scene-ready', this)
     EventBus.emit('request-players-sync')
@@ -362,16 +364,115 @@ export class OfficeScene extends Phaser.Scene {
     })
   }
 
-  private createObstacle(x: number, y: number, texture: string) {
-    const obj = this.obstacles.create(x, y, texture) as Phaser.Physics.Arcade.Image
+  private createObstacle(x: number, y: number, texture: string): Phaser.Physics.Arcade.Image | Phaser.Physics.Arcade.Sprite {
+    const animKey = `anim-${texture}`
+    const obj = this.anims.exists(animKey)
+      ? (this.physics.add.staticSprite(x, y, texture) as Phaser.Physics.Arcade.Sprite)
+      : (this.obstacles.create(x, y, texture) as Phaser.Physics.Arcade.Image)
     obj.setScale(0.5)
     obj.setDepth(100 + Math.round(y / 10))
+    if (this.anims.exists(animKey) && 'play' in obj) {
+      ;(obj as Phaser.Physics.Arcade.Sprite).play(animKey)
+      this.obstacles.add(obj)
+    }
     obj.refreshBody()
     if (texture === 'furniture-plant' && obj.body) {
       const staticBody = obj.body as Phaser.Physics.Arcade.StaticBody
       staticBody.setSize(18, 16, true)
     }
     return obj
+  }
+
+  private startDecorAmbientFx() {
+    if (this.decorFxTimer) this.decorFxTimer.destroy()
+    let tick = 0
+    this.decorFxTimer = this.time.addEvent({
+      delay: 520,
+      loop: true,
+      callback: () => {
+        tick++
+        const view = this.cameras.main?.worldView
+        if (!view || view.width === 0) return
+
+        for (const entity of this.customItems.values()) {
+          const { x, y, type } = entity.data
+          if (x < view.x - 60 || x > view.right + 60 || y < view.y - 60 || y > view.bottom + 60) {
+            continue
+          }
+
+          if (type === 'furniture-fireplace') {
+            const color = Math.random() < 0.55 ? 0xf97316 : 0xfde047
+            const ember = this.add
+              .circle(x + Phaser.Math.Between(-10, 10), y + 8, Phaser.Math.FloatBetween(1.4, 2.5), color, 0.9)
+              .setDepth(entity.sprite.depth + 2)
+            this.tweens.add({
+              targets: ember,
+              x: ember.x + Phaser.Math.Between(-8, 8),
+              y: y - Phaser.Math.Between(12, 24),
+              alpha: 0,
+              scale: 0.4,
+              duration: 750,
+              ease: 'Sine.easeOut',
+              onComplete: () => ember.destroy(),
+            })
+          } else if (type === 'furniture-sakura-tree' && tick % 2 === 0) {
+            const petal = this.add
+              .ellipse(x + Phaser.Math.Between(-14, 14), y - 16, 4, 2.5, 0xf9a8d4, 0.9)
+              .setDepth(entity.sprite.depth + 2)
+            this.tweens.add({
+              targets: petal,
+              x: petal.x + Phaser.Math.Between(-18, 18),
+              y: y + 18,
+              angle: Phaser.Math.Between(-120, 120),
+              alpha: 0,
+              duration: 1500,
+              ease: 'Sine.easeInOut',
+              onComplete: () => petal.destroy(),
+            })
+          } else if (type === 'furniture-cat' && tick % 4 === 0) {
+            const zzz = this.add
+              .text(x + 8, y - 10, '💤', { fontSize: '10px' })
+              .setOrigin(0.5)
+              .setDepth(entity.sprite.depth + 2)
+            this.tweens.add({
+              targets: zzz,
+              y: y - 26,
+              alpha: 0,
+              duration: 1200,
+              ease: 'Sine.easeOut',
+              onComplete: () => zzz.destroy(),
+            })
+          } else if (type === 'furniture-xmas-tree' && tick % 3 === 0) {
+            const glint = this.add
+              .text(x + Phaser.Math.Between(-14, 14), y + Phaser.Math.Between(-22, 6), '✦', {
+                fontSize: '9px',
+                color: '#fef08a',
+              })
+              .setOrigin(0.5)
+              .setDepth(entity.sprite.depth + 2)
+            this.tweens.add({
+              targets: glint,
+              scale: 1.5,
+              alpha: 0,
+              duration: 650,
+              onComplete: () => glint.destroy(),
+            })
+          } else if (type === 'furniture-disco-ball' && tick % 2 === 0) {
+            const dotColor = Phaser.Utils.Array.GetRandom([0x38bdf8, 0xf472b6, 0xfacc15])
+            const glint = this.add
+              .circle(x + Phaser.Math.Between(-18, 18), y + Phaser.Math.Between(-4, 18), 2.2, dotColor, 0.8)
+              .setDepth(entity.sprite.depth + 1)
+            this.tweens.add({
+              targets: glint,
+              alpha: 0,
+              scale: 1.8,
+              duration: 500,
+              onComplete: () => glint.destroy(),
+            })
+          }
+        }
+      },
+    })
   }
 
   private createOuterWalls(width: number, height: number) {
@@ -844,7 +945,11 @@ export class OfficeScene extends Phaser.Scene {
       const isWalkable = catalogDef?.isWalkable ?? false
 
       if (isWalkable) {
-        const sp = this.add.image(item.x, item.y, item.type).setScale(0.5)
+        const animKey = `anim-${item.type}`
+        const sp = this.anims.exists(animKey)
+          ? this.add.sprite(item.x, item.y, item.type).play(animKey)
+          : this.add.image(item.x, item.y, item.type)
+        sp.setScale(0.5)
         sp.setDepth(catalogDef?.isRug ? 3 : 10)
         this.customItems.set(item.id, { data: item, sprite: sp, isObstacle: false })
       } else {
@@ -941,6 +1046,10 @@ export class OfficeScene extends Phaser.Scene {
     if (this.festiveTimer) {
       this.festiveTimer.destroy()
       this.festiveTimer = null
+    }
+    if (this.decorFxTimer) {
+      this.decorFxTimer.destroy()
+      this.decorFxTimer = null
     }
   }
 

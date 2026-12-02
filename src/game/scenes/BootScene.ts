@@ -465,92 +465,149 @@ export class BootScene extends Phaser.Scene {
       }
     })
 
-    // Warm Glowing Floor Lamp (64x88 @2x)
-    this.makeCanvas('furniture-lamp', 64, 88, (ctx) => {
-      // Warm ambient light pool
-      const glow = ctx.createRadialGradient(32, 30, 4, 32, 30, 30)
-      glow.addColorStop(0, 'rgba(253, 224, 71, 0.45)')
-      glow.addColorStop(1, 'rgba(253, 224, 71, 0)')
-      ctx.fillStyle = glow
-      ctx.fillRect(0, 0, 64, 88)
+    // Warm Glowing Floor Lamp (2 animated frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-lamp' : 'furniture-lamp-1'
+      this.makeCanvas(key, 64, 88, (ctx) => {
+        const glow = ctx.createRadialGradient(32, 30, 4, 32, 30, f === 0 ? 29 : 33)
+        glow.addColorStop(0, f === 0 ? 'rgba(253, 224, 71, 0.45)' : 'rgba(253, 224, 71, 0.62)')
+        glow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+        ctx.fillStyle = glow
+        ctx.fillRect(0, 0, 64, 88)
 
-      // Base & stem
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)'
-      ctx.beginPath()
-      ctx.ellipse(32, 76, 13, 5, 0, 0, Math.PI * 2)
-      ctx.fill()
-      this.rr(ctx, 22, 70, 20, 8, 4, '#334155', '#0f172a', 1.5)
-      this.rr(ctx, 30, 34, 4, 38, 2, '#64748b')
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)'
+        ctx.beginPath()
+        ctx.ellipse(32, 76, 13, 5, 0, 0, Math.PI * 2)
+        ctx.fill()
+        this.rr(ctx, 21, 70, 22, 8, 4, '#475569', '#1e293b', 2)
+        this.rr(ctx, 29.5, 34, 5, 38, 2, '#94a3b8', '#1e293b', 1.6)
 
-      // Lampshade
-      ctx.beginPath()
-      ctx.moveTo(19, 12)
-      ctx.lineTo(45, 12)
-      ctx.lineTo(52, 36)
-      ctx.lineTo(12, 36)
-      ctx.closePath()
-      const shadeGrad = ctx.createLinearGradient(0, 12, 0, 36)
-      shadeGrad.addColorStop(0, '#fef08a')
-      shadeGrad.addColorStop(1, '#f59e0b')
-      ctx.fillStyle = shadeGrad
-      ctx.fill()
-      ctx.strokeStyle = '#b45309'
-      ctx.lineWidth = 2
-      ctx.stroke()
-    })
+        ctx.beginPath()
+        ctx.moveTo(19, 12)
+        ctx.lineTo(45, 12)
+        ctx.lineTo(52, 36)
+        ctx.lineTo(12, 36)
+        ctx.closePath()
+        const shadeGrad = ctx.createLinearGradient(0, 12, 0, 36)
+        shadeGrad.addColorStop(0, f === 0 ? '#fef9c3' : '#ffffff')
+        shadeGrad.addColorStop(1, f === 0 ? '#f59e0b' : '#fbbf24')
+        ctx.fillStyle = shadeGrad
+        ctx.fill()
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 2.2
+        ctx.stroke()
 
-    // Cozy Office Cat Bed (72x64 @2x)
-    this.makeCanvas('furniture-cat', 72, 64, (ctx) => {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)'
-      ctx.beginPath()
-      ctx.ellipse(36, 36, 28, 22, 0, 0, Math.PI * 2)
-      ctx.fill()
-      // Soft pink/coral cushion bed
-      ctx.beginPath()
-      ctx.ellipse(36, 34, 26, 20, 0, 0, Math.PI * 2)
-      ctx.fillStyle = '#fb7185'
-      ctx.fill()
-      ctx.strokeStyle = '#be123c'
-      ctx.lineWidth = 2
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.ellipse(36, 34, 20, 14, 0, 0, Math.PI * 2)
-      ctx.fillStyle = '#ffe4e6'
-      ctx.fill()
+        // Crisp highlight band on shade
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'
+        ctx.fillRect(21, 16, 5, 16)
+      })
+    }
 
-      // Curled ginger cat sleeping
-      ctx.beginPath()
-      ctx.ellipse(35, 34, 14, 10, 0.1, 0, Math.PI * 2)
-      ctx.fillStyle = '#f59e0b'
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(43, 30, 8, 0, Math.PI * 2)
-      ctx.fillStyle = '#fbbf24'
-      ctx.fill()
-      // Ears
-      ctx.beginPath()
-      ctx.moveTo(38, 24)
-      ctx.lineTo(40, 18)
-      ctx.lineTo(44, 23)
-      ctx.moveTo(45, 23)
-      ctx.lineTo(48, 18)
-      ctx.lineTo(50, 25)
-      ctx.fillStyle = '#f59e0b'
-      ctx.fill()
-    })
+    // Cozy Anime Office Cat Bed (2 breathing frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-cat' : 'furniture-cat-1'
+      this.makeCanvas(key, 72, 64, (ctx) => {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.24)'
+        ctx.beginPath()
+        ctx.ellipse(36, 37, 28, 22, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // Plush anime cushion bed
+        ctx.beginPath()
+        ctx.ellipse(36, 34, 26, 20, 0, 0, Math.PI * 2)
+        ctx.fillStyle = '#f43f5e'
+        ctx.fill()
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 2.2
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.ellipse(36, 34, 20, 14, 0, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffe4e6'
+        ctx.fill()
 
-    // Water Cooler (64x92 @2x)
-    this.makeCanvas('furniture-cooler', 64, 92, (ctx) => {
-      this.rr(ctx, 10, 66, 46, 18, 6, 'rgba(15, 23, 42, 0.2)')
-      this.rr(ctx, 10, 36, 44, 46, 8, '#f1f5f9', '#94a3b8', 2)
-      const jugGrad = ctx.createLinearGradient(14, 6, 48, 36)
-      jugGrad.addColorStop(0, '#7dd3fc')
-      jugGrad.addColorStop(1, '#0284c7')
-      this.rr(ctx, 14, 6, 36, 32, 10, jugGrad, '#0369a1', 2)
-      this.rr(ctx, 19, 11, 7, 20, 3, 'rgba(255,255,255,0.45)')
-      this.rr(ctx, 18, 50, 9, 11, 3, '#ef4444')
-      this.rr(ctx, 36, 50, 9, 11, 3, '#3b82f6')
-    })
+        const dy = f === 1 ? -1.2 : 0
+        // Curled tabby body + tail flick
+        ctx.beginPath()
+        ctx.ellipse(34, 35 + dy * 0.6, 14, 10 + (f === 1 ? 0.8 : 0), 0.1, 0, Math.PI * 2)
+        ctx.fillStyle = '#f59e0b'
+        ctx.fill()
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 2
+        ctx.stroke()
+
+        // Cute tail curving smoothly
+        ctx.beginPath()
+        ctx.arc(24, 38 + (f === 1 ? -2 : 0), 5, Math.PI * 0.4, Math.PI * 1.7)
+        ctx.strokeStyle = '#d97706'
+        ctx.lineWidth = 4.5
+        ctx.lineCap = 'round'
+        ctx.stroke()
+
+        // Head + ears + sleepy anime eyes
+        ctx.beginPath()
+        ctx.arc(43, 30 + dy, 8.5, 0, Math.PI * 2)
+        ctx.fillStyle = '#fbbf24'
+        ctx.fill()
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 2
+        ctx.stroke()
+
+        ctx.fillStyle = '#f59e0b'
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 1.8
+        for (const [ex1, ex2, ex3] of [
+          [37, 39, 43],
+          [45, 49, 51],
+        ]) {
+          ctx.beginPath()
+          ctx.moveTo(ex1, 24 + dy)
+          ctx.lineTo(ex2, 16.5 + dy)
+          ctx.lineTo(ex3, 23 + dy)
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+        }
+
+        // Closed sleepy eyes + blush
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.moveTo(39, 30 + dy)
+        ctx.lineTo(42, 31 + dy)
+        ctx.moveTo(45, 31 + dy)
+        ctx.lineTo(48, 30 + dy)
+        ctx.stroke()
+        ctx.fillStyle = '#fb7185'
+        ctx.fillRect(38, 32 + dy, 3, 2)
+        ctx.fillRect(46, 32 + dy, 3, 2)
+      })
+    }
+
+    // Water Cooler (2 bubbling frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-cooler' : 'furniture-cooler-1'
+      this.makeCanvas(key, 64, 92, (ctx) => {
+        this.rr(ctx, 10, 66, 46, 18, 6, 'rgba(15, 23, 42, 0.22)')
+        this.rr(ctx, 10, 36, 44, 46, 8, '#f8fafc', '#1e293b', 2.2)
+        this.rr(ctx, 14, 40, 36, 18, 5, '#e2e8f0')
+        const jugGrad = ctx.createLinearGradient(14, 6, 48, 36)
+        jugGrad.addColorStop(0, '#bae6fd')
+        jugGrad.addColorStop(1, '#0284c7')
+        this.rr(ctx, 14, 6, 36, 32, 10, jugGrad, '#1e293b', 2.2)
+        this.rr(ctx, 19, 11, 6, 20, 3, 'rgba(255,255,255,0.55)')
+
+        // Rising animated water bubbles
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'
+        const by1 = f === 0 ? 27 : 18
+        const by2 = f === 0 ? 19 : 12
+        ctx.beginPath()
+        ctx.arc(33, by1, 2.5, 0, Math.PI * 2)
+        ctx.arc(40, by2, 1.8, 0, Math.PI * 2)
+        ctx.fill()
+
+        this.rr(ctx, 18, 52, 9, 10, 3, '#ef4444', '#1e293b', 1.5)
+        this.rr(ctx, 36, 52, 9, 10, 3, '#3b82f6', '#1e293b', 1.5)
+      })
+    }
 
     // Whiteboard (188x84 @2x)
     this.makeCanvas('furniture-whiteboard', 188, 84, (ctx) => {
@@ -741,181 +798,310 @@ export class BootScene extends Phaser.Scene {
       ctx.stroke()
     })
 
-    // 1. Christmas Tree (104x128 @2x)
-    this.makeCanvas('furniture-xmas-tree', 104, 128, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.28)'
-      ctx.beginPath()
-      ctx.ellipse(52, 114, 34, 10, 0, 0, Math.PI * 2)
-      ctx.fill()
-      // Trunk & red tree skirt
-      this.rr(ctx, 43, 94, 18, 20, 4, '#78350f', '#451a03', 2)
-      ctx.fillStyle = '#b91c1c'
-      ctx.beginPath()
-      ctx.ellipse(52, 110, 26, 7, 0, 0, Math.PI * 2)
-      ctx.fill()
-      // Layered pine boughs
-      const tiers = [
-        { y: 96, w: 42, h: 36, c: '#14532d' },
-        { y: 74, w: 34, h: 34, c: '#166534' },
-        { y: 52, w: 26, h: 30, c: '#15803d' },
-        { y: 32, w: 17, h: 24, c: '#16a34a' },
-      ]
-      for (const t of tiers) {
+    // 1. Anime Christmas Tree (2 twinkling frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-xmas-tree' : 'furniture-xmas-tree-1'
+      this.makeCanvas(key, 104, 128, (ctx) => {
+        ctx.fillStyle = 'rgba(15,23,42,0.28)'
         ctx.beginPath()
-        ctx.moveTo(52, t.y - t.h)
-        ctx.lineTo(52 - t.w, t.y)
-        ctx.lineTo(52 + t.w, t.y)
-        ctx.closePath()
-        ctx.fillStyle = t.c
+        ctx.ellipse(52, 114, 34, 10, 0, 0, Math.PI * 2)
         ctx.fill()
-        ctx.strokeStyle = '#052e16'
+        // Trunk & velvet skirt
+        this.rr(ctx, 43, 94, 18, 20, 4, '#92400e', '#1e293b', 2.2)
+        ctx.fillStyle = '#dc2626'
+        ctx.strokeStyle = '#1e293b'
         ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.ellipse(52, 110, 26, 7, 0, 0, Math.PI * 2)
+        ctx.fill()
         ctx.stroke()
-      }
-      // Ornaments
-      const bulbs: [number, number, string][] = [
-        [36, 86, '#ef4444'],
-        [66, 88, '#facc15'],
-        [52, 82, '#38bdf8'],
-        [40, 64, '#facc15'],
-        [62, 66, '#f43f5e'],
-        [48, 46, '#38bdf8'],
-        [58, 44, '#ef4444'],
-      ]
-      for (const [bx, by, bc] of bulbs) {
-        ctx.fillStyle = bc
-        ctx.beginPath()
-        ctx.arc(bx, by, 4.2, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = 'rgba(255,255,255,0.65)'
-        ctx.beginPath()
-        ctx.arc(bx - 1.2, by - 1.2, 1.3, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      // Glowing Gold Star Topper
-      ctx.fillStyle = '#fde047'
-      ctx.beginPath()
-      ctx.arc(52, 12, 8, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#fef08a'
-      ctx.fillRect(50, 2, 4, 20)
-      ctx.fillRect(42, 10, 20, 4)
-    })
 
-    // 2. Cute Snowman (76x96 @2x)
-    this.makeCanvas('furniture-snowman', 76, 96, (ctx) => {
-      ctx.fillStyle = 'rgba(15,23,42,0.22)'
-      ctx.beginPath()
-      ctx.ellipse(38, 86, 22, 7, 0, 0, Math.PI * 2)
-      ctx.fill()
-      // Stick arms
-      ctx.strokeStyle = '#78350f'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(20, 54)
-      ctx.lineTo(8, 42)
-      ctx.moveTo(56, 54)
-      ctx.lineTo(68, 42)
-      ctx.stroke()
-      // Body & head
-      ctx.fillStyle = '#f8fafc'
-      ctx.strokeStyle = '#cbd5e1'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.arc(38, 66, 19, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(38, 37, 14, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-      // Red Scarf
-      this.rr(ctx, 25, 47, 26, 7, 3, '#dc2626')
-      this.rr(ctx, 43, 50, 7, 14, 3, '#ef4444')
-      // Top hat
-      this.rr(ctx, 24, 21, 28, 5, 2, '#1e293b')
-      this.rr(ctx, 29, 7, 18, 15, 3, '#0f172a')
-      ctx.fillStyle = '#ef4444'
-      ctx.fillRect(29, 18, 18, 3)
-      // Eyes & carrot nose
-      ctx.fillStyle = '#0f172a'
-      ctx.beginPath()
-      ctx.arc(33, 35, 2, 0, Math.PI * 2)
-      ctx.arc(43, 35, 2, 0, Math.PI * 2)
-      ctx.arc(38, 61, 2, 0, Math.PI * 2)
-      ctx.arc(38, 70, 2, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#f97316'
-      ctx.beginPath()
-      ctx.moveTo(38, 38)
-      ctx.lineTo(48, 41)
-      ctx.lineTo(38, 43)
-      ctx.closePath()
-      ctx.fill()
-    })
+        // Anime cel-shaded pine boughs with crisp dark ink outline
+        const tiers = [
+          { y: 97, w: 42, h: 35, c: '#15803d', hi: '#22c55e' },
+          { y: 74, w: 34, h: 32, c: '#16a34a', hi: '#4ade80' },
+          { y: 53, w: 26, h: 28, c: '#16a34a', hi: '#4ade80' },
+          { y: 34, w: 18, h: 23, c: '#22c55e', hi: '#86efac' },
+        ]
+        for (const t of tiers) {
+          ctx.beginPath()
+          ctx.moveTo(52, t.y - t.h)
+          ctx.quadraticCurveTo(52 - t.w * 0.4, t.y - t.h * 0.25, 52 - t.w, t.y)
+          ctx.quadraticCurveTo(52, t.y + 5, 52 + t.w, t.y)
+          ctx.quadraticCurveTo(52 + t.w * 0.4, t.y - t.h * 0.25, 52, t.y - t.h)
+          ctx.closePath()
+          ctx.fillStyle = t.c
+          ctx.fill()
+          ctx.strokeStyle = '#1e293b'
+          ctx.lineWidth = 2.2
+          ctx.stroke()
 
-    // 3. Festive Gift Pile (88x76 @2x)
+          // Glossy left highlight
+          ctx.beginPath()
+          ctx.moveTo(52, t.y - t.h + 3)
+          ctx.lineTo(52 - t.w * 0.45, t.y - 4)
+          ctx.lineTo(52 - 3, t.y - 4)
+          ctx.closePath()
+          ctx.fillStyle = t.hi
+          ctx.globalAlpha = 0.45
+          ctx.fill()
+          ctx.globalAlpha = 1
+        }
+
+        // Twinkling ornaments & fairy lights
+        const bulbs: [number, number, string, number][] = [
+          [34, 86, '#f43f5e', 0],
+          [68, 88, '#facc15', 1],
+          [52, 83, '#38bdf8', 0],
+          [39, 65, '#facc15', 1],
+          [64, 67, '#ec4899', 0],
+          [47, 46, '#38bdf8', 1],
+          [59, 44, '#f43f5e', 0],
+        ]
+        for (const [bx, by, bc, phase] of bulbs) {
+          const lit = phase === f
+          if (lit) {
+            ctx.fillStyle = bc
+            ctx.globalAlpha = 0.38
+            ctx.beginPath()
+            ctx.arc(bx, by, 7, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.globalAlpha = 1
+          }
+          ctx.fillStyle = bc
+          ctx.strokeStyle = '#1e293b'
+          ctx.lineWidth = 1.4
+          ctx.beginPath()
+          ctx.arc(bx, by, 4, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+          ctx.fillStyle = '#ffffff'
+          ctx.beginPath()
+          ctx.arc(bx - 1.2, by - 1.2, 1.3, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        // Glowing Gold Star Topper
+        const starGlow = ctx.createRadialGradient(52, 11, 2, 52, 11, f === 0 ? 11 : 15)
+        starGlow.addColorStop(0, 'rgba(253, 224, 71, 0.9)')
+        starGlow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+        ctx.fillStyle = starGlow
+        ctx.beginPath()
+        ctx.arc(52, 11, 15, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#fde047'
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 1.8
+        ctx.beginPath()
+        ctx.arc(52, 11, 6, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = '#fef9c3'
+        ctx.fillRect(50.5, 2, 3, 18)
+        ctx.fillRect(43, 9.5, 18, 3)
+      })
+    }
+
+    // 2. Kawaii Anime Snowman (2 cheerful frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-snowman' : 'furniture-snowman-1'
+      this.makeCanvas(key, 76, 96, (ctx) => {
+        ctx.fillStyle = 'rgba(15,23,42,0.22)'
+        ctx.beginPath()
+        ctx.ellipse(38, 86, 22, 7, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // Expressive twig arms (waving in frame 1!)
+        ctx.strokeStyle = '#78350f'
+        ctx.lineWidth = 3.2
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(20, 54)
+        ctx.lineTo(8, f === 1 ? 37 : 43)
+        ctx.moveTo(56, 54)
+        ctx.lineTo(68, f === 1 ? 45 : 38)
+        ctx.stroke()
+
+        // Snow body & head with anime cel shadow & dark ink outline
+        for (const [cy, cr] of [
+          [66, 19],
+          [37, 14.5],
+        ]) {
+          ctx.fillStyle = '#ffffff'
+          ctx.strokeStyle = '#1e293b'
+          ctx.lineWidth = 2.2
+          ctx.beginPath()
+          ctx.arc(38, cy, cr, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+
+          ctx.fillStyle = '#bae6fd'
+          ctx.beginPath()
+          ctx.arc(38, cy, cr - 1.5, 0.15 * Math.PI, 0.85 * Math.PI)
+          ctx.fill()
+        }
+
+        // Striped Knit Scarf
+        this.rr(ctx, 24, 47, 28, 7, 3.5, '#ef4444', '#1e293b', 1.8)
+        this.rr(ctx, 43, 50, 7, 15, 3, '#dc2626', '#1e293b', 1.8)
+        ctx.fillStyle = '#fef08a'
+        ctx.fillRect(29, 48, 4, 5)
+        ctx.fillRect(39, 48, 4, 5)
+
+        // Jaunty Hat
+        this.rr(ctx, 23, 21, 30, 5, 2.5, '#334155', '#1e293b', 1.8)
+        this.rr(ctx, 28, 7, 20, 15, 3, '#1e293b', '#0f172a', 1.8)
+        ctx.fillStyle = '#ef4444'
+        ctx.fillRect(29, 17.5, 18, 3)
+
+        // Rosy blush + blinking/smiling eyes + carrot nose
+        ctx.fillStyle = '#fb7185'
+        ctx.beginPath()
+        ctx.ellipse(29, 40, 2.8, 1.6, 0, 0, Math.PI * 2)
+        ctx.ellipse(47, 40, 2.8, 1.6, 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        if (f === 1) {
+          ctx.strokeStyle = '#1e293b'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(33, 36, 2.3, Math.PI, 0)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.arc(43, 36, 2.3, Math.PI, 0)
+          ctx.stroke()
+        } else {
+          ctx.fillStyle = '#1e293b'
+          ctx.beginPath()
+          ctx.arc(33, 35, 2.2, 0, Math.PI * 2)
+          ctx.arc(43, 35, 2.2, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(32, 33.8, 1.2, 1.2)
+          ctx.fillRect(42, 33.8, 1.2, 1.2)
+        }
+
+        ctx.fillStyle = '#1e293b'
+        ctx.beginPath()
+        ctx.arc(38, 62, 2.2, 0, Math.PI * 2)
+        ctx.arc(38, 71, 2.2, 0, Math.PI * 2)
+        ctx.fill()
+
+        ctx.fillStyle = '#f97316'
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        ctx.moveTo(38, 37)
+        ctx.lineTo(48, 40)
+        ctx.lineTo(38, 42.5)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+      })
+    }
+
+    // 3. Festive Gift Pile (Anime cel-shaded bows @2x)
     this.makeCanvas('furniture-gifts', 88, 76, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
+      ctx.fillStyle = 'rgba(15,23,42,0.24)'
       ctx.beginPath()
       ctx.ellipse(44, 65, 34, 8, 0, 0, Math.PI * 2)
       ctx.fill()
-      // Big Red Gift
-      this.rr(ctx, 10, 30, 38, 34, 5, '#dc2626', '#7f1d1d', 2)
+      this.rr(ctx, 10, 30, 38, 34, 6, '#ef4444', '#1e293b', 2.2)
       ctx.fillStyle = '#facc15'
-      ctx.fillRect(26, 30, 6, 34)
-      ctx.fillRect(10, 44, 38, 6)
-      // Green Gift
-      this.rr(ctx, 44, 36, 34, 28, 5, '#16a34a', '#14532d', 2)
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillRect(58, 36, 6, 28)
-      ctx.fillRect(44, 47, 34, 5)
-      // Top Gold Gift
-      this.rr(ctx, 28, 12, 28, 24, 5, '#2563eb', '#1e3a8a', 2)
+      ctx.fillRect(26, 31, 6, 32)
+      ctx.fillRect(11, 44, 36, 6)
+      this.rr(ctx, 44, 36, 34, 28, 6, '#22c55e', '#1e293b', 2.2)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(58, 37, 6, 26)
+      ctx.fillRect(45, 47, 32, 5)
+      this.rr(ctx, 28, 12, 28, 24, 6, '#3b82f6', '#1e293b', 2.2)
       ctx.fillStyle = '#f43f5e'
-      ctx.fillRect(40, 12, 4, 24)
-      ctx.fillRect(28, 22, 28, 4)
-      ctx.fillStyle = '#facc15'
-      ctx.beginPath()
-      ctx.arc(42, 10, 5, 0, Math.PI * 2)
-      ctx.fill()
-    })
-
-    // 4. Cozy Brick Fireplace with Stockings (148x108 @2x)
-    this.makeCanvas('furniture-fireplace', 148, 108, (ctx) => {
-      this.rr(ctx, 10, 86, 128, 18, 4, '#64748b', '#334155', 2)
-      this.rr(ctx, 16, 16, 116, 74, 6, '#991b1b', '#450a0a', 2)
-      // Mantle
-      this.rr(ctx, 8, 8, 132, 16, 5, '#78350f', '#451a03', 2)
-      // Fire opening
-      this.rr(ctx, 42, 40, 64, 48, 10, '#18181b')
-      // Flames
-      ctx.fillStyle = '#f97316'
-      ctx.beginPath()
-      ctx.ellipse(74, 72, 20, 14, 0, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.fillRect(40, 13, 4, 22)
+      ctx.fillRect(29, 22, 26, 4)
+      // Cute dual-loop anime ribbon bow
       ctx.fillStyle = '#fde047'
+      ctx.strokeStyle = '#1e293b'
+      ctx.lineWidth = 1.8
       ctx.beginPath()
-      ctx.ellipse(74, 75, 11, 9, 0, 0, Math.PI * 2)
+      ctx.ellipse(37, 10, 5.5, 3.5, -0.35, 0, Math.PI * 2)
+      ctx.ellipse(47, 10, 5.5, 3.5, 0.35, 0, Math.PI * 2)
       ctx.fill()
-      // Hanging stockings
-      this.rr(ctx, 22, 22, 12, 22, 4, '#ef4444')
-      this.rr(ctx, 22, 22, 12, 6, 2, '#f8fafc')
-      this.rr(ctx, 114, 22, 12, 22, 4, '#16a34a')
-      this.rr(ctx, 114, 22, 12, 6, 2, '#f8fafc')
+      ctx.stroke()
     })
 
-    // 5. Holiday Wreath Stand (84x96 @2x)
+    // 4. Cozy Animated Brick Fireplace with Flickering Flames & Stockings (3 frames @2x)
+    for (let f = 0; f < 3; f++) {
+      const key = f === 0 ? 'furniture-fireplace' : `furniture-fireplace-${f}`
+      this.makeCanvas(key, 148, 108, (ctx) => {
+        // Warm floor hearth light spill pulsing with flame
+        const hearthGlow = ctx.createRadialGradient(74, 86, 6, 74, 86, f === 1 ? 66 : 56)
+        hearthGlow.addColorStop(0, f === 1 ? 'rgba(251, 146, 60, 0.48)' : 'rgba(249, 115, 22, 0.34)')
+        hearthGlow.addColorStop(1, 'rgba(249, 115, 22, 0)')
+        ctx.fillStyle = hearthGlow
+        ctx.fillRect(6, 38, 136, 70)
+
+        // Hearth stone base + brick chimney
+        this.rr(ctx, 10, 86, 128, 18, 5, '#64748b', '#1e293b', 2.2)
+        this.rr(ctx, 16, 16, 116, 74, 7, '#b91c1c', '#1e293b', 2.2)
+        // Brick accent lines
+        ctx.fillStyle = '#991b1b'
+        ctx.fillRect(20, 28, 20, 7)
+        ctx.fillRect(108, 28, 20, 7)
+        ctx.fillRect(22, 54, 16, 7)
+        ctx.fillRect(110, 54, 16, 7)
+        ctx.fillRect(20, 70, 18, 7)
+        ctx.fillRect(110, 70, 18, 7)
+
+        // Oak Mantle & Candle/Holly decor on top
+        this.rr(ctx, 8, 8, 132, 16, 6, '#92400e', '#1e293b', 2.2)
+        ctx.fillStyle = 'rgba(255,255,255,0.22)'
+        ctx.fillRect(14, 10, 120, 3)
+
+        // Firebox opening
+        this.rr(ctx, 42, 38, 64, 50, 10, '#0f172a', '#1e293b', 2)
+        // Crossed firewood logs
+        this.rr(ctx, 48, 76, 52, 8, 4, '#78350f', '#451a03', 1.5)
+
+        // 3-frame dancing multi-tongue flames!
+        const sway = f === 0 ? -3 : f === 1 ? 3 : 0
+        const tall = f === 1 ? 5 : f === 2 ? 2 : 0
+        const drawTongue = (x: number, baseW: number, h: number, color: string) => {
+          ctx.beginPath()
+          ctx.moveTo(x - baseW, 80)
+          ctx.quadraticCurveTo(x - baseW * 0.7, 80 - h * 0.6, x + sway * 0.7, 80 - h)
+          ctx.quadraticCurveTo(x + baseW * 0.7, 80 - h * 0.6, x + baseW, 80)
+          ctx.closePath()
+          ctx.fillStyle = color
+          ctx.fill()
+        }
+        drawTongue(62, 13, 28 + tall, '#ea580c')
+        drawTongue(86, 13, 26 + (f === 2 ? 5 : 1), '#ea580c')
+        drawTongue(74 + sway * 0.4, 19, 36 + tall, '#f97316')
+        drawTongue(74 + sway * 0.6, 12, 26 + tall * 0.7, '#fde047')
+        drawTongue(74 + sway * 0.3, 6, 15 + (f === 0 ? 3 : 1), '#fffbeb')
+
+        // Hanging knitted stockings
+        this.rr(ctx, 21, 22, 13, 23, 5, '#ef4444', '#1e293b', 1.8)
+        this.rr(ctx, 21, 22, 13, 7, 3, '#f8fafc', '#1e293b', 1.5)
+        this.rr(ctx, 114, 22, 13, 23, 5, '#22c55e', '#1e293b', 1.8)
+        this.rr(ctx, 114, 22, 13, 7, 3, '#f8fafc', '#1e293b', 1.5)
+      })
+    }
+
+    // 5. Holiday Wreath Stand (Anime cel-shaded @2x)
     this.makeCanvas('furniture-wreath-sign', 84, 96, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
+      ctx.fillStyle = 'rgba(15,23,42,0.22)'
       ctx.beginPath()
       ctx.ellipse(42, 86, 24, 6, 0, 0, Math.PI * 2)
       ctx.fill()
-      this.rr(ctx, 38, 46, 8, 40, 3, '#78350f')
-      this.rr(ctx, 24, 82, 36, 6, 3, '#991b1b')
-      // Holly ring
+      this.rr(ctx, 38, 46, 8, 40, 3, '#92400e', '#1e293b', 2)
+      this.rr(ctx, 24, 81, 36, 7, 3.5, '#b91c1c', '#1e293b', 2)
+      ctx.strokeStyle = '#1e293b'
+      ctx.lineWidth = 15
+      ctx.beginPath()
+      ctx.arc(42, 32, 20, 0, Math.PI * 2)
+      ctx.stroke()
       ctx.strokeStyle = '#15803d'
-      ctx.lineWidth = 12
+      ctx.lineWidth = 11
       ctx.beginPath()
       ctx.arc(42, 32, 20, 0, Math.PI * 2)
       ctx.stroke()
@@ -924,14 +1110,20 @@ export class BootScene extends Phaser.Scene {
       ctx.beginPath()
       ctx.arc(42, 32, 20, 0, Math.PI * 2)
       ctx.stroke()
-      // Red ribbon bow
-      this.rr(ctx, 30, 48, 24, 9, 4, '#dc2626')
-      ctx.fillStyle = '#facc15'
-      ctx.beginPath()
-      ctx.arc(26, 24, 3.5, 0, Math.PI * 2)
-      ctx.arc(58, 24, 3.5, 0, Math.PI * 2)
-      ctx.arc(42, 12, 3.5, 0, Math.PI * 2)
-      ctx.fill()
+      this.rr(ctx, 30, 48, 24, 9, 4, '#ef4444', '#1e293b', 1.8)
+      ctx.fillStyle = '#fde047'
+      ctx.strokeStyle = '#1e293b'
+      ctx.lineWidth = 1.3
+      for (const [bx, by] of [
+        [26, 24],
+        [58, 24],
+        [42, 12],
+      ]) {
+        ctx.beginPath()
+        ctx.arc(bx, by, 3.8, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
     })
 
     // 6. Snowflakes Winter Rug (176x176 @2x circular frosted crystal mat)
@@ -1065,43 +1257,64 @@ export class BootScene extends Phaser.Scene {
       this.rr(ctx, 80, 36, 8, 12, 2, '#fde047')
     })
 
-    // 9. Disco Party Light Stand (76x96 @2x)
-    this.makeCanvas('furniture-disco-ball', 76, 96, (ctx) => {
-      const glow = ctx.createRadialGradient(38, 66, 4, 38, 66, 36)
-      glow.addColorStop(0, 'rgba(232, 121, 249, 0.55)')
-      glow.addColorStop(0.6, 'rgba(56, 189, 248, 0.25)')
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = glow
-      ctx.beginPath()
-      ctx.arc(38, 66, 36, 0, Math.PI * 2)
-      ctx.fill()
-      this.rr(ctx, 35, 36, 6, 44, 2, '#64748b')
-      this.rr(ctx, 22, 76, 32, 8, 4, '#334155')
-      ctx.fillStyle = '#e2e8f0'
-      ctx.beginPath()
-      ctx.arc(38, 24, 18, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.strokeStyle = '#64748b'
-      ctx.lineWidth = 1.5
-      ctx.stroke()
-      ctx.fillStyle = '#38bdf8'
-      ctx.fillRect(26, 18, 7, 7)
-      ctx.fillStyle = '#f472b6'
-      ctx.fillRect(36, 22, 7, 7)
-      ctx.fillStyle = '#fde047'
-      ctx.fillRect(42, 14, 6, 6)
-    })
+    // 9. Spinning Anime Disco Light Stand (3 frames @2x)
+    for (let f = 0; f < 3; f++) {
+      const key = f === 0 ? 'furniture-disco-ball' : `furniture-disco-ball-${f}`
+      this.makeCanvas(key, 76, 96, (ctx) => {
+        const spotColors = [
+          ['rgba(232, 121, 249, 0.58)', 'rgba(56, 189, 248, 0.25)'],
+          ['rgba(56, 189, 248, 0.58)', 'rgba(250, 204, 21, 0.25)'],
+          ['rgba(250, 204, 21, 0.58)', 'rgba(244, 114, 182, 0.25)'],
+        ][f]
+        const glow = ctx.createRadialGradient(38, 66, 4, 38, 66, 36)
+        glow.addColorStop(0, spotColors[0])
+        glow.addColorStop(0.6, spotColors[1])
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = glow
+        ctx.beginPath()
+        ctx.arc(38, 66, 36, 0, Math.PI * 2)
+        ctx.fill()
+
+        this.rr(ctx, 35, 36, 6, 44, 2, '#94a3b8', '#1e293b', 1.8)
+        this.rr(ctx, 22, 76, 32, 8, 4, '#334155', '#1e293b', 2)
+
+        // Faceted disco sphere with ink outline
+        ctx.fillStyle = '#e2e8f0'
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.arc(38, 24, 18, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+
+        // Shifting glowing facets
+        const tiles: [number, number, string][] = [
+          [26 + f * 3, 18, '#38bdf8'],
+          [34 + ((f + 1) % 3) * 3, 25, '#f472b6'],
+          [40 - f * 2, 14, '#fde047'],
+          [29, 28 - f * 2, '#a855f7'],
+        ]
+        for (const [tx, ty, tc] of tiles) {
+          ctx.fillStyle = tc
+          ctx.fillRect(tx, ty, 6, 6)
+        }
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(32, 16, 3, 0, Math.PI * 2)
+        ctx.fill()
+      })
+    }
 
     // 10. Office Printer Station (84x80 @2x)
     this.makeCanvas('furniture-printer', 84, 80, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'
+      ctx.fillStyle = 'rgba(15,23,42,0.2)'
       ctx.beginPath()
       ctx.ellipse(42, 72, 30, 7, 0, 0, Math.PI * 2)
       ctx.fill()
-      this.rr(ctx, 14, 22, 56, 48, 8, '#cbd5e1', '#475569', 2)
-      this.rr(ctx, 22, 12, 40, 14, 3, '#f8fafc', '#94a3b8', 1.5)
+      this.rr(ctx, 14, 22, 56, 48, 8, '#cbd5e1', '#1e293b', 2.2)
+      this.rr(ctx, 22, 12, 40, 14, 3, '#f8fafc', '#1e293b', 1.8)
       this.rr(ctx, 22, 44, 40, 18, 4, '#334155')
-      this.rr(ctx, 28, 48, 28, 12, 2, '#f8fafc')
+      this.rr(ctx, 28, 48, 28, 12, 2, '#f8fafc', '#94a3b8', 1.2)
       ctx.fillStyle = '#22c55e'
       ctx.beginPath()
       ctx.arc(60, 32, 3, 0, Math.PI * 2)
@@ -1110,118 +1323,177 @@ export class BootScene extends Phaser.Scene {
 
     // 11. Round Coffee Table (88x84 @2x)
     this.makeCanvas('furniture-coffee-table', 88, 84, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
+      ctx.fillStyle = 'rgba(15,23,42,0.22)'
       ctx.beginPath()
       ctx.ellipse(44, 68, 34, 10, 0, 0, Math.PI * 2)
       ctx.fill()
-      this.rr(ctx, 40, 44, 8, 24, 3, '#475569')
+      this.rr(ctx, 40, 44, 8, 24, 3, '#475569', '#1e293b', 1.8)
       ctx.fillStyle = '#d97706'
       ctx.beginPath()
       ctx.ellipse(44, 34, 34, 24, 0, 0, Math.PI * 2)
       ctx.fill()
-      ctx.strokeStyle = '#78350f'
-      ctx.lineWidth = 3
+      ctx.strokeStyle = '#1e293b'
+      ctx.lineWidth = 2.4
       ctx.stroke()
+      ctx.fillStyle = '#fbbf24'
+      ctx.beginPath()
+      ctx.ellipse(44, 31, 24, 14, 0, 0, Math.PI * 2)
+      ctx.globalAlpha = 0.25
+      ctx.fill()
+      ctx.globalAlpha = 1
       ctx.fillStyle = '#f8fafc'
-      ctx.beginPath()
-      ctx.arc(32, 32, 6, 0, Math.PI * 2)
-      ctx.arc(54, 36, 6, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#78350f'
-      ctx.beginPath()
-      ctx.arc(32, 32, 4, 0, Math.PI * 2)
-      ctx.arc(54, 36, 4, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.strokeStyle = '#1e293b'
+      ctx.lineWidth = 1.4
+      for (const [cx, cy] of [
+        [32, 32],
+        [54, 36],
+      ]) {
+        ctx.beginPath()
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = '#78350f'
+        ctx.beginPath()
+        ctx.arc(cx, cy, 3.8, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#f8fafc'
+      }
     })
 
-    // 12. Snack & Boba Cart (116x88 @2x)
+    // 12. Snack & Boba Cart (Anime kawaii cel-shaded @2x)
     this.makeCanvas('furniture-snack-bar', 116, 88, (ctx) => {
-      this.rr(ctx, 12, 22, 92, 56, 8, '#fbcfe8', '#be185d', 2.5)
-      this.rr(ctx, 18, 28, 80, 26, 6, '#fff1f2')
-      // Cupcakes & Donuts
-      ctx.fillStyle = '#f43f5e'
-      ctx.beginPath()
-      ctx.arc(36, 40, 8, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#fb923c'
-      ctx.beginPath()
-      ctx.arc(58, 40, 8, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#a855f7'
-      ctx.beginPath()
-      ctx.arc(80, 40, 8, 0, Math.PI * 2)
-      ctx.fill()
-      this.rr(ctx, 20, 58, 76, 12, 4, '#f472b6')
+      this.rr(ctx, 12, 22, 92, 56, 8, '#fbcfe8', '#1e293b', 2.2)
+      this.rr(ctx, 18, 28, 80, 26, 6, '#fff1f2', '#f472b6', 1.5)
+      for (const [dx, dc] of [
+        [36, '#f43f5e'],
+        [58, '#fb923c'],
+        [80, '#a855f7'],
+      ] as [number, string][]) {
+        ctx.fillStyle = dc
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.arc(dx, 41, 8.5, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(dx - 2.5, 38, 2, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      this.rr(ctx, 20, 58, 76, 12, 4, '#f472b6', '#be185d', 1.5)
     })
 
     // 13. Cozy Beanbag Cushion (72x72 @2x)
     this.makeCanvas('furniture-beanbag', 72, 72, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'
+      ctx.fillStyle = 'rgba(15,23,42,0.22)'
       ctx.beginPath()
       ctx.ellipse(36, 56, 28, 12, 0, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = '#9333ea'
+      ctx.strokeStyle = '#1e293b'
+      ctx.lineWidth = 2.4
       ctx.beginPath()
-      ctx.arc(36, 36, 26, 0, Math.PI * 2)
+      ctx.arc(36, 36, 25, 0, Math.PI * 2)
       ctx.fill()
-      ctx.strokeStyle = '#581c87'
-      ctx.lineWidth = 3
       ctx.stroke()
       ctx.fillStyle = '#c084fc'
       ctx.beginPath()
-      ctx.ellipse(32, 30, 14, 10, -0.3, 0, Math.PI * 2)
+      ctx.ellipse(32, 30, 13, 9, -0.3, 0, Math.PI * 2)
       ctx.fill()
     })
 
-    // 14. Sakura Bonsai Tree (104x120 @2x)
-    this.makeCanvas('furniture-sakura-tree', 104, 120, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.24)'
-      ctx.beginPath()
-      ctx.ellipse(52, 106, 28, 9, 0, 0, Math.PI * 2)
-      ctx.fill()
-      this.rr(ctx, 36, 80, 32, 26, 6, '#f8fafc', '#cbd5e1', 2)
-      this.rr(ctx, 46, 52, 12, 32, 4, '#78350f')
-      const blooms: [number, number, number, string][] = [
-        [52, 36, 24, '#f472b6'],
-        [34, 46, 18, '#f9a8d4'],
-        [70, 46, 18, '#ec4899'],
-        [52, 24, 16, '#fbcfe8'],
-      ]
-      for (const [cx, cy, cr, cc] of blooms) {
-        ctx.fillStyle = cc
+    // 14. Anime Sakura Bonsai Tree (2 swaying frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-sakura-tree' : 'furniture-sakura-tree-1'
+      this.makeCanvas(key, 104, 120, (ctx) => {
+        ctx.fillStyle = 'rgba(15,23,42,0.24)'
         ctx.beginPath()
-        ctx.arc(cx, cy, cr, 0, Math.PI * 2)
+        ctx.ellipse(52, 106, 28, 9, 0, 0, Math.PI * 2)
         ctx.fill()
-      }
-    })
+        this.rr(ctx, 36, 80, 32, 26, 6, '#f8fafc', '#1e293b', 2.2)
+        this.rr(ctx, 41, 86, 22, 4, 2, '#f472b6')
+        this.rr(ctx, 46, 52, 12, 32, 4, '#78350f', '#1e293b', 2)
 
-    // 15. Lucky Bamboo Cluster (72x96 @2x)
+        const sway = f === 1 ? 2 : 0
+        const blooms: [number, number, number, string][] = [
+          [34 + sway, 46, 18, '#f472b6'],
+          [70 + sway, 46, 18, '#ec4899'],
+          [52 + sway * 0.5, 36, 24, '#f9a8d4'],
+          [52 + sway, 24, 16, '#fbcfe8'],
+        ]
+        for (const [cx, cy, cr, cc] of blooms) {
+          ctx.fillStyle = cc
+          ctx.strokeStyle = '#1e293b'
+          ctx.lineWidth = 2.2
+          ctx.beginPath()
+          ctx.arc(cx, cy, cr, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+        }
+        // Highlight petals
+        ctx.fillStyle = '#fff1f2'
+        ctx.beginPath()
+        ctx.arc(46 + sway, 22, 4.5, 0, Math.PI * 2)
+        ctx.arc(60 + sway, 33, 3.5, 0, Math.PI * 2)
+        ctx.fill()
+      })
+    }
+
+    // 15. Lucky Bamboo Cluster (Anime cel-shaded @2x)
     this.makeCanvas('furniture-bamboo', 72, 96, (ctx) => {
-      this.rr(ctx, 20, 60, 32, 26, 6, '#d97706', '#78350f', 2)
+      this.rr(ctx, 20, 60, 32, 26, 6, '#d97706', '#1e293b', 2.2)
       for (const bx of [26, 36, 46]) {
-        this.rr(ctx, bx - 3, 18, 6, 44, 2, '#22c55e', '#15803d', 1.5)
+        this.rr(ctx, bx - 3, 18, 6, 44, 2, '#22c55e', '#1e293b', 1.8)
+        ctx.fillStyle = '#15803d'
+        ctx.fillRect(bx - 2, 33, 4, 2)
+        ctx.fillRect(bx - 2, 47, 4, 2)
         ctx.fillStyle = '#4ade80'
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 1.4
         ctx.beginPath()
-        ctx.ellipse(bx + 6, 22, 8, 3, -0.4, 0, Math.PI * 2)
+        ctx.ellipse(bx + 6, 22, 7.5, 3.2, -0.4, 0, Math.PI * 2)
         ctx.fill()
+        ctx.stroke()
       }
     })
 
-    // 16. Golden Team Trophy (68x88 @2x)
-    this.makeCanvas('furniture-trophy', 68, 88, (ctx) => {
-      this.rr(ctx, 18, 64, 32, 16, 4, '#1e293b', '#0f172a', 2)
-      this.rr(ctx, 30, 44, 8, 22, 2, '#eab308')
-      ctx.fillStyle = '#facc15'
-      ctx.beginPath()
-      ctx.arc(34, 28, 16, 0, Math.PI)
-      ctx.lineTo(18, 16)
-      ctx.lineTo(50, 16)
-      ctx.closePath()
-      ctx.fill()
-      ctx.strokeStyle = '#ca8a04'
-      ctx.lineWidth = 2
-      ctx.stroke()
-    })
+    // 16. Golden Team Trophy (2 sparkling frames @2x)
+    for (let f = 0; f < 2; f++) {
+      const key = f === 0 ? 'furniture-trophy' : 'furniture-trophy-1'
+      this.makeCanvas(key, 68, 88, (ctx) => {
+        this.rr(ctx, 18, 64, 32, 16, 4, '#334155', '#1e293b', 2.2)
+        this.rr(ctx, 30, 44, 8, 22, 2, '#eab308', '#1e293b', 1.8)
+        ctx.strokeStyle = '#ca8a04'
+        ctx.lineWidth = 3.5
+        ctx.beginPath()
+        ctx.arc(17, 26, 6, Math.PI * 0.5, Math.PI * 1.5)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(51, 26, 6, -Math.PI * 0.5, Math.PI * 0.5)
+        ctx.stroke()
+
+        ctx.fillStyle = '#facc15'
+        ctx.beginPath()
+        ctx.arc(34, 28, 16, 0, Math.PI)
+        ctx.lineTo(18, 16)
+        ctx.lineTo(50, 16)
+        ctx.closePath()
+        ctx.fill()
+        ctx.strokeStyle = '#1e293b'
+        ctx.lineWidth = 2.2
+        ctx.stroke()
+        ctx.fillStyle = '#fef9c3'
+        ctx.fillRect(23, 19, 4, 14)
+
+        // Alternating 4-point anime sparkle
+        const spx = f === 0 ? 15 : 53
+        const spy = f === 0 ? 13 : 16
+        ctx.fillStyle = '#fef08a'
+        ctx.fillRect(spx - 1, spy - 5, 2, 10)
+        ctx.fillRect(spx - 5, spy - 1, 10, 2)
+      })
+    }
 
     // 17. Go-Kart Sprites (4 directions @2x + parked pit kart)
     this.makeCanvas('gokart-down', 72, 60, (ctx) => {
@@ -1348,6 +1620,65 @@ export class BootScene extends Phaser.Scene {
         ],
         repeat: -1,
       })
+    }
+
+    const animSpecs: Array<{ base: string; frames: string[]; duration: number }> = [
+      {
+        base: 'furniture-fireplace',
+        frames: ['furniture-fireplace', 'furniture-fireplace-1', 'furniture-fireplace-2'],
+        duration: 150,
+      },
+      {
+        base: 'furniture-xmas-tree',
+        frames: ['furniture-xmas-tree', 'furniture-xmas-tree-1'],
+        duration: 520,
+      },
+      {
+        base: 'furniture-snowman',
+        frames: ['furniture-snowman', 'furniture-snowman-1'],
+        duration: 680,
+      },
+      {
+        base: 'furniture-disco-ball',
+        frames: ['furniture-disco-ball', 'furniture-disco-ball-1', 'furniture-disco-ball-2'],
+        duration: 240,
+      },
+      {
+        base: 'furniture-cat',
+        frames: ['furniture-cat', 'furniture-cat-1'],
+        duration: 750,
+      },
+      {
+        base: 'furniture-lamp',
+        frames: ['furniture-lamp', 'furniture-lamp-1'],
+        duration: 620,
+      },
+      {
+        base: 'furniture-cooler',
+        frames: ['furniture-cooler', 'furniture-cooler-1'],
+        duration: 480,
+      },
+      {
+        base: 'furniture-sakura-tree',
+        frames: ['furniture-sakura-tree', 'furniture-sakura-tree-1'],
+        duration: 800,
+      },
+      {
+        base: 'furniture-trophy',
+        frames: ['furniture-trophy', 'furniture-trophy-1'],
+        duration: 500,
+      },
+    ]
+
+    for (const spec of animSpecs) {
+      const animKey = `anim-${spec.base}`
+      if (!this.anims.exists(animKey)) {
+        this.anims.create({
+          key: animKey,
+          frames: spec.frames.map((key) => ({ key, duration: spec.duration })),
+          repeat: -1,
+        })
+      }
     }
   }
 }
