@@ -77,6 +77,12 @@ export const useWebRTC = (isJoined: boolean) => {
       port: peerPort,
       path: '/peerjs',
       secure: isSecure,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+        ],
+      },
     })
 
     peerRef.current = peer
