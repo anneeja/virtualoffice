@@ -14,6 +14,21 @@ export interface Player {
   isMuted: boolean
   isVideoOff: boolean
   isScreenSharing: boolean
+  activeGame?: string | null
+}
+
+export interface XOState {
+  board: ('X' | 'O' | null)[]
+  turn: 'X' | 'O'
+  playerX: { id: string; name: string } | null
+  playerO: { id: string; name: string } | null
+  winner: 'X' | 'O' | 'draw' | null
+}
+
+export interface LeaderboardEntry {
+  name: string
+  avatar: string
+  score: number
 }
 
 export interface ChatMessage {
@@ -39,9 +54,17 @@ export const useMultiplayer = (
   const [currentZone, setCurrentZone] = useState<string>('Lobby')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [zoneNotice, setZoneNotice] = useState<string | null>(null)
+  const [xoState, setXoState] = useState<XOState>({
+    board: Array(9).fill(null),
+    turn: 'X',
+    playerX: null,
+    playerO: null,
+    winner: null,
+  })
+  const [snakeLeaderboard, setSnakeLeaderboard] = useState<LeaderboardEntry[]>([])
 
   const socketRef = useRef<Socket | null>(null)
-  const localPosRef = useRef({ x: 450, y: 500, zone: 'Lobby' })
+  const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
 
   // Initialize Socket.io connection
   useEffect(() => {
@@ -132,6 +155,26 @@ export const useMultiplayer = (
       })
     })
 
+    newSocket.on('player-updated', (updatedPlayer: Player) => {
+      setPlayers((prev) => {
+        const updated = { ...prev, [updatedPlayer.id]: updatedPlayer }
+        EventBus.emit('remote-players-sync', updated, newSocket.id)
+        return updated
+      })
+    })
+
+    newSocket.on('player-emote', (data: { id: string; emoji: string }) => {
+      EventBus.emit('remote-player-emote', data)
+    })
+
+    newSocket.on('xo-state', (state: XOState) => {
+      setXoState(state)
+    })
+
+    newSocket.on('arcade-leaderboard', (board: LeaderboardEntry[]) => {
+      setSnakeLeaderboard(board)
+    })
+
     newSocket.on('player-zone-changed', (data: { id: string; name: string; zone: string }) => {
       if (data.id === newSocket.id) {
         setZoneNotice(`Entered: ${data.zone}`)
@@ -178,12 +221,20 @@ export const useMultiplayer = (
       localPosRef.current.zone = zoneName
     }
 
+    const handleSendEmote = (emoji: string) => {
+      if (socketRef.current) {
+        socketRef.current.emit('player-emote', emoji)
+      }
+    }
+
     EventBus.on('player-moved', handlePlayerMoved)
     EventBus.on('zone-changed', handleZoneChanged)
+    EventBus.on('send-emote', handleSendEmote)
 
     return () => {
       EventBus.off('player-moved', handlePlayerMoved)
       EventBus.off('zone-changed', handleZoneChanged)
+      EventBus.off('send-emote', handleSendEmote)
     }
   }, [])
 
@@ -199,6 +250,39 @@ export const useMultiplayer = (
     }
   }, [])
 
+  const sendEmote = useCallback((emoji: string) => {
+    EventBus.emit('trigger-local-emote', emoji)
+    if (socketRef.current) {
+      socketRef.current.emit('player-emote', emoji)
+    }
+  }, [])
+
+  const setActiveGameStatus = useCallback((game: string | null) => {
+    if (socketRef.current) {
+      socketRef.current.emit('player-game-status', game)
+    }
+  }, [])
+
+  const joinXO = useCallback((seat: 'X' | 'O') => {
+    socketRef.current?.emit('xo-join', seat)
+  }, [])
+
+  const leaveXO = useCallback(() => {
+    socketRef.current?.emit('xo-leave')
+  }, [])
+
+  const makeXOMove = useCallback((index: number) => {
+    socketRef.current?.emit('xo-move', index)
+  }, [])
+
+  const resetXO = useCallback(() => {
+    socketRef.current?.emit('xo-reset')
+  }, [])
+
+  const submitSnakeScore = useCallback((score: number) => {
+    socketRef.current?.emit('arcade-submit-score', score)
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -208,7 +292,16 @@ export const useMultiplayer = (
     messages,
     zoneNotice,
     localPosRef,
+    xoState,
+    snakeLeaderboard,
     toggleMedia,
     sendMessage,
+    sendEmote,
+    setActiveGameStatus,
+    joinXO,
+    leaveXO,
+    makeXOMove,
+    resetXO,
+    submitSnakeScore,
   }
 }

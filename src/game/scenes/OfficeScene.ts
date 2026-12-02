@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { EventBus } from '../EventBus'
+import type { Direction } from '../pixelArt'
 
 interface ZoneDef {
   name: string
@@ -7,19 +8,37 @@ interface ZoneDef {
   color: number
 }
 
+interface InteractiveStation {
+  id: string
+  label: string
+  gameType: 'snake' | 'xo'
+  x: number
+  y: number
+  radius: number
+  promptText: Phaser.GameObjects.Text
+}
+
 interface RemotePlayer {
   container: Phaser.GameObjects.Container
   sprite: Phaser.GameObjects.Sprite
   nameText: Phaser.GameObjects.Text
   statusIcon: Phaser.GameObjects.Text
+  emoteBubble: Phaser.GameObjects.Text
+  avatarKey: string
+  direction: Direction
   targetX: number
   targetY: number
+  isPlayingAnim: string
+  emoteTimeout?: number
 }
 
 export class OfficeScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite
   private playerContainer!: Phaser.GameObjects.Container
   private playerNameText!: Phaser.GameObjects.Text
+  private localEmoteBubble!: Phaser.GameObjects.Text
+  private localEmoteTimeout?: number
+
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys
   private wasd!: {
     up: Phaser.Input.Keyboard.Key
@@ -27,16 +46,24 @@ export class OfficeScene extends Phaser.Scene {
     left: Phaser.Input.Keyboard.Key
     right: Phaser.Input.Keyboard.Key
   }
+  private interactKey!: Phaser.Input.Keyboard.Key
+  private emoteKeys: { key: Phaser.Input.Keyboard.Key; emoji: string }[] = []
 
   private obstacles!: Phaser.Physics.Arcade.StaticGroup
   private zones: ZoneDef[] = []
+  private stations: InteractiveStation[] = []
+  private activeStationId: string | null = null
   private currentZone: string = 'Lobby'
   private remotePlayers = new Map<string, RemotePlayer>()
-  
+
   private lastSentTime = 0
   private lastHeartbeatTime = 0
   private lastX = 0
   private lastY = 0
+  private lastDir: Direction = 'down'
+  private currentDirection: Direction = 'down'
+  private currentAnimKey = ''
+  private inputEnabled = true
 
   private playerName: string = 'You'
   private playerAvatar: string = 'char1'
@@ -51,26 +78,25 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   create() {
-    // Office World Dimensions: 1400 x 900
     const WORLD_WIDTH = 1400
     const WORLD_HEIGHT = 900
 
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
     this.obstacles = this.physics.add.staticGroup()
 
-    // 1. Build Office Floor & Zones
+    // 1. Build Office Floor, Zones & Interactive Stations
     this.buildMap(WORLD_WIDTH, WORLD_HEIGHT)
 
     // 2. Spawn Local Player
-    this.createLocalPlayer(450, 500)
+    this.createLocalPlayer(1120, 560)
 
-    // 3. Setup Input Controls
+    // 3. Setup Input Controls (non-capturing so typing in chat works!)
     this.setupControls()
 
     // 4. Setup Camera
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
-    this.cameras.main.startFollow(this.playerContainer, true, 0.08, 0.08)
-    this.cameras.main.setZoom(1.2)
+    this.cameras.main.startFollow(this.playerContainer, true, 0.1, 0.1)
+    this.cameras.main.setZoom(1.25)
 
     // 5. Setup Event Listeners from React
     this.setupEventListeners()
@@ -81,230 +107,435 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private buildMap(width: number, height: number) {
-    // Base Floor (Wood plank for entire office)
+    // Base Floor (Warm Honey Oak Planks)
     for (let x = 0; x < width; x += 32) {
       for (let y = 0; y < height; y += 32) {
-        this.add.image(x + 16, y + 16, 'tile-wood')
+        this.add.image(x + 16, y + 16, 'tile-wood').setDepth(0)
       }
     }
 
-    // Define Special Zones
+    // Define Zones
     this.zones = [
       {
         name: 'Boardroom A',
         rect: new Phaser.Geom.Rectangle(60, 60, 420, 300),
-        color: 0x3182ce,
+        color: 0x3b82f6,
       },
       {
         name: 'Quiet Focus Area',
         rect: new Phaser.Geom.Rectangle(560, 60, 400, 300),
-        color: 0x38a169,
+        color: 0x10b981,
       },
       {
         name: 'Coffee Lounge',
-        rect: new Phaser.Geom.Rectangle(1020, 60, 320, 350),
-        color: 0xdd6b20,
+        rect: new Phaser.Geom.Rectangle(1020, 60, 320, 360),
+        color: 0xf97316,
       },
       {
         name: 'Open Workspace',
         rect: new Phaser.Geom.Rectangle(60, 420, 900, 420),
-        color: 0x805ad5,
+        color: 0x8b5cf6,
       },
       {
         name: 'Lobby',
         rect: new Phaser.Geom.Rectangle(1000, 460, 340, 380),
-        color: 0x718096,
+        color: 0x64748b,
       },
     ]
 
-    // Render Carpet & Banners for Zones
+    // Render Zone Carpets & Labels
     for (const zone of this.zones) {
-      const g = this.add.graphics()
-      
-      // Carpet floor
-      if (zone.name.includes('Boardroom') || zone.name.includes('Quiet')) {
+      if (zone.name.includes('Boardroom')) {
         for (let x = zone.rect.x; x < zone.rect.right; x += 32) {
           for (let y = zone.rect.y; y < zone.rect.bottom; y += 32) {
-            this.add.image(x + 16, y + 16, 'tile-carpet')
+            this.add.image(x + 16, y + 16, 'tile-carpet').setDepth(1)
+          }
+        }
+      } else if (zone.name.includes('Quiet')) {
+        for (let x = zone.rect.x; x < zone.rect.right; x += 32) {
+          for (let y = zone.rect.y; y < zone.rect.bottom; y += 32) {
+            this.add.image(x + 16, y + 16, 'tile-quiet').setDepth(1)
           }
         }
       } else if (zone.name.includes('Coffee')) {
         for (let x = zone.rect.x; x < zone.rect.right; x += 32) {
           for (let y = zone.rect.y; y < zone.rect.bottom; y += 32) {
-            this.add.image(x + 16, y + 16, 'tile-lounge')
+            this.add.image(x + 16, y + 16, 'tile-lounge').setDepth(1)
           }
         }
       }
 
-      // Zone border glow
-      g.lineStyle(2, zone.color, 0.4)
+      const g = this.add.graphics().setDepth(2)
+      g.lineStyle(2, zone.color, 0.45)
       g.strokeRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height)
 
-      // Zone label header
-      this.add.text(zone.rect.x + 12, zone.rect.y + 10, `📍 ${zone.name}`, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
-        color: '#ffffff',
-        backgroundColor: '#1a202caa',
-        padding: { x: 8, y: 4 },
-      }).setDepth(5)
+      this.add
+        .text(zone.rect.x + 12, zone.rect.y + 10, `📍 ${zone.name}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+          backgroundColor: '#0f172acc',
+          padding: { x: 8, y: 4 },
+        })
+        .setDepth(5)
     }
 
-    // Outer Boundary Walls (Obstacles)
+    // Decorative rugs
+    this.add.image(1180, 230, 'furniture-rug').setDepth(3)
+    this.add.image(1170, 650, 'furniture-rug').setDepth(3)
+
+    // Outer Boundary Walls + Room Glass Partitions
     this.createOuterWalls(width, height)
 
-    // Furnish Boardroom A
+    // Furnish Zones
     this.furnishBoardroom()
-
-    // Furnish Open Workspace Desks
+    this.furnishQuietArea()
     this.furnishOpenWorkspace()
+    this.furnishLoungeAndGames()
 
-    // Furnish Coffee Lounge
-    this.furnishLounge()
+    // Plants around office
+    this.addPlant(52, 430)
+    this.addPlant(948, 430)
+    this.addPlant(1015, 430)
+    this.addPlant(975, 76)
+    this.addPlant(1320, 820)
+    this.addPlant(75, 820)
+  }
 
-    // Add Decorative Plants
-    this.addPlant(50, 430)
-    this.addPlant(940, 430)
-    this.addPlant(1020, 430)
-    this.addPlant(970, 70)
+  private createObstacle(x: number, y: number, texture: string) {
+    const obj = this.obstacles.create(x, y, texture) as Phaser.Physics.Arcade.Image
+    obj.setDepth(100 + Math.round(y / 10))
+    obj.refreshBody()
+    return obj
   }
 
   private createOuterWalls(width: number, height: number) {
-    // Top & Bottom walls
     for (let x = 0; x < width; x += 32) {
-      const topW = this.obstacles.create(x + 16, 16, 'tile-wall')
-      const btmW = this.obstacles.create(x + 16, height - 16, 'tile-wall')
-      topW.refreshBody()
-      btmW.refreshBody()
+      this.createObstacle(x + 16, 16, 'tile-wall')
+      this.createObstacle(x + 16, height - 16, 'tile-wall')
     }
-    // Left & Right walls
     for (let y = 0; y < height; y += 32) {
-      const lW = this.obstacles.create(16, y + 16, 'tile-wall')
-      const rW = this.obstacles.create(width - 16, y + 16, 'tile-wall')
-      lW.refreshBody()
-      rW.refreshBody()
+      this.createObstacle(16, y + 16, 'tile-wall')
+      this.createObstacle(width - 16, y + 16, 'tile-wall')
     }
 
-    // Glass partitions around Boardroom A with entrance opening
+    // Glass partitions around Boardroom A with doorway
     for (let y = 60; y <= 360; y += 32) {
-      if (y < 220 || y > 300) { // Doorway opening
-        const wall = this.obstacles.create(480, y + 16, 'tile-glass')
-        wall.refreshBody()
+      if (y < 220 || y > 300) {
+        this.createObstacle(480, y + 16, 'tile-glass')
+      }
+    }
+
+    // Glass partition around Quiet Focus Area with doorway
+    for (let y = 60; y <= 360; y += 32) {
+      if (y < 220 || y > 300) {
+        this.createObstacle(560, y + 16, 'tile-glass')
       }
     }
   }
 
   private furnishBoardroom() {
-    // Conference table in center
-    const table = this.obstacles.create(270, 210, 'furniture-conference-table')
-    table.refreshBody()
+    this.createObstacle(270, 210, 'furniture-conference-table')
 
-    // Chairs around table
-    this.add.image(210, 155, 'furniture-chair')
-    this.add.image(270, 155, 'furniture-chair')
-    this.add.image(330, 155, 'furniture-chair')
+    // Chairs around table (walkable underneath/around)
+    this.add.image(210, 155, 'furniture-chair').setDepth(10)
+    this.add.image(270, 155, 'furniture-chair').setDepth(10)
+    this.add.image(330, 155, 'furniture-chair').setDepth(10)
 
-    this.add.image(210, 265, 'furniture-chair')
-    this.add.image(270, 265, 'furniture-chair')
-    this.add.image(330, 265, 'furniture-chair')
+    this.add.image(210, 265, 'furniture-chair').setDepth(10)
+    this.add.image(270, 265, 'furniture-chair').setDepth(10)
+    this.add.image(330, 265, 'furniture-chair').setDepth(10)
 
-    // Whiteboard on top wall
-    const wb = this.obstacles.create(270, 80, 'furniture-whiteboard')
-    wb.refreshBody()
+    this.createObstacle(270, 74, 'furniture-whiteboard')
+    this.addPlant(100, 100)
+  }
+
+  private furnishQuietArea() {
+    // Bookshelves along top wall
+    this.createObstacle(680, 74, 'furniture-bookshelf')
+    this.createObstacle(760, 74, 'furniture-bookshelf')
+    this.createObstacle(840, 74, 'furniture-bookshelf')
+
+    // Quiet solo focus desks
+    this.createObstacle(670, 210, 'furniture-desk')
+    this.add.image(670, 248, 'furniture-chair').setDepth(10)
+
+    this.createObstacle(830, 210, 'furniture-desk')
+    this.add.image(830, 248, 'furniture-chair').setDepth(10)
   }
 
   private furnishOpenWorkspace() {
-    // 2x3 Grid of Double Desks
-    const startX = 140
-    const startY = 480
-    const colSpacing = 280
-    const rowSpacing = 160
+    const startX = 160
+    const startY = 490
+    const colSpacing = 290
+    const rowSpacing = 175
 
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 3; col++) {
         const x = startX + col * colSpacing
         const y = startY + row * rowSpacing
 
-        // Desk 1
-        const d1 = this.obstacles.create(x, y, 'furniture-desk')
-        d1.refreshBody()
-        this.add.image(x, y + 36, 'furniture-chair')
+        this.createObstacle(x, y, 'furniture-desk')
+        this.add.image(x, y + 38, 'furniture-chair').setDepth(10)
 
-        // Desk 2 (Facing desk 1)
-        const d2 = this.obstacles.create(x + 70, y, 'furniture-desk')
-        d2.refreshBody()
-        this.add.image(x + 70, y + 36, 'furniture-chair')
+        this.createObstacle(x + 84, y, 'furniture-desk')
+        this.add.image(x + 84, y + 38, 'furniture-chair').setDepth(10)
       }
     }
   }
 
-  private furnishLounge() {
-    // Sofas
-    const s1 = this.obstacles.create(1180, 180, 'furniture-sofa')
-    s1.refreshBody()
-    const s2 = this.obstacles.create(1180, 280, 'furniture-sofa')
-    s2.refreshBody()
+  private furnishLoungeAndGames() {
+    // Lounge Sofas
+    this.createObstacle(1180, 185, 'furniture-sofa')
+    this.createObstacle(1180, 275, 'furniture-sofa')
 
     // Water cooler
-    const cooler = this.obstacles.create(1300, 120, 'furniture-cooler')
-    cooler.refreshBody()
+    this.createObstacle(1305, 115, 'furniture-cooler')
 
-    // Coffee machine table
-    const coffeeTable = this.obstacles.create(1080, 120, 'furniture-desk')
-    coffeeTable.refreshBody()
+    // Coffee Bar Counter + Ambient Steam
+    this.createObstacle(1095, 112, 'furniture-coffee-bar')
+    this.createCoffeeSteam(1078, 92)
+
+    // 1. Animated Retro Arcade Machine (Snake & High Scores)
+    const arcadeX = 1075
+    const arcadeY = 365
+    const arcadeSprite = this.physics.add.staticSprite(arcadeX, arcadeY, 'furniture-arcade-0')
+    arcadeSprite.setDepth(100 + Math.round(arcadeY / 10))
+    arcadeSprite.play('arcade-glow')
+    arcadeSprite.refreshBody()
+    this.obstacles.add(arcadeSprite)
+
+    this.registerStation({
+      id: 'arcade-snake',
+      label: 'Retro Arcade',
+      gameType: 'snake',
+      x: arcadeX,
+      y: arcadeY,
+      radius: 75,
+    })
+
+    // 2. Interactive Board Game Table in Lobby (Multiplayer XO)
+    const tableX = 1170
+    const tableY = 650
+    this.createObstacle(tableX, tableY, 'furniture-gametable')
+
+    // Chairs around game table
+    this.add.image(1122, 650, 'furniture-chair').setDepth(10)
+    this.add.image(1218, 650, 'furniture-chair').setDepth(10)
+
+    this.registerStation({
+      id: 'gametable-xo',
+      label: 'XO Game Table',
+      gameType: 'xo',
+      x: tableX,
+      y: tableY,
+      radius: 80,
+    })
+  }
+
+  private createCoffeeSteam(x: number, y: number) {
+    this.time.addEvent({
+      delay: 750,
+      loop: true,
+      callback: () => {
+        const puff = this.add.circle(x + Phaser.Math.Between(-4, 4), y, 3, 0xffffff, 0.55).setDepth(200)
+        this.tweens.add({
+          targets: puff,
+          y: y - 22,
+          alpha: 0,
+          scale: 1.8,
+          duration: 1400,
+          ease: 'Sine.easeOut',
+          onComplete: () => puff.destroy(),
+        })
+      },
+    })
+  }
+
+  private registerStation(def: Omit<InteractiveStation, 'promptText'>) {
+    // Subtle glowing ring under interactive object
+    const ring = this.add.circle(def.x, def.y + 8, 34, 0xfbbf24, 0.12).setDepth(4)
+    this.tweens.add({
+      targets: ring,
+      scale: 1.18,
+      alpha: 0.25,
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+    })
+
+    const promptText = this.add
+      .text(def.x, def.y - 42, `🎮 [E] ${def.label}`, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        backgroundColor: '#0f172ae6',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(500)
+      .setVisible(false)
+
+    this.tweens.add({
+      targets: promptText,
+      y: def.y - 47,
+      duration: 600,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    })
+
+    this.stations.push({ ...def, promptText })
   }
 
   private addPlant(x: number, y: number) {
-    const p = this.obstacles.create(x, y, 'furniture-plant')
-    p.refreshBody()
+    this.createObstacle(x, y, 'furniture-plant')
   }
 
   private createLocalPlayer(x: number, y: number) {
-    // Create container for player + name tag
-    this.playerContainer = this.add.container(x, y).setDepth(25)
+    this.playerContainer = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
-    // Player sprite
-    this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down`)
-    this.player.setSize(20, 20)
-    this.player.setOffset(6, 12)
-    this.player.setCollideWorldBounds(true)
+    this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
+    this.player.play(`${this.playerAvatar}-idle-down`)
 
-    // Name tag
-    this.playerNameText = this.add.text(0, -22, this.playerName, {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '11px',
-      color: '#ffffff',
-      backgroundColor: '#2b6cb0dd',
-      padding: { x: 5, y: 2 },
-    }).setOrigin(0.5)
+    this.playerNameText = this.add
+      .text(0, -28, this.playerName, {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#2563ebdd',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
 
-    this.playerContainer.add([this.player, this.playerNameText])
+    this.localEmoteBubble = this.add
+      .text(0, -48, '', {
+        fontSize: '18px',
+        backgroundColor: '#ffffffea',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setVisible(false)
+
+    this.playerContainer.add([this.player, this.playerNameText, this.localEmoteBubble])
 
     // Physics on container wrapper
     this.physics.world.enable(this.playerContainer)
     const containerBody = this.playerContainer.body as Phaser.Physics.Arcade.Body
-    containerBody.setSize(22, 22)
-    containerBody.setOffset(-11, -11)
+    containerBody.setSize(22, 16)
+    containerBody.setOffset(-11, 2)
     containerBody.setCollideWorldBounds(true)
 
-    // Collide with office obstacles
     this.physics.add.collider(this.playerContainer, this.obstacles)
   }
 
   private setupControls() {
-    if (this.input.keyboard) {
-      this.cursors = this.input.keyboard.createCursorKeys()
-      this.wasd = {
-        up: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
-        down: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
-        left: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
-        right: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
-      }
+    if (!this.input.keyboard) return
+
+    // Disable global key capture so typing in React inputs works seamlessly
+    this.input.keyboard.disableGlobalCapture()
+
+    this.cursors = {
+      up: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP, false),
+      down: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN, false),
+      left: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT, false),
+      right: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT, false),
+      space: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false),
+      shift: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT, false),
     }
+
+    this.wasd = {
+      up: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W, false),
+      down: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S, false),
+      left: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A, false),
+      right: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D, false),
+    }
+
+    this.interactKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E, false)
+
+    this.emoteKeys = [
+      { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE, false), emoji: '👋' },
+      { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO, false), emoji: '🎉' },
+      { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE, false), emoji: '❤️' },
+      { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR, false), emoji: '☕' },
+    ]
+  }
+
+  private isInputBlocked(): boolean {
+    if (!this.inputEnabled) return true
+    const active = document.activeElement
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+      return true
+    }
+    return false
+  }
+
+  private showLocalEmote(emoji: string) {
+    this.localEmoteBubble.setText(emoji).setVisible(true).setScale(0.4)
+    this.tweens.add({
+      targets: this.localEmoteBubble,
+      scale: 1,
+      duration: 180,
+      ease: 'Back.easeOut',
+    })
+    // Joyful hop on local character sprite
+    this.tweens.add({
+      targets: this.player,
+      y: -8,
+      duration: 140,
+      yoyo: true,
+      repeat: 1,
+      ease: 'Sine.easeOut',
+    })
+
+    if (this.localEmoteTimeout) window.clearTimeout(this.localEmoteTimeout)
+    this.localEmoteTimeout = window.setTimeout(() => {
+      this.localEmoteBubble?.setVisible(false)
+    }, 2500)
+  }
+
+  private showRemoteEmote(rp: RemotePlayer, emoji: string) {
+    rp.emoteBubble.setText(emoji).setVisible(true).setScale(0.4)
+    this.tweens.add({
+      targets: rp.emoteBubble,
+      scale: 1,
+      duration: 180,
+      ease: 'Back.easeOut',
+    })
+    this.tweens.add({
+      targets: rp.sprite,
+      y: -8,
+      duration: 140,
+      yoyo: true,
+      repeat: 1,
+      ease: 'Sine.easeOut',
+    })
+
+    if (rp.emoteTimeout) window.clearTimeout(rp.emoteTimeout)
+    rp.emoteTimeout = window.setTimeout(() => {
+      rp.emoteBubble?.setVisible(false)
+    }, 2500)
   }
 
   private setupEventListeners() {
-    // Update local profile
+    EventBus.on('set-game-input-enabled', (enabled: boolean) => {
+      this.inputEnabled = enabled
+    })
+
+    EventBus.on('trigger-local-emote', (emoji: string) => {
+      this.showLocalEmote(emoji)
+    })
+
+    EventBus.on('remote-player-emote', (data: { id: string; emoji: string }) => {
+      const rp = this.remotePlayers.get(data.id)
+      if (rp) {
+        this.showRemoteEmote(rp, data.emoji)
+      }
+    })
+
     EventBus.on('update-local-profile', (data: { name?: string; avatar?: string }) => {
       if (data.name) {
         this.playerName = data.name
@@ -312,13 +543,12 @@ export class OfficeScene extends Phaser.Scene {
       }
       if (data.avatar) {
         this.playerAvatar = data.avatar
-        this.player.setTexture(`char-sheet-${data.avatar}`)
+        this.currentAnimKey = ''
+        this.player.play(`${this.playerAvatar}-idle-${this.currentDirection}`)
       }
     })
 
-    // Handle remote players from Socket.io
     EventBus.on('remote-players-sync', (players: Record<string, any>, myId: string) => {
-      // Remove disconnected
       for (const [id, remoteP] of this.remotePlayers.entries()) {
         if (!players[id] || id === myId) {
           remoteP.container.destroy()
@@ -326,13 +556,13 @@ export class OfficeScene extends Phaser.Scene {
         }
       }
 
-      // Add or update
       for (const [id, pData] of Object.entries(players)) {
         if (id === myId) continue
         if (this.remotePlayers.has(id)) {
           const rp = this.remotePlayers.get(id)!
-          rp.targetX = pData.x
-          rp.targetY = pData.y
+          if (typeof pData.x === 'number' && !isNaN(pData.x)) rp.targetX = pData.x
+          if (typeof pData.y === 'number' && !isNaN(pData.y)) rp.targetY = pData.y
+          if (pData.direction) rp.direction = pData.direction
           this.updateRemotePlayerVisuals(rp, pData)
         } else {
           this.addRemotePlayer(id, pData)
@@ -340,15 +570,13 @@ export class OfficeScene extends Phaser.Scene {
       }
     })
 
-    EventBus.on('remote-player-moved', (data: { id: string; x: number; y: number; direction: string; avatar?: string; name?: string }) => {
+    EventBus.on('remote-player-moved', (data: { id: string; x: number; y: number; direction: Direction; avatar?: string; name?: string }) => {
       const rp = this.remotePlayers.get(data.id)
       if (rp) {
         if (typeof data.x === 'number' && !isNaN(data.x)) rp.targetX = data.x
         if (typeof data.y === 'number' && !isNaN(data.y)) rp.targetY = data.y
-        const avKey = (rp.sprite as any).avatarKey || 'char2'
-        this.setSpriteDirection(rp.sprite, avKey, data.direction)
+        if (data.direction) rp.direction = data.direction
       } else {
-        // If player was not yet registered in scene, create them immediately!
         this.addRemotePlayer(data.id, data)
       }
     })
@@ -363,35 +591,55 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private addRemotePlayer(id: string, data: any) {
-    const x = typeof data.x === 'number' && !isNaN(data.x) ? data.x : 450
-    const y = typeof data.y === 'number' && !isNaN(data.y) ? data.y : 450
-    const container = this.add.container(x, y).setDepth(20)
+    const x = typeof data.x === 'number' && !isNaN(data.x) ? data.x : 1120
+    const y = typeof data.y === 'number' && !isNaN(data.y) ? data.y : 560
+    const container = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
     const avatarKey = data.avatar || 'char2'
-    const sprite = this.add.sprite(0, 0, `${avatarKey}-down`)
-    ;(sprite as any).avatarKey = avatarKey
+    const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
+    const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
+    const initAnim = `${avatarKey}-idle-${dir}`
+    sprite.play(initAnim)
 
-    const nameText = this.add.text(0, -22, data.name || 'Co-worker', {
-      fontFamily: 'system-ui, sans-serif',
-      fontSize: '11px',
-      color: '#ffffff',
-      backgroundColor: '#4a5568cc',
-      padding: { x: 5, y: 2 },
-    }).setOrigin(0.5)
+    const nameText = this.add
+      .text(0, -28, data.name || 'Co-worker', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#334155dd',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
 
-    const statusIcon = this.add.text(0, -36, '', {
-      fontSize: '10px',
-    }).setOrigin(0.5)
+    const statusIcon = this.add
+      .text(0, -42, '', {
+        fontSize: '10px',
+      })
+      .setOrigin(0.5)
 
-    container.add([sprite, nameText, statusIcon])
+    const emoteBubble = this.add
+      .text(0, -56, '', {
+        fontSize: '18px',
+        backgroundColor: '#ffffffea',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setVisible(false)
+
+    container.add([sprite, nameText, statusIcon, emoteBubble])
 
     const rp: RemotePlayer = {
       container,
       sprite,
       nameText,
       statusIcon,
+      emoteBubble,
+      avatarKey,
+      direction: dir,
       targetX: x,
       targetY: y,
+      isPlayingAnim: initAnim,
     }
 
     this.remotePlayers.set(id, rp)
@@ -404,64 +652,100 @@ export class OfficeScene extends Phaser.Scene {
     if (data.isMuted) status += ' 🔇'
     if (data.isVideoOff) status += ' 📷❌'
     if (data.isScreenSharing) status += ' 🖥️'
+    if (data.activeGame) status += ' 🎮'
     rp.statusIcon.setText(status.trim())
-  }
-
-  private setSpriteDirection(sprite: Phaser.GameObjects.Sprite, avatarKey: string, direction: string) {
-    const validDir = ['down', 'left', 'right', 'up'].includes(direction) ? direction : 'down'
-    sprite.setTexture(`${avatarKey}-${validDir}`)
   }
 
   update(time: number) {
     if (!this.playerContainer || !this.playerContainer.body) return
 
     const body = this.playerContainer.body as Phaser.Physics.Arcade.Body
-    const speed = 160
+    const speed = 175
     body.setVelocity(0)
 
-    let dir: 'up' | 'down' | 'left' | 'right' = 'down'
     let isMoving = false
+    let dir: Direction = this.currentDirection
 
-    // Left - Right
-    if (this.cursors.left.isDown || this.wasd.left.isDown) {
-      body.setVelocityX(-speed)
-      dir = 'left'
-      isMoving = true
-    } else if (this.cursors.right.isDown || this.wasd.right.isDown) {
-      body.setVelocityX(speed)
-      dir = 'right'
-      isMoving = true
+    if (!this.isInputBlocked()) {
+      // Left - Right
+      if (this.cursors.left.isDown || this.wasd.left.isDown) {
+        body.setVelocityX(-speed)
+        dir = 'left'
+        isMoving = true
+      } else if (this.cursors.right.isDown || this.wasd.right.isDown) {
+        body.setVelocityX(speed)
+        dir = 'right'
+        isMoving = true
+      }
+
+      // Up - Down
+      if (this.cursors.up.isDown || this.wasd.up.isDown) {
+        body.setVelocityY(-speed)
+        dir = 'up'
+        isMoving = true
+      } else if (this.cursors.down.isDown || this.wasd.down.isDown) {
+        body.setVelocityY(speed)
+        dir = 'down'
+        isMoving = true
+      }
+
+      // Interact key [E] for Mini-Game Station
+      if (Phaser.Input.Keyboard.JustDown(this.interactKey) && this.activeStationId) {
+        const station = this.stations.find((s) => s.id === this.activeStationId)
+        if (station) {
+          EventBus.emit('open-minigame', station.gameType)
+        }
+      }
+
+      // Emote hotkeys 1-4
+      for (const ek of this.emoteKeys) {
+        if (Phaser.Input.Keyboard.JustDown(ek.key)) {
+          this.showLocalEmote(ek.emoji)
+          EventBus.emit('send-emote', ek.emoji)
+        }
+      }
     }
 
-    // Up - Down
-    if (this.cursors.up.isDown || this.wasd.up.isDown) {
-      body.setVelocityY(-speed)
-      dir = 'up'
-      isMoving = true
-    } else if (this.cursors.down.isDown || this.wasd.down.isDown) {
-      body.setVelocityY(speed)
-      dir = 'down'
-      isMoving = true
-    }
+    this.currentDirection = dir
 
     // Normalize diagonal velocity
     body.velocity.normalize().scale(speed)
 
-    // Update sprite crop based on direction
-    if (isMoving) {
-      this.setSpriteDirection(this.player, this.playerAvatar, dir)
+    // Play smooth walk or idle animation
+    const desiredAnim = `${this.playerAvatar}-${isMoving ? 'walk' : 'idle'}-${dir}`
+    if (this.currentAnimKey !== desiredAnim) {
+      this.currentAnimKey = desiredAnim
+      this.player.play(desiredAnim, true)
     }
 
-    // Zone detection
-    this.checkCurrentZone()
+    // 2.5D Y-Depth sorting for local player
+    this.playerContainer.setDepth(100 + Math.round(this.playerContainer.y / 10))
 
-    // Smoothly interpolate remote players towards targetX, targetY
+    // Zone & Interactive Station detection
+    this.checkCurrentZone()
+    this.checkNearbyStations()
+
+    // Smoothly interpolate & animate remote players
     for (const rp of this.remotePlayers.values()) {
-      if (typeof rp.targetX === 'number' && !isNaN(rp.targetX)) {
+      const dx = rp.targetX - rp.container.x
+      const dy = rp.targetY - rp.container.y
+      const distSq = dx * dx + dy * dy
+      const remoteMoving = distSq > 2.2
+
+      if (remoteMoving) {
         rp.container.x = Phaser.Math.Linear(rp.container.x, rp.targetX, 0.25)
-      }
-      if (typeof rp.targetY === 'number' && !isNaN(rp.targetY)) {
         rp.container.y = Phaser.Math.Linear(rp.container.y, rp.targetY, 0.25)
+      } else {
+        rp.container.x = rp.targetX
+        rp.container.y = rp.targetY
+      }
+
+      rp.container.setDepth(100 + Math.round(rp.container.y / 10))
+
+      const remoteAnim = `${rp.avatarKey}-${remoteMoving ? 'walk' : 'idle'}-${rp.direction}`
+      if (rp.isPlayingAnim !== remoteAnim) {
+        rp.isPlayingAnim = remoteAnim
+        rp.sprite.play(remoteAnim, true)
       }
     }
 
@@ -469,12 +753,13 @@ export class OfficeScene extends Phaser.Scene {
     if (time > this.lastSentTime + 40) {
       const curX = Math.round(this.playerContainer.x)
       const curY = Math.round(this.playerContainer.y)
-      const hasMoved = curX !== this.lastX || curY !== this.lastY
+      const hasMoved = curX !== this.lastX || curY !== this.lastY || dir !== this.lastDir
       const isHeartbeat = time > this.lastHeartbeatTime + 1500
 
       if (hasMoved || isHeartbeat) {
         this.lastX = curX
         this.lastY = curY
+        this.lastDir = dir
         this.lastSentTime = time
         if (isHeartbeat) this.lastHeartbeatTime = time
 
@@ -485,6 +770,30 @@ export class OfficeScene extends Phaser.Scene {
           zone: this.currentZone,
         })
       }
+    }
+  }
+
+  private checkNearbyStations() {
+    const px = this.playerContainer.x
+    const py = this.playerContainer.y
+
+    let nearest: InteractiveStation | null = null
+    let nearestDist = Infinity
+
+    for (const s of this.stations) {
+      const dist = Phaser.Math.Distance.Between(px, py, s.x, s.y)
+      const inRange = dist <= s.radius
+      s.promptText.setVisible(inRange)
+      if (inRange && dist < nearestDist) {
+        nearest = s
+        nearestDist = dist
+      }
+    }
+
+    const nextId = nearest ? nearest.id : null
+    if (nextId !== this.activeStationId) {
+      this.activeStationId = nextId
+      EventBus.emit('nearby-station-changed', nearest ? { id: nearest.id, label: nearest.label, gameType: nearest.gameType } : null)
     }
   }
 

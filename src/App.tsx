@@ -5,10 +5,17 @@ import { BottomToolbar } from './components/BottomToolbar'
 import { ChatPanel } from './components/ChatPanel'
 import { ParticipantsModal } from './components/ParticipantsModal'
 import { LobbyModal } from './components/LobbyModal'
+import { ArcadeModal } from './components/ArcadeModal'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
-import { MapPin } from 'lucide-react'
+import { MapPin, Gamepad2 } from 'lucide-react'
+
+interface NearbyStation {
+  id: string
+  label: string
+  gameType: 'snake' | 'xo'
+}
 
 export function App() {
   const [isJoined, setIsJoined] = useState(false)
@@ -17,7 +24,10 @@ export function App() {
 
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
+  const [isArcadeOpen, setIsArcadeOpen] = useState(false)
+  const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo'>('snake')
+  const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
+  const [readMsgCount, setReadMsgCount] = useState(0)
 
   // WebRTC Audio/Video Hook
   const {
@@ -42,20 +52,24 @@ export function App() {
     messages,
     zoneNotice,
     localPosRef,
+    xoState,
+    snakeLeaderboard,
     toggleMedia,
     sendMessage,
+    sendEmote,
+    setActiveGameStatus,
+    joinXO,
+    leaveXO,
+    makeXOMove,
+    resetXO,
+    submitSnakeScore,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
-  // Track unread messages when chat is closed
-  useEffect(() => {
-    if (!isChatOpen && messages.length > 0) {
-      setUnreadCount((prev) => prev + 1)
-    }
-  }, [messages, isChatOpen])
+  const unreadCount = isChatOpen ? 0 : Math.max(0, messages.length - readMsgCount)
 
   const handleOpenChat = () => {
+    setReadMsgCount(messages.length)
     setIsChatOpen((prev) => !prev)
-    setUnreadCount(0)
   }
 
   // Periodic Proximity Check Loop (every 150ms)
@@ -90,6 +104,32 @@ export function App() {
       EventBus.off('scene-ready', syncToScene)
     }
   }, [isJoined, players, myId])
+
+  // Listen to interactive mini-game station events from Phaser
+  useEffect(() => {
+    const handleOpenMiniGame = (gameType: 'snake' | 'xo') => {
+      setArcadeGameType(gameType || 'snake')
+      setIsArcadeOpen(true)
+    }
+    const handleNearbyStation = (station: NearbyStation | null) => {
+      setNearbyStation(station)
+    }
+
+    EventBus.on('open-minigame', handleOpenMiniGame)
+    EventBus.on('nearby-station-changed', handleNearbyStation)
+
+    return () => {
+      EventBus.off('open-minigame', handleOpenMiniGame)
+      EventBus.off('nearby-station-changed', handleNearbyStation)
+    }
+  }, [])
+
+  // Pause office movement keys & update status icon while playing a mini-game
+  useEffect(() => {
+    if (!isJoined) return
+    EventBus.emit('set-game-input-enabled', !isArcadeOpen)
+    setActiveGameStatus(isArcadeOpen ? arcadeGameType : null)
+  }, [isArcadeOpen, arcadeGameType, isJoined, setActiveGameStatus])
 
   // Sync mute / video state changes to socket
   const handleToggleMute = () => {
@@ -131,6 +171,20 @@ export function App() {
             </div>
           )}
 
+          {/* Interactive Nearby Game Station Banner */}
+          {nearbyStation && !isArcadeOpen && (
+            <button
+              onClick={() => {
+                setArcadeGameType(nearbyStation.gameType)
+                setIsArcadeOpen(true)
+              }}
+              className="absolute bottom-24 left-1/2 -translate-x-1/2 z-40 bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 border border-amber-300 transition-all cursor-pointer animate-bounce"
+            >
+              <Gamepad2 className="w-4 h-4" />
+              <span>Press E or Click to Play: {nearbyStation.label}</span>
+            </button>
+          )}
+
           {/* 3. Floating Video Feeds (Proximity Avatars) */}
           <VideoOverlay
             localStream={localStream}
@@ -152,18 +206,24 @@ export function App() {
             currentZone={currentZone}
             activeParticipantsCount={Object.keys(players).length || 1}
             isChatOpen={isChatOpen}
+            isArcadeOpen={isArcadeOpen}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
             onToggleScreenShare={handleToggleScreenShare}
             onToggleChat={handleOpenChat}
+            onToggleArcade={() => setIsArcadeOpen((prev) => !prev)}
             onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
+            onSendEmote={sendEmote}
           />
 
           {/* 5. Chat Sidebar / Drawer */}
           <ChatPanel
             isOpen={isChatOpen}
-            onClose={() => setIsChatOpen(false)}
+            onClose={() => {
+              setReadMsgCount(messages.length)
+              setIsChatOpen(false)
+            }}
             messages={messages}
             currentZone={currentZone}
             myId={myId}
@@ -176,6 +236,22 @@ export function App() {
             onClose={() => setIsParticipantsOpen(false)}
             players={players}
             myId={myId}
+          />
+
+          {/* 7. Office Mini-Games Arcade Modal */}
+          <ArcadeModal
+            isOpen={isArcadeOpen}
+            activeTab={arcadeGameType}
+            onSelectTab={setArcadeGameType}
+            onClose={() => setIsArcadeOpen(false)}
+            myId={myId}
+            xoState={xoState}
+            snakeLeaderboard={snakeLeaderboard}
+            onJoinXO={joinXO}
+            onLeaveXO={leaveXO}
+            onMakeXOMove={makeXOMove}
+            onResetXO={resetXO}
+            onSubmitSnakeScore={submitSnakeScore}
           />
         </>
       )}
