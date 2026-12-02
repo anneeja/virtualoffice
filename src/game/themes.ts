@@ -1,4 +1,10 @@
-export type OfficeThemeId = 'warm-oak' | 'cyber-neon' | 'sakura-cafe' | 'forest-zen'
+export type OfficeThemeId =
+  | 'warm-oak'
+  | 'cyber-neon'
+  | 'sakura-cafe'
+  | 'forest-zen'
+  | 'christmas-wonderland'
+  | 'newyear-gala'
 
 export interface OfficeThemeDef {
   id: OfficeThemeId
@@ -35,6 +41,40 @@ export const OFFICE_THEMES: OfficeThemeDef[] = [
     wallTop: '#475569',
     wallTopAlt: '#334155',
     wallFront: '#1e293b',
+  },
+  {
+    id: 'christmas-wonderland',
+    name: '🎄 Christmas Eve',
+    subtitle: 'Snowy pine, holly green & festive red',
+    previewBg: 'linear-gradient(135deg, #991b1b, #14532d)',
+    woodBase: '#d6bea4',
+    woodAlt: '#c9ad8e',
+    woodLine: 'rgba(120, 74, 42, 0.3)',
+    woodSheen: 'rgba(255, 250, 240, 0.42)',
+    boardroomBase: '#7f1d1d',
+    quietBase: '#14532d',
+    loungeBase: '#f1f5f9',
+    loungeAlt: '#e2e8f0',
+    wallTop: '#991b1b',
+    wallTopAlt: '#7f1d1d',
+    wallFront: '#14532d',
+  },
+  {
+    id: 'newyear-gala',
+    name: '🎆 Happy New Year',
+    subtitle: 'Midnight navy, champagne & firework gold',
+    previewBg: 'linear-gradient(135deg, #1e1b4b, #eab308)',
+    woodBase: '#1e293b',
+    woodAlt: '#243247',
+    woodLine: 'rgba(250, 204, 21, 0.22)',
+    woodSheen: 'rgba(253, 224, 71, 0.16)',
+    boardroomBase: '#312e81',
+    quietBase: '#0f172a',
+    loungeBase: '#422006',
+    loungeAlt: '#52290a',
+    wallTop: '#ca8a04',
+    wallTopAlt: '#a16207',
+    wallFront: '#1e1b4b',
   },
   {
     id: 'cyber-neon',
@@ -123,30 +163,85 @@ export const DESK_ACCESSORIES: DeskAccessoryStyle[] = [
   { id: 'cat', name: 'Lucky Cat', emoji: '🐱' },
 ]
 
+export type DecorCategory = 'festive' | 'office' | 'cozy' | 'nature'
+
+export const DECOR_CATEGORIES: { id: DecorCategory | 'all'; label: string }[] = [
+  { id: 'festive', label: '🎄 Xmas & NY' },
+  { id: 'office', label: '🪑 Office' },
+  { id: 'cozy', label: '☕ Cozy' },
+  { id: 'nature', label: '🌿 Nature' },
+  { id: 'all', label: '✨ All' },
+]
+
 export type DecorItemType =
+  | 'furniture-xmas-tree'
+  | 'furniture-snowman'
+  | 'furniture-gifts'
+  | 'furniture-fireplace'
+  | 'furniture-wreath-sign'
+  | 'furniture-xmas-rug'
+  | 'furniture-ny-arch'
+  | 'furniture-champagne'
+  | 'furniture-disco-ball'
   | 'furniture-plant'
+  | 'furniture-sakura-tree'
+  | 'furniture-bamboo'
   | 'furniture-lamp'
   | 'furniture-sofa'
   | 'furniture-chair'
   | 'furniture-bookshelf'
+  | 'furniture-whiteboard'
+  | 'furniture-cooler'
+  | 'furniture-printer'
   | 'furniture-desk-white'
+  | 'furniture-coffee-table'
+  | 'furniture-snack-bar'
+  | 'furniture-beanbag'
   | 'furniture-cat'
+  | 'furniture-trophy'
   | 'furniture-rug'
 
 export interface DecorCatalogItem {
   type: DecorItemType
   name: string
   emoji: string
+  category: DecorCategory
   isWalkable: boolean
+  isRug?: boolean
 }
 
 export const DECOR_CATALOG: DecorCatalogItem[] = [
-  { type: 'furniture-plant', name: 'Monstera Plant', emoji: '🪴', isWalkable: false },
-  { type: 'furniture-lamp', name: 'Floor Lamp', emoji: '🏮', isWalkable: false },
-  { type: 'furniture-sofa', name: 'Velvet Sofa', emoji: '🛋️', isWalkable: false },
-  { type: 'furniture-chair', name: 'Swivel Chair', emoji: '🪑', isWalkable: true },
-  { type: 'furniture-bookshelf', name: 'Bookshelf', emoji: '📚', isWalkable: false },
-  { type: 'furniture-desk-white', name: 'Extra Desk', emoji: '💻', isWalkable: false },
-  { type: 'furniture-cat', name: 'Office Cat Bed', emoji: '🐱', isWalkable: false },
-  { type: 'furniture-rug', name: 'Woven Rug', emoji: '🟫', isWalkable: true },
+  // Christmas & Happy New Year
+  { type: 'furniture-xmas-tree', name: 'Christmas Tree', emoji: '🎄', category: 'festive', isWalkable: false },
+  { type: 'furniture-snowman', name: 'Snowman', emoji: '☃️', category: 'festive', isWalkable: false },
+  { type: 'furniture-gifts', name: 'Gift Boxes', emoji: '🎁', category: 'festive', isWalkable: false },
+  { type: 'furniture-fireplace', name: 'Fireplace', emoji: '🔥', category: 'festive', isWalkable: false },
+  { type: 'furniture-wreath-sign', name: 'Holiday Wreath', emoji: '🎀', category: 'festive', isWalkable: false },
+  { type: 'furniture-xmas-rug', name: 'Snowflakes Rug', emoji: '❄️', category: 'festive', isWalkable: true, isRug: true },
+  { type: 'furniture-ny-arch', name: 'New Year Arch', emoji: '🎆', category: 'festive', isWalkable: false },
+  { type: 'furniture-champagne', name: 'Party Table', emoji: '🍾', category: 'festive', isWalkable: false },
+  { type: 'furniture-disco-ball', name: 'Disco Light', emoji: '🪩', category: 'festive', isWalkable: false },
+
+  // Office & Workspace
+  { type: 'furniture-desk-white', name: 'Extra Desk', emoji: '💻', category: 'office', isWalkable: false },
+  { type: 'furniture-chair', name: 'Swivel Chair', emoji: '🪑', category: 'office', isWalkable: true },
+  { type: 'furniture-bookshelf', name: 'Bookshelf', emoji: '📚', category: 'office', isWalkable: false },
+  { type: 'furniture-whiteboard', name: 'Whiteboard', emoji: '📝', category: 'office', isWalkable: false },
+  { type: 'furniture-cooler', name: 'Water Cooler', emoji: '💧', category: 'office', isWalkable: false },
+  { type: 'furniture-printer', name: 'Printer Hub', emoji: '🖨️', category: 'office', isWalkable: false },
+
+  // Cozy & Lounge
+  { type: 'furniture-sofa', name: 'Velvet Sofa', emoji: '🛋️', category: 'cozy', isWalkable: false },
+  { type: 'furniture-lamp', name: 'Floor Lamp', emoji: '🏮', category: 'cozy', isWalkable: false },
+  { type: 'furniture-coffee-table', name: 'Coffee Table', emoji: '☕', category: 'cozy', isWalkable: false },
+  { type: 'furniture-snack-bar', name: 'Snack Cart', emoji: '🧁', category: 'cozy', isWalkable: false },
+  { type: 'furniture-beanbag', name: 'Cozy Beanbag', emoji: '🟣', category: 'cozy', isWalkable: true },
+  { type: 'furniture-rug', name: 'Cozy Rug', emoji: '🧶', category: 'cozy', isWalkable: true, isRug: true },
+
+  // Nature & Cute
+  { type: 'furniture-plant', name: 'Monstera Plant', emoji: '🪴', category: 'nature', isWalkable: false },
+  { type: 'furniture-sakura-tree', name: 'Sakura Bonsai', emoji: '🌸', category: 'nature', isWalkable: false },
+  { type: 'furniture-bamboo', name: 'Lucky Bamboo', emoji: '🎋', category: 'nature', isWalkable: false },
+  { type: 'furniture-cat', name: 'Office Cat Bed', emoji: '🐱', category: 'nature', isWalkable: false },
+  { type: 'furniture-trophy', name: 'Team Trophy', emoji: '🏆', category: 'nature', isWalkable: false },
 ]

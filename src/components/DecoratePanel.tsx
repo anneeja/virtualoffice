@@ -3,9 +3,11 @@ import { X, Palette, Armchair, Laptop, Trash2, Eraser, Check, Sparkles } from 'l
 import {
   OFFICE_THEMES,
   DECOR_CATALOG,
+  DECOR_CATEGORIES,
   DESK_COLORS,
   DESK_ACCESSORIES,
   type OfficeThemeId,
+  type DecorCategory,
   type DecorItemType,
   type DeskColorId,
   type DeskAccessoryId,
@@ -57,6 +59,7 @@ export const DecoratePanel = ({
   const [selectedAcc, setSelectedAcc] = useState<DeskAccessoryId>(
     myOwnedDesk?.accessory || 'dual'
   )
+  const [decorCategory, setDecorCategory] = useState<DecorCategory | 'all'>('festive')
 
   if (!isOpen) return null
 
@@ -158,12 +161,40 @@ export const DecoratePanel = ({
 
         {activeTab === 'decor' && (
           <div className="space-y-3">
-            <p className="text-[11px] text-slate-400">
-              Select an item below, then <strong className="text-amber-300">click anywhere on the map</strong> to place it!
-            </p>
+            {/* Category / Theme Filter Pills */}
+            <div className="flex flex-wrap gap-1.5">
+              {DECOR_CATEGORIES.map((cat) => {
+                const isCatActive = decorCategory === cat.id
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setDecorCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer border ${
+                      isCatActive
+                        ? 'bg-amber-500 text-slate-950 border-amber-300 shadow'
+                        : 'bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            {activeDecorTool?.mode === 'place' ? (
+              <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-[11px] text-emerald-200 leading-snug">
+                <strong className="text-emerald-300">พร้อมวางแล้ว!</strong> คลิกซ้ายบนพื้นออฟฟิศเพื่อวางลง Map (คลิกขวาหรือกด Stop เพื่อหยุด)
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                เลือกของตกแต่งด้านล่าง แล้ว <strong className="text-amber-300">คลิกบนแผนที่</strong> เพื่อวางลงออฟฟิศได้เลย
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
-              {DECOR_CATALOG.map((item) => {
+              {DECOR_CATALOG.filter(
+                (item) => decorCategory === 'all' || item.category === decorCategory
+              ).map((item) => {
                 const isSelected =
                   activeDecorTool?.mode === 'place' && activeDecorTool.itemType === item.type
                 return (
@@ -219,7 +250,7 @@ export const DecoratePanel = ({
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                <span>Placed items: {placedCount} / 60</span>
+                <span>Placed items: {placedCount} / 80</span>
                 {placedCount > 0 && (
                   <button
                     onClick={onClearFurniture}

@@ -10,6 +10,7 @@ import {
   MapPin,
   Gamepad2,
   Paintbrush,
+  Mic2,
 } from 'lucide-react'
 
 interface BottomToolbarProps {
@@ -22,6 +23,7 @@ interface BottomToolbarProps {
   isChatOpen: boolean
   isArcadeOpen: boolean
   isDecorateOpen: boolean
+  isKaraokeOpen: boolean
   unreadCount: number
   onToggleMute: () => void
   onToggleVideo: () => void
@@ -29,6 +31,7 @@ interface BottomToolbarProps {
   onToggleChat: () => void
   onToggleArcade: () => void
   onToggleDecorate: () => void
+  onToggleKaraoke: () => void
   onToggleParticipants: () => void
   onSendEmote: (emoji: string) => void
 }
@@ -50,6 +53,7 @@ export const BottomToolbar = ({
   isChatOpen,
   isArcadeOpen,
   isDecorateOpen,
+  isKaraokeOpen,
   unreadCount,
   onToggleMute,
   onToggleVideo,
@@ -57,6 +61,7 @@ export const BottomToolbar = ({
   onToggleChat,
   onToggleArcade,
   onToggleDecorate,
+  onToggleKaraoke,
   onToggleParticipants,
   onSendEmote,
 }: BottomToolbarProps) => {
@@ -150,6 +155,20 @@ export const BottomToolbar = ({
       >
         <Paintbrush className="w-4 h-4" />
         <span className="hidden md:inline">Decorate</span>
+      </button>
+
+      {/* Karaoke Room Button */}
+      <button
+        onClick={onToggleKaraoke}
+        className={`flex items-center gap-1.5 px-3 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
+          isKaraokeOpen
+            ? 'bg-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/30'
+            : 'bg-slate-800 hover:bg-slate-700 text-fuchsia-300 border border-fuchsia-500/30'
+        }`}
+        title="Karaoke Lounge (YouTube / Spotify)"
+      >
+        <Mic2 className="w-4 h-4" />
+        <span className="hidden md:inline">Karaoke</span>
       </button>
 
       {/* Mini-Games Arcade Button */}

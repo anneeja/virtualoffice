@@ -54,6 +54,20 @@ export interface WhisperInvite {
   fromName: string
 }
 
+export interface KaraokeTrack {
+  id: string
+  title: string
+  provider: 'youtube' | 'spotify'
+  embedUrl: string
+  originalUrl: string
+  addedBy: string
+}
+
+export interface KaraokeState {
+  currentTrack: KaraokeTrack | null
+  queue: KaraokeTrack[]
+}
+
 export interface ChatMessage {
   id: string
   senderId: string
@@ -96,6 +110,7 @@ export const useMultiplayer = (
   const [deskCustomizations, setDeskCustomizations] = useState<Record<string, DeskCustomizationData>>({})
   const [whisperInvite, setWhisperInvite] = useState<WhisperInvite | null>(null)
   const [whisperNotice, setWhisperNotice] = useState<string | null>(null)
+  const [karaokeState, setKaraokeState] = useState<KaraokeState>({ currentTrack: null, queue: [] })
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
@@ -242,6 +257,10 @@ export const useMultiplayer = (
       setTimeout(() => setWhisperNotice(null), 3000)
     })
 
+    newSocket.on('karaoke-state', (state: KaraokeState) => {
+      setKaraokeState(state || { currentTrack: null, queue: [] })
+    })
+
     newSocket.on('player-zone-changed', (data: { id: string; name: string; zone: string }) => {
       if (data.id === newSocket.id) {
         setZoneNotice(`Entered: ${data.zone}`)
@@ -295,10 +314,29 @@ export const useMultiplayer = (
     }
 
     const handlePlaceFurniture = (data: { type: DecorItemType; x: number; y: number }) => {
-      socketRef.current?.emit('place-furniture', data)
+      const id = `item_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      const optimisticItem: PlacedFurnitureData = {
+        id,
+        type: data.type,
+        x: Math.round(data.x),
+        y: Math.round(data.y),
+        placedBy: 'You',
+      }
+      setCustomFurniture((prev) => {
+        if (prev.length >= 80) return prev
+        const next = [...prev, optimisticItem]
+        EventBus.emit('custom-furniture-sync', next)
+        return next
+      })
+      socketRef.current?.emit('place-furniture', { id, ...data })
     }
 
     const handleRemoveFurniture = (itemId: string) => {
+      setCustomFurniture((prev) => {
+        const next = prev.filter((item) => item.id !== itemId)
+        EventBus.emit('custom-furniture-sync', next)
+        return next
+      })
       socketRef.current?.emit('remove-furniture', itemId)
     }
 
@@ -383,10 +421,14 @@ export const useMultiplayer = (
   }, [])
 
   const changeOfficeTheme = useCallback((themeId: OfficeThemeId) => {
+    setOfficeTheme(themeId)
+    EventBus.emit('office-theme-sync', themeId)
     socketRef.current?.emit('change-office-theme', themeId)
   }, [])
 
   const clearCustomFurniture = useCallback(() => {
+    setCustomFurniture([])
+    EventBus.emit('custom-furniture-sync', [])
     socketRef.current?.emit('clear-furniture')
   }, [])
 
@@ -421,6 +463,32 @@ export const useMultiplayer = (
     socketRef.current?.emit('whisper-leave')
   }, [])
 
+  const playKaraokeNow = useCallback(
+    (track: { title: string; provider: 'youtube' | 'spotify'; embedUrl: string; originalUrl: string }) => {
+      socketRef.current?.emit('karaoke-play-now', track)
+    },
+    []
+  )
+
+  const addKaraokeQueue = useCallback(
+    (track: { title: string; provider: 'youtube' | 'spotify'; embedUrl: string; originalUrl: string }) => {
+      socketRef.current?.emit('karaoke-add-queue', track)
+    },
+    []
+  )
+
+  const nextKaraokeTrack = useCallback(() => {
+    socketRef.current?.emit('karaoke-next')
+  }, [])
+
+  const removeKaraokeQueue = useCallback((trackId: string) => {
+    socketRef.current?.emit('karaoke-remove-queue', trackId)
+  }, [])
+
+  const stopKaraoke = useCallback(() => {
+    socketRef.current?.emit('karaoke-stop')
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -438,6 +506,7 @@ export const useMultiplayer = (
     deskCustomizations,
     whisperInvite,
     whisperNotice,
+    karaokeState,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -460,5 +529,10 @@ export const useMultiplayer = (
     acceptWhisper,
     declineWhisper,
     leaveWhisper,
+    playKaraokeNow,
+    addKaraokeQueue,
+    nextKaraokeTrack,
+    removeKaraokeQueue,
+    stopKaraoke,
   }
 }

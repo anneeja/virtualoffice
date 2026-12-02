@@ -18,7 +18,7 @@ interface ZoneDef {
 interface InteractiveStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo' | 'reflex'
+  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke'
   x: number
   y: number
   radius: number
@@ -112,6 +112,8 @@ export class OfficeScene extends Phaser.Scene {
   // Decorate mode state
   private decorTool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null = null
   private ghostSprite: Phaser.GameObjects.Image | null = null
+  private ghostRing: Phaser.GameObjects.Arc | null = null
+  private festiveTimer: Phaser.Time.TimerEvent | null = null
 
   private activeStationId: string | null = null
   private activeDeskId: string | null = null
@@ -147,7 +149,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   create() {
-    const WORLD_WIDTH = 1400
+    const WORLD_WIDTH = 1780
     const WORLD_HEIGHT = 900
 
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
@@ -182,6 +184,7 @@ export class OfficeScene extends Phaser.Scene {
       { name: 'Coffee Lounge', rect: new Phaser.Geom.Rectangle(1020, 60, 320, 360), color: 0xf97316 },
       { name: 'Open Workspace', rect: new Phaser.Geom.Rectangle(60, 420, 900, 420), color: 0x8b5cf6 },
       { name: 'Lobby', rect: new Phaser.Geom.Rectangle(1000, 460, 340, 380), color: 0x64748b },
+      { name: 'Karaoke Room', rect: new Phaser.Geom.Rectangle(1390, 60, 340, 460), color: 0xec4899 },
     ]
 
     for (const zone of this.zones) {
@@ -200,6 +203,12 @@ export class OfficeScene extends Phaser.Scene {
       } else if (zone.name.includes('Coffee')) {
         this.loungeTile = this.add
           .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, `tile-lounge-${this.currentTheme}`)
+          .setOrigin(0, 0)
+          .setTileScale(0.5, 0.5)
+          .setDepth(1)
+      } else if (zone.name.includes('Karaoke')) {
+        this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-karaoke')
           .setOrigin(0, 0)
           .setTileScale(0.5, 0.5)
           .setDepth(1)
@@ -247,6 +256,42 @@ export class OfficeScene extends Phaser.Scene {
     for (const wall of this.wallSprites) {
       wall.setTexture(`tile-wall-${themeId}`)
     }
+    this.updateFestiveAmbience(themeId)
+  }
+
+  private updateFestiveAmbience(themeId: OfficeThemeId) {
+    if (this.festiveTimer) {
+      this.festiveTimer.destroy()
+      this.festiveTimer = null
+    }
+    if (themeId !== 'christmas-wonderland' && themeId !== 'newyear-gala') return
+
+    const isXmas = themeId === 'christmas-wonderland'
+    this.festiveTimer = this.time.addEvent({
+      delay: 180,
+      loop: true,
+      callback: () => {
+        const cam = this.cameras.main
+        const view = cam.worldView
+        if (!view || view.width === 0) return
+        const px = view.x + Phaser.Math.Between(-40, Math.round(view.width) + 40)
+        const py = view.y - 12
+        const color = isXmas
+          ? Phaser.Utils.Array.GetRandom([0xffffff, 0xe0f2fe, 0xfef2f2])
+          : Phaser.Utils.Array.GetRandom([0xfacc15, 0x38bdf8, 0xf472b6, 0xfef08a])
+        const radius = isXmas ? Phaser.Math.FloatBetween(2, 4.2) : Phaser.Math.FloatBetween(2.2, 4)
+        const particle = this.add.circle(px, py, radius, color, 0.85).setDepth(540)
+        this.tweens.add({
+          targets: particle,
+          x: px + Phaser.Math.Between(-45, 45),
+          y: view.bottom + 24,
+          alpha: 0.15,
+          duration: Phaser.Math.Between(3200, 5200),
+          ease: 'Sine.easeInOut',
+          onComplete: () => particle.destroy(),
+        })
+      },
+    })
   }
 
   private createObstacle(x: number, y: number, texture: string) {
@@ -272,6 +317,16 @@ export class OfficeScene extends Phaser.Scene {
         this.createObstacle(480, y + 16, 'tile-glass')
         this.createObstacle(560, y + 16, 'tile-glass')
       }
+    }
+
+    // Soundproof Glass Partition for Karaoke Room (x=1374) with doorway opening
+    for (let y = 60; y <= 500; y += 32) {
+      if (y < 320 || y > 410) {
+        this.createObstacle(1374, y + 16, 'tile-glass')
+      }
+    }
+    for (let x = 1390; x <= 1730; x += 32) {
+      this.createObstacle(x + 16, 520, 'tile-glass')
     }
   }
 
@@ -407,6 +462,34 @@ export class OfficeScene extends Phaser.Scene {
       y: tableY,
       radius: 80,
     })
+
+    // 3. Karaoke Room Stage, Microphones & VIP Sofas
+    const stageX = 1560
+    const stageY = 140
+    const stageSprite = this.physics.add.staticSprite(stageX, stageY, 'furniture-karaoke-stage-0')
+    stageSprite.setScale(0.5)
+    stageSprite.setDepth(100 + Math.round(stageY / 10))
+    stageSprite.play('karaoke-glow')
+    stageSprite.refreshBody()
+    this.obstacles.add(stageSprite)
+
+    // Two Microphones on stage front
+    this.createObstacle(1525, 205, 'furniture-mic')
+    this.createObstacle(1595, 205, 'furniture-mic')
+
+    // VIP Karaoke Audience Sofas
+    this.createObstacle(1560, 345, 'furniture-sofa')
+    this.createObstacle(1435, 280, 'furniture-lamp')
+    this.createObstacle(1685, 280, 'furniture-lamp')
+
+    this.registerStation({
+      id: 'karaoke-stage',
+      label: 'Karaoke (YouTube / Spotify)',
+      gameType: 'karaoke',
+      x: stageX,
+      y: stageY + 45,
+      radius: 95,
+    })
   }
 
   private createCoffeeSteam(x: number, y: number) {
@@ -439,8 +522,9 @@ export class OfficeScene extends Phaser.Scene {
       repeat: -1,
     })
 
+    const labelPrefix = def.gameType === 'karaoke' ? '🎤 [E]' : '🎮 [E]'
     const promptText = this.add
-      .text(def.x, def.y - 42, `🎮 [E] ${def.label}`, {
+      .text(def.x, def.y - 42, `${labelPrefix} ${def.label}`, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
@@ -548,42 +632,67 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private setupZoomAndDecorPointer() {
+    this.input.mouse?.disableContextMenu()
+
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _currentlyOver: any, _deltaX: number, deltaY: number) => {
       if (this.isInputBlocked()) return
       const step = deltaY > 0 ? -0.1 : 0.1
       this.setZoomLevel(this.targetZoom + step)
     })
 
+    const getSnappedWorld = (pointer: Phaser.Input.Pointer) => {
+      const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
+      return {
+        x: Phaser.Math.Clamp(Math.round(worldPt.x / 16) * 16, 48, 1730),
+        y: Phaser.Math.Clamp(Math.round(worldPt.y / 16) * 16, 48, 850),
+        rawX: worldPt.x,
+        rawY: worldPt.y,
+      }
+    }
+
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      const pos = getSnappedWorld(pointer)
       if (this.decorTool?.mode === 'place' && this.ghostSprite) {
-        const snapX = Math.round(pointer.worldX / 16) * 16
-        const snapY = Math.round(pointer.worldY / 16) * 16
-        this.ghostSprite.setPosition(snapX, snapY)
+        this.ghostSprite.setPosition(pos.x, pos.y)
+        this.ghostRing?.setPosition(pos.x, pos.y)
       } else if (this.decorTool?.mode === 'erase') {
         // Highlight nearest placed furniture item
         for (const item of this.customItems.values()) {
-          const d = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, item.data.x, item.data.y)
-          item.sprite.setTint(d < 36 ? 0xf87171 : 0xffffff)
+          const d = Phaser.Math.Distance.Between(pos.rawX, pos.rawY, item.data.x, item.data.y)
+          item.sprite.setTint(d < 40 ? 0xf87171 : 0xffffff)
         }
       }
     })
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (!this.decorTool || pointer.rightButtonDown()) return
+      if (!this.decorTool) return
+      if (pointer.button === 2) {
+        EventBus.emit('clear-decor-tool')
+        return
+      }
+
+      const pos = getSnappedWorld(pointer)
 
       if (this.decorTool.mode === 'place' && this.decorTool.itemType) {
-        const snapX = Phaser.Math.Clamp(Math.round(pointer.worldX / 16) * 16, 48, 1350)
-        const snapY = Phaser.Math.Clamp(Math.round(pointer.worldY / 16) * 16, 48, 850)
         EventBus.emit('place-furniture-request', {
           type: this.decorTool.itemType,
-          x: snapX,
-          y: snapY,
+          x: pos.x,
+          y: pos.y,
+        })
+        const pulse = this.add.circle(pos.x, pos.y, 14, 0x34d399, 0.45).setDepth(590)
+        this.tweens.add({
+          targets: pulse,
+          scale: 2.1,
+          alpha: 0,
+          duration: 260,
+          ease: 'Cubic.easeOut',
+          onComplete: () => pulse.destroy(),
         })
       } else if (this.decorTool.mode === 'erase') {
         let closestId: string | null = null
-        let closestDist = 42
+        let closestDist = 46
         for (const [id, item] of this.customItems.entries()) {
-          const d = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, item.data.x, item.data.y)
+          const d = Phaser.Math.Distance.Between(pos.rawX, pos.rawY, item.data.x, item.data.y)
           if (d < closestDist) {
             closestDist = d
             closestId = id
@@ -612,12 +721,13 @@ export class OfficeScene extends Phaser.Scene {
 
     for (const item of items) {
       if (this.customItems.has(item.id)) continue
+      if (!this.textures.exists(item.type)) continue
       const catalogDef = DECOR_CATALOG.find((c) => c.type === item.type)
       const isWalkable = catalogDef?.isWalkable ?? false
 
       if (isWalkable) {
         const sp = this.add.image(item.x, item.y, item.type).setScale(0.5)
-        sp.setDepth(item.type === 'furniture-rug' ? 3 : 10)
+        sp.setDepth(catalogDef?.isRug ? 3 : 10)
         this.customItems.set(item.id, { data: item, sprite: sp, isObstacle: false })
       } else {
         const sp = this.createObstacle(item.x, item.y, item.type)
@@ -736,14 +846,21 @@ export class OfficeScene extends Phaser.Scene {
         this.ghostSprite.destroy()
         this.ghostSprite = null
       }
+      if (this.ghostRing) {
+        this.ghostRing.destroy()
+        this.ghostRing = null
+      }
 
-      if (tool?.mode === 'place' && tool.itemType) {
+      if (tool?.mode === 'place' && tool.itemType && this.textures.exists(tool.itemType)) {
+        this.ghostRing = this.add
+          .circle(this.playerContainer.x, this.playerContainer.y, 22, 0x34d399, 0.14)
+          .setStrokeStyle(2, 0x34d399, 0.85)
+          .setDepth(599)
         this.ghostSprite = this.add
           .image(this.playerContainer.x, this.playerContainer.y, tool.itemType)
           .setScale(0.5)
-          .setAlpha(0.65)
+          .setAlpha(0.75)
           .setDepth(600)
-          .setTint(0x93c5fd)
       }
     })
 
@@ -1131,10 +1248,10 @@ export class OfficeScene extends Phaser.Scene {
         'nearby-desk-changed',
         nearest
           ? {
-              deskId: nearest.id,
-              ownerId: nearest.ownerId,
-              ownerName: nearest.ownerName,
-            }
+            deskId: nearest.id,
+            ownerId: nearest.ownerId,
+            ownerName: nearest.ownerName,
+          }
           : null
       )
     }

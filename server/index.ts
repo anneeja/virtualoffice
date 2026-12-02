@@ -105,6 +105,20 @@ export interface DeskCustomization {
   accessory: string
 }
 
+export interface KaraokeTrack {
+  id: string
+  title: string
+  provider: 'youtube' | 'spotify'
+  embedUrl: string
+  originalUrl: string
+  addedBy: string
+}
+
+export interface KaraokeState {
+  currentTrack: KaraokeTrack | null
+  queue: KaraokeTrack[]
+}
+
 // In-memory state: roomId -> { [socketId]: PlayerData }
 const rooms: Record<string, Record<string, PlayerData>> = {}
 const xoStates: Record<string, XOState> = {}
@@ -115,6 +129,7 @@ const officeThemes: Record<string, string> = {}
 const placedFurniture: Record<string, PlacedFurnitureItem[]> = {}
 const deskCustomizations: Record<string, Record<string, DeskCustomization>> = {}
 const whisperGroups: Record<string, Record<string, string[]>> = {}
+const karaokeStates: Record<string, KaraokeState> = {}
 
 function leaveWhisperGroup(roomId: string, socketId: string, dissolveIfSingle = true) {
   const roomPlayers = rooms[roomId]
@@ -217,6 +232,7 @@ io.on('connection', (socket) => {
     if (!placedFurniture[roomId]) placedFurniture[roomId] = []
     if (!deskCustomizations[roomId]) deskCustomizations[roomId] = {}
     if (!whisperGroups[roomId]) whisperGroups[roomId] = {}
+    if (!karaokeStates[roomId]) karaokeStates[roomId] = { currentTrack: null, queue: [] }
 
     // Default spawn point in office lobby
     const spawnX = 1090 + Math.floor(Math.random() * 70)
@@ -248,6 +264,7 @@ io.on('connection', (socket) => {
     socket.emit('office-theme-sync', officeThemes[roomId])
     socket.emit('custom-furniture-sync', placedFurniture[roomId])
     socket.emit('desks-sync', deskCustomizations[roomId])
+    socket.emit('karaoke-state', karaokeStates[roomId])
 
     // Notify other players in the room
     socket.to(roomId).emit('player-joined', newPlayer)
@@ -473,20 +490,34 @@ io.on('connection', (socket) => {
 
   // Office Theme & Decoration Handlers
   socket.on('change-office-theme', (themeId: string) => {
-    const valid = ['warm-oak', 'cyber-neon', 'sakura-cafe', 'forest-zen']
+    const valid = [
+      'warm-oak',
+      'cyber-neon',
+      'sakura-cafe',
+      'forest-zen',
+      'christmas-wonderland',
+      'newyear-gala',
+    ]
     if (!valid.includes(themeId)) return
     officeThemes[currentRoom] = themeId
     io.to(currentRoom).emit('office-theme-sync', themeId)
   })
 
-  socket.on('place-furniture', (data: { type: string; x: number; y: number }) => {
+  socket.on('place-furniture', (data: { id?: string; type: string; x: number; y: number }) => {
     const player = rooms[currentRoom]?.[socket.id]
     if (!player || !data?.type) return
     if (!placedFurniture[currentRoom]) placedFurniture[currentRoom] = []
-    if (placedFurniture[currentRoom].length >= 60) return // Safe room limit
+    if (placedFurniture[currentRoom].length >= 80) return // Safe room limit
+
+    const customId =
+      typeof data.id === 'string' && data.id.length > 0 && data.id.length <= 64
+        ? data.id
+        : `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+
+    if (placedFurniture[currentRoom].some((i) => i.id === customId)) return
 
     const item: PlacedFurnitureItem = {
-      id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: customId,
       type: data.type,
       x: Math.round(data.x),
       y: Math.round(data.y),
@@ -544,6 +575,66 @@ io.on('connection', (socket) => {
       delete map[deskId]
       io.to(currentRoom).emit('desks-sync', map)
     }
+  })
+
+  // Karaoke Room Shared YouTube / Spotify Player & Queue
+  socket.on('karaoke-play-now', (data: { title: string; provider: 'youtube' | 'spotify'; embedUrl: string; originalUrl: string }) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    const kState = karaokeStates[currentRoom]
+    if (!player || !kState || !data?.embedUrl) return
+
+    kState.currentTrack = {
+      id: `song_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: data.title || (data.provider === 'youtube' ? 'YouTube Track' : 'Spotify Track'),
+      provider: data.provider,
+      embedUrl: data.embedUrl,
+      originalUrl: data.originalUrl,
+      addedBy: player.name,
+    }
+    io.to(currentRoom).emit('karaoke-state', kState)
+  })
+
+  socket.on('karaoke-add-queue', (data: { title: string; provider: 'youtube' | 'spotify'; embedUrl: string; originalUrl: string }) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    const kState = karaokeStates[currentRoom]
+    if (!player || !kState || !data?.embedUrl) return
+
+    const track: KaraokeTrack = {
+      id: `song_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: data.title || (data.provider === 'youtube' ? 'YouTube Track' : 'Spotify Track'),
+      provider: data.provider,
+      embedUrl: data.embedUrl,
+      originalUrl: data.originalUrl,
+      addedBy: player.name,
+    }
+
+    if (!kState.currentTrack) {
+      kState.currentTrack = track
+    } else if (kState.queue.length < 30) {
+      kState.queue.push(track)
+    }
+    io.to(currentRoom).emit('karaoke-state', kState)
+  })
+
+  socket.on('karaoke-next', () => {
+    const kState = karaokeStates[currentRoom]
+    if (!kState) return
+    kState.currentTrack = kState.queue.shift() || null
+    io.to(currentRoom).emit('karaoke-state', kState)
+  })
+
+  socket.on('karaoke-remove-queue', (trackId: string) => {
+    const kState = karaokeStates[currentRoom]
+    if (!kState) return
+    kState.queue = kState.queue.filter((t) => t.id !== trackId)
+    io.to(currentRoom).emit('karaoke-state', kState)
+  })
+
+  socket.on('karaoke-stop', () => {
+    const kState = karaokeStates[currentRoom]
+    if (!kState) return
+    kState.currentTrack = null
+    io.to(currentRoom).emit('karaoke-state', kState)
   })
 
   // Update Peer ID once WebRTC initializes

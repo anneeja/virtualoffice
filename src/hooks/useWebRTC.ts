@@ -201,8 +201,10 @@ export const useWebRTC = (isJoined: boolean) => {
         const dy = player.y - localY
         const dist = Math.sqrt(dx * dx + dy * dy)
 
-        const isLocalInPrivateRoom = localZone?.includes('Boardroom') || localZone?.includes('Quiet')
-        const isRemoteInPrivateRoom = player.zone?.includes('Boardroom') || player.zone?.includes('Quiet')
+        const isLocalInPrivateRoom =
+          localZone?.includes('Boardroom') || localZone?.includes('Quiet') || localZone?.includes('Karaoke')
+        const isRemoteInPrivateRoom =
+          player.zone?.includes('Boardroom') || player.zone?.includes('Quiet') || player.zone?.includes('Karaoke')
 
         let targetVolume = 0
         let isSameZone = false

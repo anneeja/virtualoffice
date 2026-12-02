@@ -7,16 +7,17 @@ import { ParticipantsModal } from './components/ParticipantsModal'
 import { LobbyModal } from './components/LobbyModal'
 import { ArcadeModal } from './components/ArcadeModal'
 import { DecoratePanel } from './components/DecoratePanel'
+import KaraokeModal from './components/KaraokeModal'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
 import type { DecorItemType } from './game/themes'
-import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X } from 'lucide-react'
+import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X, Mic2 } from 'lucide-react'
 
 interface NearbyStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo' | 'reflex'
+  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke'
 }
 
 export function App() {
@@ -28,6 +29,8 @@ export function App() {
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false)
   const [isArcadeOpen, setIsArcadeOpen] = useState(false)
   const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo' | 'reflex'>('xo')
+  const [isKaraokeOpen, setIsKaraokeOpen] = useState(false)
+  const [isKaraokeMinimized, setIsKaraokeMinimized] = useState(false)
   const [isDecorateOpen, setIsDecorateOpen] = useState(false)
   const [decorateTab, setDecorateTab] = useState<'theme' | 'decor' | 'desk'>('theme')
   const [activeDecorTool, setActiveDecorTool] = useState<{ mode: 'place' | 'erase'; itemType?: DecorItemType } | null>(null)
@@ -69,6 +72,7 @@ export function App() {
     deskCustomizations,
     whisperInvite,
     whisperNotice,
+    karaokeState,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -91,6 +95,11 @@ export function App() {
     acceptWhisper,
     declineWhisper,
     leaveWhisper,
+    playKaraokeNow,
+    addKaraokeQueue,
+    nextKaraokeTrack,
+    removeKaraokeQueue,
+    stopKaraoke,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
   const myWhisperId = (myId && players[myId]?.whisperId) || null
@@ -150,7 +159,12 @@ export function App() {
 
   // Listen to interactive mini-game station, desk & zoom events from Phaser
   useEffect(() => {
-    const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex') => {
+    const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex' | 'karaoke') => {
+      if (gameType === 'karaoke') {
+        setIsKaraokeOpen(true)
+        setIsKaraokeMinimized(false)
+        return
+      }
       setArcadeGameType(gameType || 'xo')
       setIsArcadeOpen(true)
     }
@@ -173,6 +187,9 @@ export function App() {
     const handlePlayerClicked = (id: string) => {
       setClickedPlayerId((prev) => (prev === id ? null : id))
     }
+    const handleClearDecorTool = () => {
+      setActiveDecorTool(null)
+    }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
     EventBus.on('nearby-station-changed', handleNearbyStation)
@@ -181,6 +198,7 @@ export function App() {
     EventBus.on('camera-zoom-updated', handleZoomUpdated)
     EventBus.on('auto-nav-changed', handleAutoNavChanged)
     EventBus.on('player-clicked', handlePlayerClicked)
+    EventBus.on('clear-decor-tool', handleClearDecorTool)
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
@@ -190,6 +208,7 @@ export function App() {
       EventBus.off('camera-zoom-updated', handleZoomUpdated)
       EventBus.off('auto-nav-changed', handleAutoNavChanged)
       EventBus.off('player-clicked', handlePlayerClicked)
+      EventBus.off('clear-decor-tool', handleClearDecorTool)
     }
   }, [])
 
@@ -198,12 +217,13 @@ export function App() {
     EventBus.emit('set-decorate-tool', activeDecorTool)
   }, [activeDecorTool])
 
-  // Pause office movement keys & update status icon while playing a mini-game
+  // Pause office movement keys & update status icon while playing a mini-game or typing in Karaoke modal
   useEffect(() => {
     if (!isJoined) return
-    EventBus.emit('set-game-input-enabled', !isArcadeOpen)
+    const isKaraokeBlocking = isKaraokeOpen && !isKaraokeMinimized
+    EventBus.emit('set-game-input-enabled', !isArcadeOpen && !isKaraokeBlocking)
     setActiveGameStatus(isArcadeOpen ? arcadeGameType : null)
-  }, [isArcadeOpen, arcadeGameType, isJoined, setActiveGameStatus])
+  }, [isArcadeOpen, arcadeGameType, isKaraokeOpen, isKaraokeMinimized, isJoined, setActiveGameStatus])
 
   // Sync mute / video state changes to socket
   const handleToggleMute = () => {
@@ -372,19 +392,38 @@ export function App() {
             </div>
           )}
 
-          {/* Interactive Nearby Game Station Banner */}
-          {nearbyStation && !isArcadeOpen && (
-            <button
-              onClick={() => {
-                setArcadeGameType(nearbyStation.gameType)
-                setIsArcadeOpen(true)
-              }}
-              className="absolute bottom-24 left-1/2 -translate-x-1/2 z-40 bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 border border-amber-300 transition-all cursor-pointer animate-bounce"
-            >
-              <Gamepad2 className="w-4 h-4" />
-              <span>Press E or Click to Play: {nearbyStation.label}</span>
-            </button>
-          )}
+          {/* Interactive Nearby Game / Karaoke Station Banner */}
+          {nearbyStation &&
+            !isArcadeOpen &&
+            !(nearbyStation.gameType === 'karaoke' && isKaraokeOpen && !isKaraokeMinimized) && (
+              <button
+                onClick={() => {
+                  if (nearbyStation.gameType === 'karaoke') {
+                    setIsKaraokeOpen(true)
+                    setIsKaraokeMinimized(false)
+                  } else {
+                    setArcadeGameType(nearbyStation.gameType)
+                    setIsArcadeOpen(true)
+                  }
+                }}
+                className={`absolute bottom-24 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 border transition-all cursor-pointer animate-bounce ${
+                  nearbyStation.gameType === 'karaoke'
+                    ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-white border-fuchsia-300'
+                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
+                }`}
+              >
+                {nearbyStation.gameType === 'karaoke' ? (
+                  <Mic2 className="w-4 h-4" />
+                ) : (
+                  <Gamepad2 className="w-4 h-4" />
+                )}
+                <span>
+                  {nearbyStation.gameType === 'karaoke'
+                    ? `Press E or Click to Open: ${nearbyStation.label}`
+                    : `Press E or Click to Play: ${nearbyStation.label}`}
+                </span>
+              </button>
+            )}
 
           {/* Interactive Nearby Desk Banner */}
           {!nearbyStation && nearbyDesk && !isArcadeOpen && !isDecorateOpen && (
@@ -400,8 +439,8 @@ export function App() {
                 {nearbyDesk.ownerId === myId
                   ? 'Press E or Click to Style Your Desk'
                   : nearbyDesk.ownerName
-                  ? `Desk of ${nearbyDesk.ownerName}`
-                  : 'Press E or Click to Claim & Style Desk'}
+                    ? `Desk of ${nearbyDesk.ownerName}`
+                    : 'Press E or Click to Claim & Style Desk'}
               </span>
             </button>
           )}
@@ -429,6 +468,7 @@ export function App() {
             isChatOpen={isChatOpen}
             isArcadeOpen={isArcadeOpen}
             isDecorateOpen={isDecorateOpen}
+            isKaraokeOpen={isKaraokeOpen}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
@@ -440,6 +480,14 @@ export function App() {
                 if (prev) setActiveDecorTool(null)
                 return !prev
               })
+            }}
+            onToggleKaraoke={() => {
+              if (isKaraokeOpen && isKaraokeMinimized) {
+                setIsKaraokeMinimized(false)
+              } else {
+                setIsKaraokeOpen((prev) => !prev)
+                setIsKaraokeMinimized(false)
+              }
             }}
             onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
             onSendEmote={sendEmote}
@@ -514,6 +562,23 @@ export function App() {
             deskCustomizations={deskCustomizations}
             onCustomizeDesk={customizeDesk}
             onUnclaimDesk={unclaimDesk}
+          />
+
+          {/* 9. Shared Karaoke Lounge Modal & Mini-Player */}
+          <KaraokeModal
+            isOpen={isKaraokeOpen}
+            isMinimized={isKaraokeMinimized}
+            karaokeState={karaokeState}
+            onClose={() => {
+              setIsKaraokeOpen(false)
+              setIsKaraokeMinimized(false)
+            }}
+            onToggleMinimize={() => setIsKaraokeMinimized((prev) => !prev)}
+            onPlayNow={playKaraokeNow}
+            onAddQueue={addKaraokeQueue}
+            onNext={nextKaraokeTrack}
+            onRemoveQueue={removeKaraokeQueue}
+            onStop={stopKaraoke}
           />
         </>
       )}
