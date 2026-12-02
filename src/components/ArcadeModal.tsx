@@ -1,20 +1,26 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Gamepad2, Trophy, RotateCcw, Users, Bot, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react'
-import type { XOState, LeaderboardEntry } from '../hooks/useMultiplayer'
+import { X, Gamepad2, Trophy, RotateCcw, Users, Bot, Zap, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react'
+import type { XOState, LeaderboardEntry, ReflexState } from '../hooks/useMultiplayer'
 
 interface ArcadeModalProps {
   isOpen: boolean
-  activeTab: 'snake' | 'xo'
-  onSelectTab: (tab: 'snake' | 'xo') => void
+  activeTab: 'snake' | 'xo' | 'reflex'
+  onSelectTab: (tab: 'snake' | 'xo' | 'reflex') => void
   onClose: () => void
   myId: string
   xoState: XOState
   snakeLeaderboard: LeaderboardEntry[]
+  reflexState: ReflexState
   onJoinXO: (seat: 'X' | 'O') => void
   onLeaveXO: () => void
   onMakeXOMove: (index: number) => void
   onResetXO: () => void
   onSubmitSnakeScore: (score: number) => void
+  onJoinReflex: () => void
+  onLeaveReflex: () => void
+  onStartReflex: () => void
+  onClickReflex: () => void
+  onResetReflex: () => void
 }
 
 type Point = { x: number; y: number }
@@ -46,11 +52,17 @@ export const ArcadeModal = ({
   myId,
   xoState,
   snakeLeaderboard,
+  reflexState,
   onJoinXO,
   onLeaveXO,
   onMakeXOMove,
   onResetXO,
   onSubmitSnakeScore,
+  onJoinReflex,
+  onLeaveReflex,
+  onStartReflex,
+  onClickReflex,
+  onResetReflex,
 }: ArcadeModalProps) => {
 
   // =================== RETRO SNAKE STATE ===================
@@ -255,20 +267,28 @@ export const ArcadeModal = ({
           <div className="flex items-center gap-2">
             <div className="flex bg-slate-800 p-1 rounded-xl border border-white/5">
               <button
-                onClick={() => onSelectTab('snake')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  activeTab === 'snake' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                🐍 Retro Snake
-              </button>
-              <button
                 onClick={() => onSelectTab('xo')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === 'xo' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ❌⭕ XO Table
+                ❌⭕ XO
+              </button>
+              <button
+                onClick={() => onSelectTab('reflex')}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'reflex' ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                ⚡ Reflex Party
+              </button>
+              <button
+                onClick={() => onSelectTab('snake')}
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'snake' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                🐍 Snake
               </button>
             </div>
 
@@ -410,7 +430,7 @@ export const ArcadeModal = ({
                 )}
               </div>
             </div>
-          ) : (
+          ) : activeTab === 'xo' ? (
             <div className="flex flex-col items-center">
               {/* Mode Switch: Multiplayer vs AI Bot */}
               <div className="flex items-center gap-2 bg-slate-950/70 p-1 rounded-xl border border-white/10 mb-4">
@@ -583,6 +603,161 @@ export const ArcadeModal = ({
                   </button>
                 </>
               )}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center">
+              <div className="text-center mb-4">
+                <div className="text-sm font-bold text-amber-400 flex items-center justify-center gap-1.5">
+                  <Zap className="w-4 h-4" />
+                  <span>Reflex Party Duel (Unlimited Friends!)</span>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Join the arena with all your friends. Wait for GREEN, then click as fast as you can!
+                </p>
+              </div>
+
+              {/* Arena Interactive Pad */}
+              {(() => {
+                const inArena = Boolean(reflexState.players[myId])
+                const me = reflexState.players[myId]
+                const playerCount = Object.keys(reflexState.players).length
+
+                return (
+                  <div className="w-full max-w-md space-y-4">
+                    <button
+                      onClick={() => {
+                        if (!inArena) return
+                        if (reflexState.phase === 'waiting' || reflexState.phase === 'go') {
+                          onClickReflex()
+                        }
+                      }}
+                      disabled={!inArena || (reflexState.phase !== 'waiting' && reflexState.phase !== 'go')}
+                      className={`w-full h-36 rounded-2xl border-2 flex flex-col items-center justify-center transition-all shadow-xl ${
+                        reflexState.phase === 'go'
+                          ? 'bg-emerald-500 border-emerald-300 text-slate-950 scale-[1.02] cursor-pointer'
+                          : reflexState.phase === 'waiting'
+                          ? 'bg-rose-600/90 border-rose-400 text-white cursor-pointer'
+                          : reflexState.phase === 'finished'
+                          ? 'bg-indigo-950/80 border-indigo-400/50 text-white'
+                          : 'bg-slate-950/80 border-white/10 text-slate-300'
+                      }`}
+                    >
+                      {reflexState.phase === 'lobby' && (
+                        <>
+                          <span className="text-base font-bold">Ready in Arena ({playerCount} joined)</span>
+                          <span className="text-xs text-slate-400 mt-1">
+                            {inArena ? 'Click Start Round when friends are ready!' : 'Click Join Arena below to enter'}
+                          </span>
+                        </>
+                      )}
+                      {reflexState.phase === 'waiting' && (
+                        <>
+                          <span className="text-xl font-black tracking-wide">HOLD ON... WAIT FOR GREEN!</span>
+                          {me?.falseStart && (
+                            <span className="text-xs font-bold bg-black/40 px-3 py-1 rounded-full mt-2 text-amber-300">
+                              ❌ Too Early! Disqualified this round
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {reflexState.phase === 'go' && (
+                        <>
+                          <span className="text-3xl font-black tracking-wider animate-bounce">CLICK NOW! ⚡</span>
+                          {me?.reactionMs !== null && me?.reactionMs !== undefined && (
+                            <span className="text-sm font-mono font-bold bg-black/25 px-3 py-1 rounded-full mt-2">
+                              Your time: {me.reactionMs} ms!
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {reflexState.phase === 'finished' && (
+                        <>
+                          <span className="text-xs uppercase tracking-wider text-amber-300 font-bold">Round Winner</span>
+                          <span className="text-xl font-black text-emerald-400 mt-1">
+                            🏆 {reflexState.winnerName}
+                          </span>
+                        </>
+                      )}
+                    </button>
+
+                    {/* Action Controls */}
+                    <div className="flex items-center justify-center gap-2.5 flex-wrap">
+                      {!inArena ? (
+                        <button
+                          onClick={onJoinReflex}
+                          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+                        >
+                          Join Arena
+                        </button>
+                      ) : (
+                        <button
+                          onClick={onLeaveReflex}
+                          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-white/10 cursor-pointer"
+                        >
+                          Leave Arena
+                        </button>
+                      )}
+
+                      {(reflexState.phase === 'lobby' || reflexState.phase === 'finished') && playerCount > 0 && (
+                        <button
+                          onClick={onStartReflex}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow cursor-pointer"
+                        >
+                          ⚡ Start Round
+                        </button>
+                      )}
+
+                      {reflexState.phase !== 'lobby' && (
+                        <button
+                          onClick={onResetReflex}
+                          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-white/10 cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Live Players List */}
+                    <div className="bg-slate-950/60 border border-white/10 rounded-2xl p-3 space-y-2">
+                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                        Players in Arena ({playerCount})
+                      </div>
+                      {playerCount === 0 ? (
+                        <div className="text-xs text-slate-500 py-2 text-center">
+                          No players in arena yet. Click &quot;Join Arena&quot;!
+                        </div>
+                      ) : (
+                        Object.values(reflexState.players)
+                          .sort((a, b) => b.wins - a.wins)
+                          .map((p) => (
+                            <div
+                              key={p.id}
+                              className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900 border border-white/5 text-xs"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-white">
+                                  {p.name} {p.id === myId && <span className="text-indigo-400">(You)</span>}
+                                </span>
+                                <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">
+                                  🏆 {p.wins}
+                                </span>
+                              </div>
+                              <div className="font-mono text-[11px]">
+                                {p.falseStart ? (
+                                  <span className="text-rose-400 font-bold">Too early!</span>
+                                ) : p.reactionMs !== null ? (
+                                  <span className="text-emerald-400 font-bold">{p.reactionMs} ms</span>
+                                ) : (
+                                  <span className="text-slate-500">Ready</span>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
             </div>
           )}
         </div>

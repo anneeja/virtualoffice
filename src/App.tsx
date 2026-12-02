@@ -14,7 +14,7 @@ import { MapPin, Gamepad2 } from 'lucide-react'
 interface NearbyStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo'
+  gameType: 'snake' | 'xo' | 'reflex'
 }
 
 export function App() {
@@ -25,7 +25,7 @@ export function App() {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false)
   const [isArcadeOpen, setIsArcadeOpen] = useState(false)
-  const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo'>('snake')
+  const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo' | 'reflex'>('xo')
   const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
 
@@ -54,6 +54,7 @@ export function App() {
     localPosRef,
     xoState,
     snakeLeaderboard,
+    reflexState,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -63,6 +64,11 @@ export function App() {
     makeXOMove,
     resetXO,
     submitSnakeScore,
+    joinReflex,
+    leaveReflex,
+    startReflex,
+    clickReflex,
+    resetReflex,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
   const unreadCount = isChatOpen ? 0 : Math.max(0, messages.length - readMsgCount)
@@ -107,8 +113,8 @@ export function App() {
 
   // Listen to interactive mini-game station events from Phaser
   useEffect(() => {
-    const handleOpenMiniGame = (gameType: 'snake' | 'xo') => {
-      setArcadeGameType(gameType || 'snake')
+    const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex') => {
+      setArcadeGameType(gameType || 'xo')
       setIsArcadeOpen(true)
     }
     const handleNearbyStation = (station: NearbyStation | null) => {
@@ -247,11 +253,17 @@ export function App() {
             myId={myId}
             xoState={xoState}
             snakeLeaderboard={snakeLeaderboard}
+            reflexState={reflexState}
             onJoinXO={joinXO}
             onLeaveXO={leaveXO}
             onMakeXOMove={makeXOMove}
             onResetXO={resetXO}
             onSubmitSnakeScore={submitSnakeScore}
+            onJoinReflex={joinReflex}
+            onLeaveReflex={leaveReflex}
+            onStartReflex={startReflex}
+            onClickReflex={clickReflex}
+            onResetReflex={resetReflex}
           />
         </>
       )}

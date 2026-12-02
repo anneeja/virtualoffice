@@ -31,6 +31,20 @@ export interface LeaderboardEntry {
   score: number
 }
 
+export interface ReflexPlayer {
+  id: string
+  name: string
+  reactionMs: number | null
+  falseStart: boolean
+  wins: number
+}
+
+export interface ReflexState {
+  phase: 'lobby' | 'waiting' | 'go' | 'finished'
+  players: Record<string, ReflexPlayer>
+  winnerName: string | null
+}
+
 export interface ChatMessage {
   id: string
   senderId: string
@@ -62,6 +76,11 @@ export const useMultiplayer = (
     winner: null,
   })
   const [snakeLeaderboard, setSnakeLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [reflexState, setReflexState] = useState<ReflexState>({
+    phase: 'lobby',
+    players: {},
+    winnerName: null,
+  })
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
@@ -175,6 +194,10 @@ export const useMultiplayer = (
       setSnakeLeaderboard(board)
     })
 
+    newSocket.on('reflex-state', (state: ReflexState) => {
+      setReflexState(state)
+    })
+
     newSocket.on('player-zone-changed', (data: { id: string; name: string; zone: string }) => {
       if (data.id === newSocket.id) {
         setZoneNotice(`Entered: ${data.zone}`)
@@ -283,6 +306,26 @@ export const useMultiplayer = (
     socketRef.current?.emit('arcade-submit-score', score)
   }, [])
 
+  const joinReflex = useCallback(() => {
+    socketRef.current?.emit('reflex-join')
+  }, [])
+
+  const leaveReflex = useCallback(() => {
+    socketRef.current?.emit('reflex-leave')
+  }, [])
+
+  const startReflex = useCallback(() => {
+    socketRef.current?.emit('reflex-start')
+  }, [])
+
+  const clickReflex = useCallback(() => {
+    socketRef.current?.emit('reflex-click')
+  }, [])
+
+  const resetReflex = useCallback(() => {
+    socketRef.current?.emit('reflex-reset')
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -294,6 +337,7 @@ export const useMultiplayer = (
     localPosRef,
     xoState,
     snakeLeaderboard,
+    reflexState,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -303,5 +347,10 @@ export const useMultiplayer = (
     makeXOMove,
     resetXO,
     submitSnakeScore,
+    joinReflex,
+    leaveReflex,
+    startReflex,
+    clickReflex,
+    resetReflex,
   }
 }

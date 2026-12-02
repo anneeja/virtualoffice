@@ -74,10 +74,55 @@ export interface LeaderboardEntry {
   score: number
 }
 
+export interface ReflexPlayer {
+  id: string
+  name: string
+  reactionMs: number | null
+  falseStart: boolean
+  wins: number
+}
+
+export interface ReflexState {
+  phase: 'lobby' | 'waiting' | 'go' | 'finished'
+  players: Record<string, ReflexPlayer>
+  winnerName: string | null
+}
+
 // In-memory state: roomId -> { [socketId]: PlayerData }
 const rooms: Record<string, Record<string, PlayerData>> = {}
 const xoStates: Record<string, XOState> = {}
 const snakeLeaderboards: Record<string, LeaderboardEntry[]> = {}
+const reflexStates: Record<string, ReflexState> = {}
+const reflexMeta: Record<string, { goTime: number | null; goTimer?: NodeJS.Timeout; endTimer?: NodeJS.Timeout }> = {}
+
+function createInitialReflex(): ReflexState {
+  return {
+    phase: 'lobby',
+    players: {},
+    winnerName: null,
+  }
+}
+
+function finalizeReflexRound(roomId: string) {
+  const state = reflexStates[roomId]
+  const meta = reflexMeta[roomId]
+  if (!state || state.phase === 'finished') return
+  if (meta?.goTimer) clearTimeout(meta.goTimer)
+  if (meta?.endTimer) clearTimeout(meta.endTimer)
+
+  state.phase = 'finished'
+  const valid = Object.values(state.players)
+    .filter((p) => !p.falseStart && p.reactionMs !== null)
+    .sort((a, b) => (a.reactionMs ?? Infinity) - (b.reactionMs ?? Infinity))
+
+  if (valid.length > 0) {
+    valid[0].wins += 1
+    state.winnerName = `${valid[0].name} (${valid[0].reactionMs} ms)`
+  } else {
+    state.winnerName = 'No winner!'
+  }
+  io.to(roomId).emit('reflex-state', state)
+}
 
 function createInitialXO(): XOState {
   return {
@@ -120,6 +165,8 @@ io.on('connection', (socket) => {
     if (!rooms[roomId]) rooms[roomId] = {}
     if (!xoStates[roomId]) xoStates[roomId] = createInitialXO()
     if (!snakeLeaderboards[roomId]) snakeLeaderboards[roomId] = []
+    if (!reflexStates[roomId]) reflexStates[roomId] = createInitialReflex()
+    if (!reflexMeta[roomId]) reflexMeta[roomId] = { goTime: null }
 
     // Default spawn point in office lobby
     const spawnX = 1090 + Math.floor(Math.random() * 70)
@@ -146,6 +193,7 @@ io.on('connection', (socket) => {
     socket.emit('current-players', rooms[roomId])
     socket.emit('xo-state', xoStates[roomId])
     socket.emit('arcade-leaderboard', snakeLeaderboards[roomId])
+    socket.emit('reflex-state', reflexStates[roomId])
 
     // Notify other players in the room
     socket.to(roomId).emit('player-joined', newPlayer)
@@ -273,6 +321,102 @@ io.on('connection', (socket) => {
     io.to(currentRoom).emit('arcade-leaderboard', snakeLeaderboards[currentRoom])
   })
 
+  // Multiplayer Group Game: Reflex Duel (2+ players simultaneously)
+  socket.on('reflex-join', () => {
+    const player = rooms[currentRoom]?.[socket.id]
+    const state = reflexStates[currentRoom]
+    if (!player || !state) return
+
+    if (!state.players[socket.id]) {
+      state.players[socket.id] = {
+        id: socket.id,
+        name: player.name,
+        reactionMs: null,
+        falseStart: false,
+        wins: 0,
+      }
+    }
+    io.to(currentRoom).emit('reflex-state', state)
+  })
+
+  socket.on('reflex-leave', () => {
+    const state = reflexStates[currentRoom]
+    if (!state || !state.players[socket.id]) return
+    delete state.players[socket.id]
+    io.to(currentRoom).emit('reflex-state', state)
+  })
+
+  socket.on('reflex-start', () => {
+    const state = reflexStates[currentRoom]
+    const meta = reflexMeta[currentRoom]
+    if (!state || !meta || Object.keys(state.players).length === 0) return
+
+    if (meta.goTimer) clearTimeout(meta.goTimer)
+    if (meta.endTimer) clearTimeout(meta.endTimer)
+
+    state.phase = 'waiting'
+    state.winnerName = null
+    meta.goTime = null
+    for (const p of Object.values(state.players)) {
+      p.reactionMs = null
+      p.falseStart = false
+    }
+    io.to(currentRoom).emit('reflex-state', state)
+
+    const roomSnapshot = currentRoom
+    const randomDelay = 1600 + Math.floor(Math.random() * 2400)
+    meta.goTimer = setTimeout(() => {
+      const curState = reflexStates[roomSnapshot]
+      const curMeta = reflexMeta[roomSnapshot]
+      if (!curState || !curMeta || curState.phase !== 'waiting') return
+
+      curState.phase = 'go'
+      curMeta.goTime = Date.now()
+      io.to(roomSnapshot).emit('reflex-state', curState)
+
+      // Auto-finish round after 4.5s if someone didn't click
+      curMeta.endTimer = setTimeout(() => {
+        finalizeReflexRound(roomSnapshot)
+      }, 4500)
+    }, randomDelay)
+  })
+
+  socket.on('reflex-click', () => {
+    const state = reflexStates[currentRoom]
+    const meta = reflexMeta[currentRoom]
+    if (!state || !meta) return
+
+    const rp = state.players[socket.id]
+    if (!rp) return
+
+    if (state.phase === 'waiting') {
+      rp.falseStart = true
+      io.to(currentRoom).emit('reflex-state', state)
+      const allDone = Object.values(state.players).every((p) => p.falseStart || p.reactionMs !== null)
+      if (allDone) finalizeReflexRound(currentRoom)
+    } else if (state.phase === 'go' && !rp.falseStart && rp.reactionMs === null && meta.goTime) {
+      rp.reactionMs = Math.max(1, Date.now() - meta.goTime)
+      io.to(currentRoom).emit('reflex-state', state)
+      const allDone = Object.values(state.players).every((p) => p.falseStart || p.reactionMs !== null)
+      if (allDone) finalizeReflexRound(currentRoom)
+    }
+  })
+
+  socket.on('reflex-reset', () => {
+    const state = reflexStates[currentRoom]
+    const meta = reflexMeta[currentRoom]
+    if (!state) return
+    if (meta?.goTimer) clearTimeout(meta.goTimer)
+    if (meta?.endTimer) clearTimeout(meta.endTimer)
+    state.phase = 'lobby'
+    state.winnerName = null
+    for (const p of Object.values(state.players)) {
+      p.reactionMs = null
+      p.falseStart = false
+    }
+    io.to(currentRoom).emit('reflex-state', state)
+  })
+
   // Update Peer ID once WebRTC initializes
   socket.on('update-peer-id', (peerId: string) => {
     if (rooms[currentRoom] && rooms[currentRoom][socket.id]) {
@@ -341,6 +485,12 @@ io.on('connection', (socket) => {
       if (changed) {
         io.to(currentRoom).emit('xo-state', state)
       }
+    }
+
+    const rState = reflexStates[currentRoom]
+    if (rState && rState.players[socket.id]) {
+      delete rState.players[socket.id]
+      io.to(currentRoom).emit('reflex-state', rState)
     }
 
     if (rooms[currentRoom] && rooms[currentRoom][socket.id]) {
