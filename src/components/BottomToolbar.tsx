@@ -13,6 +13,7 @@ import {
   Mic2,
   Volume2,
   VolumeX,
+  SlidersHorizontal,
 } from 'lucide-react'
 
 interface BottomToolbarProps {
@@ -29,6 +30,7 @@ interface BottomToolbarProps {
   isKaraokePlaying?: boolean
   isDancing?: boolean
   isBgmEnabled?: boolean
+  isBgmOpen?: boolean
   unreadCount: number
   onToggleMute: () => void
   onToggleVideo: () => void
@@ -41,6 +43,7 @@ interface BottomToolbarProps {
   onSendEmote: (emoji: string) => void
   onToggleDance?: () => void
   onToggleBgm?: () => void
+  onToggleBgmPanel?: () => void
 }
 
 const EMOTES = [
@@ -64,6 +67,7 @@ export const BottomToolbar = ({
   isKaraokePlaying = false,
   isDancing = false,
   isBgmEnabled = true,
+  isBgmOpen = false,
   unreadCount,
   onToggleMute,
   onToggleVideo,
@@ -76,6 +80,7 @@ export const BottomToolbar = ({
   onSendEmote,
   onToggleDance,
   onToggleBgm,
+  onToggleBgmPanel,
 }: BottomToolbarProps) => {
   return (
     <footer className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 sm:gap-2.5 bg-slate-900/90 backdrop-blur-xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border border-white/10 shadow-2xl max-w-[97vw] overflow-x-auto">
@@ -155,20 +160,35 @@ export const BottomToolbar = ({
         ))}
       </div>
 
-      {/* Background Music Toggle Button */}
+      {/* Background Music Toggle + Customizer Pill */}
       {onToggleBgm && (
-        <button
-          onClick={onToggleBgm}
-          className={`flex items-center gap-1.5 px-2.5 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
-            isBgmEnabled
-              ? 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40'
-              : 'bg-slate-800 hover:bg-slate-700 text-slate-400 border border-white/10'
-          }`}
-          title={isBgmEnabled ? 'ปิดเพลงพื้นหลัง (BGM Off)' : 'เปิดเพลงพื้นหลัง (BGM On)'}
-        >
-          {isBgmEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          <span className="hidden lg:inline">{isBgmEnabled ? 'BGM' : 'Muted'}</span>
-        </button>
+        <div className="flex items-center rounded-xl overflow-hidden border border-white/10 shrink-0">
+          <button
+            onClick={onToggleBgm}
+            className={`flex items-center gap-1 px-2 h-10 sm:h-11 transition-all cursor-pointer text-xs font-semibold ${
+              isBgmEnabled
+                ? 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-300'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-400'
+            }`}
+            title={isBgmEnabled ? 'ปิดเพลงพื้นหลัง (Mute BGM)' : 'เปิดเพลงพื้นหลัง (Unmute BGM)'}
+          >
+            {isBgmEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+          {onToggleBgmPanel && (
+            <button
+              onClick={onToggleBgmPanel}
+              className={`flex items-center gap-1 px-2 h-10 sm:h-11 border-l border-white/10 transition-all cursor-pointer text-xs font-semibold ${
+                isBgmOpen
+                  ? 'bg-sky-500 text-slate-950'
+                  : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300'
+              }`}
+              title="เลือกเพลงพื้นหลังเอง (Custom BGM / Upload MP3)"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">BGM</span>
+            </button>
+          )}
+        </div>
       )}
 
       {/* Dance Toggle Button (Key Z) */}

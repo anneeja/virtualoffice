@@ -10,6 +10,7 @@ import { DecoratePanel } from './components/DecoratePanel'
 import KaraokeModal from './components/KaraokeModal'
 import { MapGameHUD } from './components/MapGameHUD'
 import { MobileControls } from './components/MobileControls'
+import { BgmPopover } from './components/BgmPopover'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
@@ -40,6 +41,7 @@ export function App() {
     nonce: number
   } | null>(null)
   const [isDecorateOpen, setIsDecorateOpen] = useState(false)
+  const [isBgmOpen, setIsBgmOpen] = useState(false)
   const [decorateTab, setDecorateTab] = useState<'theme' | 'decor' | 'desk'>('theme')
   const [activeDecorTool, setActiveDecorTool] = useState<{ mode: 'place' | 'erase'; itemType?: DecorItemType } | null>(null)
   const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
@@ -125,7 +127,18 @@ export function App() {
     toggleLocalDance,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
-  const { isBgmEnabled, toggleBgm } = useBackgroundMusic(isJoined, Boolean(karaokeState.currentTrack))
+  const {
+    bgmConfig,
+    isBgmEnabled,
+    isBgmDucked,
+    activeYoutubeEmbedUrl,
+    youtubeIframeRef,
+    toggleBgm,
+    setVolume: setBgmVolume,
+    selectPreset: selectBgmPreset,
+    setCustomAudioFile: setBgmCustomFile,
+    setCustomAudioUrl: setBgmCustomUrl,
+  } = useBackgroundMusic(isJoined, Boolean(karaokeState.currentTrack))
 
   const currentTrackRef = useRef(karaokeState.currentTrack)
   const dismissedTrackIdRef = useRef<string | null>(null)
@@ -368,6 +381,7 @@ export function App() {
     isArcadeOpen ||
     isDecorateOpen ||
     isParticipantsOpen ||
+    isBgmOpen ||
     (isKaraokeOpen && !isKaraokeMinimized)
 
   return (
@@ -629,6 +643,7 @@ export function App() {
             isKaraokePlaying={Boolean(karaokeState.currentTrack)}
             isDancing={isDancing}
             isBgmEnabled={isBgmEnabled}
+            isBgmOpen={isBgmOpen}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
@@ -658,7 +673,30 @@ export function App() {
             onSendEmote={sendEmote}
             onToggleDance={toggleLocalDance}
             onToggleBgm={toggleBgm}
+            onToggleBgmPanel={() => setIsBgmOpen((prev) => !prev)}
           />
+
+          <BgmPopover
+            isOpen={isBgmOpen}
+            onClose={() => setIsBgmOpen(false)}
+            config={bgmConfig}
+            isDucked={isBgmDucked}
+            onToggleEnabled={toggleBgm}
+            onChangeVolume={setBgmVolume}
+            onSelectPreset={selectBgmPreset}
+            onUploadFile={setBgmCustomFile}
+            onSubmitUrl={setBgmCustomUrl}
+          />
+
+          {activeYoutubeEmbedUrl && (
+            <iframe
+              ref={youtubeIframeRef}
+              src={activeYoutubeEmbedUrl}
+              title="Custom Background Music"
+              allow="autoplay; encrypted-media"
+              className="fixed -left-[9999px] -top-[9999px] w-1 h-1 opacity-0 pointer-events-none"
+            />
+          )}
 
           {/* 5. Chat Sidebar / Drawer */}
           <ChatPanel

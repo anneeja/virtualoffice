@@ -1,87 +1,193 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { parseMediaUrl } from '../utils/mediaLinks'
 
-const BGM_STORAGE_KEY = 'virtualoffice:bgm-enabled'
+export type BgmSourceType = 'rain' | 'deep-pad' | 'custom-file' | 'custom-url' | 'youtube'
 
-// Warm Lo-Fi progression: Fmaj7 -> Em7 -> Dm7 -> Cmaj7 (Hz)
-const CHORD_PROGRESSION: number[][] = [
-  [174.61, 220.0, 261.63, 329.63], // Fmaj7
-  [164.81, 196.0, 246.94, 293.66], // Em7
-  [146.83, 174.61, 220.0, 261.63], // Dm7
-  [130.81, 164.81, 196.0, 246.94], // Cmaj7
+export interface BgmConfig {
+  enabled: boolean
+  volume: number // 0..1
+  sourceType: BgmSourceType
+  customLabel?: string
+  customUrl?: string
+  youtubeEmbedUrl?: string
+}
+
+const BGM_CONFIG_KEY = 'virtualoffice:bgm-config:v2'
+const IDB_NAME = 'virtualoffice-bgm-db'
+const IDB_STORE = 'audio'
+const IDB_KEY = 'custom-track'
+
+const DEFAULT_CONFIG: BgmConfig = {
+  enabled: true,
+  volume: 0.35,
+  sourceType: 'rain',
+}
+
+// Deep, soft pure-sine chords (F3..C4 range only, zero shrill highs)
+const DEEP_CHORDS: number[][] = [
+  [174.61, 220.0, 261.63], // Fmaj
+  [164.81, 196.0, 246.94], // Em
+  [146.83, 174.61, 220.0], // Dm
+  [130.81, 164.81, 196.0], // Cmaj
 ]
 
-// Soft C-major pentatonic melody notes
-const MELODY_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 659.25, 587.33, 523.25]
-
-function readSavedBgmEnabled(): boolean {
-  if (typeof window === 'undefined') return true
+function readStoredConfig(): BgmConfig {
+  if (typeof window === 'undefined') return DEFAULT_CONFIG
   try {
-    const raw = window.localStorage.getItem(BGM_STORAGE_KEY)
-    return raw === null ? true : raw === 'true'
+    const raw = window.localStorage.getItem(BGM_CONFIG_KEY)
+    if (!raw) return DEFAULT_CONFIG
+    const parsed = JSON.parse(raw) as Partial<BgmConfig>
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+      volume: typeof parsed.volume === 'number' ? Math.max(0, Math.min(1, parsed.volume)) : 0.35,
+      sourceType: parsed.sourceType || 'rain',
+      customLabel: parsed.customLabel,
+      customUrl: parsed.customUrl,
+      youtubeEmbedUrl: parsed.youtubeEmbedUrl,
+    }
   } catch {
-    return true
+    return DEFAULT_CONFIG
   }
 }
 
+function writeStoredConfig(cfg: BgmConfig) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(BGM_CONFIG_KEY, JSON.stringify(cfg))
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function saveAudioBlobToIdb(blob: Blob): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') return resolve()
+    try {
+      const req = indexedDB.open(IDB_NAME, 1)
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE)
+        }
+      }
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction(IDB_STORE, 'readwrite')
+          tx.objectStore(IDB_STORE).put(blob, IDB_KEY)
+          tx.oncomplete = () => {
+            req.result.close()
+            resolve()
+          }
+          tx.onerror = () => resolve()
+        } catch {
+          resolve()
+        }
+      }
+      req.onerror = () => resolve()
+    } catch {
+      resolve()
+    }
+  })
+}
+
+function loadAudioBlobFromIdb(): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') return resolve(null)
+    try {
+      const req = indexedDB.open(IDB_NAME, 1)
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE)
+        }
+      }
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction(IDB_STORE, 'readonly')
+          const getReq = tx.objectStore(IDB_STORE).get(IDB_KEY)
+          getReq.onsuccess = () => {
+            req.result.close()
+            resolve(getReq.result instanceof Blob ? getReq.result : null)
+          }
+          getReq.onerror = () => resolve(null)
+        } catch {
+          resolve(null)
+        }
+      }
+      req.onerror = () => resolve(null)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
 export const useBackgroundMusic = (isJoined: boolean, isKaraokePlaying: boolean) => {
-  const [isBgmEnabled, setIsBgmEnabled] = useState<boolean>(() => readSavedBgmEnabled())
+  const [config, setConfig] = useState<BgmConfig>(() => readStoredConfig())
+  const [uploadedObjectUrl, setUploadedObjectUrl] = useState<string | null>(null)
 
   const ctxRef = useRef<AudioContext | null>(null)
   const masterGainRef = useRef<GainNode | null>(null)
   const filterRef = useRef<BiquadFilterNode | null>(null)
-  const stepTimerRef = useRef<number | null>(null)
-  const stepIndexRef = useRef(0)
+  const rainSourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const chordTimerRef = useRef<number | null>(null)
+  const chordIndexRef = useRef(0)
 
-  const shouldPlay = isJoined && isBgmEnabled && !isKaraokePlaying
+  const audioElRef = useRef<HTMLAudioElement | null>(null)
+  const youtubeIframeRef = useRef<HTMLIFrameElement | null>(null)
+  const objectUrlRef = useRef<string | null>(null)
 
-  const scheduleAmbientStep = useCallback(() => {
-    const ctx = ctxRef.current
-    const filter = filterRef.current
-    if (!ctx || !filter || ctx.state !== 'running') return
+  const activeShouldPlay = isJoined && config.enabled && !isKaraokePlaying
 
-    const step = stepIndexRef.current++
-    const now = ctx.currentTime
+  const updateConfig = useCallback((updater: (prev: BgmConfig) => BgmConfig) => {
+    setConfig((prev) => {
+      const next = updater(prev)
+      writeStoredConfig(next)
+      return next
+    })
+  }, [])
 
-    // Play a warm Lo-Fi pad chord every 4 beats (~3.2s)
-    if (step % 4 === 0) {
-      const chord = CHORD_PROGRESSION[Math.floor(step / 4) % CHORD_PROGRESSION.length]
-      for (const freq of chord) {
-        const osc = ctx.createOscillator()
-        const noteGain = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.setValueAtTime(freq, now)
-
-        noteGain.gain.setValueAtTime(0.0001, now)
-        noteGain.gain.linearRampToValueAtTime(0.16 / chord.length, now + 0.55)
-        noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.1)
-
-        osc.connect(noteGain)
-        noteGain.connect(filter)
-        osc.start(now)
-        osc.stop(now + 3.15)
-      }
+  // Restore saved uploaded audio file from IndexedDB on mount
+  useEffect(() => {
+    let cancelled = false
+    if (config.sourceType !== 'custom-file') return
+    loadAudioBlobFromIdb().then((blob) => {
+      if (cancelled || !blob) return
+      const url = URL.createObjectURL(blob)
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = url
+      setUploadedObjectUrl(url)
+    })
+    return () => {
+      cancelled = true
     }
+  }, [config.sourceType])
 
-    // Sprinkle a soft Rhodes bell-like melody note on selected beats
-    if (step % 2 === 0 || Math.random() < 0.45) {
-      const noteFreq = MELODY_NOTES[(step + (step % 3)) % MELODY_NOTES.length]
-      const osc = ctx.createOscillator()
-      const bellGain = ctx.createGain()
-      osc.type = 'triangle'
-      osc.frequency.setValueAtTime(noteFreq, now)
-
-      bellGain.gain.setValueAtTime(0.0001, now)
-      bellGain.gain.linearRampToValueAtTime(0.045, now + 0.04)
-      bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35)
-
-      osc.connect(bellGain)
-      bellGain.connect(filter)
-      osc.start(now)
-      osc.stop(now + 1.4)
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
     }
   }, [])
 
-  const ensureAudioEngine = useCallback(() => {
+  const stopSynth = useCallback(() => {
+    if (chordTimerRef.current) {
+      window.clearInterval(chordTimerRef.current)
+      chordTimerRef.current = null
+    }
+    if (rainSourceRef.current) {
+      try {
+        rainSourceRef.current.stop()
+      } catch {
+        // Ignore already stopped
+      }
+      rainSourceRef.current.disconnect()
+      rainSourceRef.current = null
+    }
+    if (ctxRef.current && masterGainRef.current) {
+      const now = ctxRef.current.currentTime
+      masterGainRef.current.gain.cancelScheduledValues(now)
+      masterGainRef.current.gain.setTargetAtTime(0, now, 0.15)
+    }
+  }, [])
+
+  const ensureSynthContext = useCallback(() => {
     if (typeof window === 'undefined') return null
     const AudioCtx =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -94,8 +200,8 @@ export const useBackgroundMusic = (isJoined: boolean, isKaraokePlaying: boolean)
 
       const filter = ctx.createBiquadFilter()
       filter.type = 'lowpass'
-      filter.frequency.value = 880
-      filter.Q.value = 0.7
+      filter.frequency.value = 400
+      filter.Q.value = 0.5
 
       filter.connect(masterGain)
       masterGain.connect(ctx.destination)
@@ -104,61 +210,166 @@ export const useBackgroundMusic = (isJoined: boolean, isKaraokePlaying: boolean)
       masterGainRef.current = masterGain
       filterRef.current = filter
     }
-
     if (ctxRef.current.state === 'suspended') {
       ctxRef.current.resume().catch(() => {})
     }
     return ctxRef.current
   }, [])
 
-  // Manage fade in/out and step loop
+  const startRainLoop = useCallback(
+    (vol: number) => {
+      const ctx = ensureSynthContext()
+      if (!ctx || !filterRef.current || !masterGainRef.current) return
+      filterRef.current.frequency.setTargetAtTime(410, ctx.currentTime, 0.1)
+
+      if (!rainSourceRef.current) {
+        // Smooth filtered brown noise buffer (3s seamless loop)
+        const bufferSize = ctx.sampleRate * 3
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
+        const data = buffer.getChannelData(0)
+        let lastOut = 0
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1
+          lastOut = (lastOut + 0.02 * white) / 1.02
+          data[i] = lastOut * 2.2
+        }
+        // Crossfade ends so loop has zero click
+        const fade = Math.min(2000, Math.floor(bufferSize * 0.05))
+        for (let i = 0; i < fade; i++) {
+          const t = i / fade
+          data[i] = data[i] * t + data[bufferSize - fade + i] * (1 - t)
+        }
+        const src = ctx.createBufferSource()
+        src.buffer = buffer
+        src.loop = true
+        src.connect(filterRef.current)
+        src.start()
+        rainSourceRef.current = src
+      }
+
+      masterGainRef.current.gain.setTargetAtTime(vol * 0.45, ctx.currentTime, 0.35)
+    },
+    [ensureSynthContext]
+  )
+
+  const playDeepChord = useCallback(() => {
+    const ctx = ctxRef.current
+    const filter = filterRef.current
+    if (!ctx || !filter || ctx.state !== 'running') return
+    const chord = DEEP_CHORDS[chordIndexRef.current++ % DEEP_CHORDS.length]
+    const now = ctx.currentTime
+    for (const freq of chord) {
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(freq, now)
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.linearRampToValueAtTime(0.085, now + 0.9)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.8)
+      osc.connect(g)
+      g.connect(filter)
+      osc.start(now)
+      osc.stop(now + 3.85)
+    }
+  }, [])
+
+  const startDeepPadLoop = useCallback(
+    (vol: number) => {
+      const ctx = ensureSynthContext()
+      if (!ctx || !filterRef.current || !masterGainRef.current) return
+      filterRef.current.frequency.setTargetAtTime(360, ctx.currentTime, 0.1)
+      masterGainRef.current.gain.setTargetAtTime(vol * 0.45, ctx.currentTime, 0.35)
+      if (!chordTimerRef.current) {
+        playDeepChord()
+        chordTimerRef.current = window.setInterval(playDeepChord, 3400)
+      }
+    },
+    [ensureSynthContext, playDeepChord]
+  )
+
+  // Sync playback engine when joined / source / volume / karaoke changes
   useEffect(() => {
-    if (!isJoined) {
-      if (stepTimerRef.current) {
-        window.clearInterval(stepTimerRef.current)
-        stepTimerRef.current = null
+    const audioSrc =
+      config.sourceType === 'custom-file'
+        ? uploadedObjectUrl
+        : config.sourceType === 'custom-url'
+          ? config.customUrl || null
+          : null
+
+    const shouldUseHtmlAudio = activeShouldPlay && Boolean(audioSrc)
+    const shouldUseSynth = activeShouldPlay && (config.sourceType === 'rain' || config.sourceType === 'deep-pad')
+
+    // 1. HTMLAudioElement for uploaded MP3 or direct audio URL
+    if (shouldUseHtmlAudio && audioSrc) {
+      stopSynth()
+      if (!audioElRef.current) {
+        const audio = new Audio()
+        audio.loop = true
+        audioElRef.current = audio
       }
-      if (ctxRef.current) {
-        ctxRef.current.close().catch(() => {})
-        ctxRef.current = null
-        masterGainRef.current = null
-        filterRef.current = null
+      const el = audioElRef.current
+      if (el.src !== audioSrc) {
+        el.src = audioSrc
       }
-      return
+      el.volume = config.volume
+      el.play().catch(() => {})
+    } else if (audioElRef.current) {
+      audioElRef.current.pause()
     }
 
-    if (shouldPlay) {
-      const ctx = ensureAudioEngine()
-      if (ctx && masterGainRef.current) {
-        const now = ctx.currentTime
-        masterGainRef.current.gain.cancelScheduledValues(now)
-        masterGainRef.current.gain.setTargetAtTime(0.28, now, 0.35)
-      }
-      if (!stepTimerRef.current) {
-        scheduleAmbientStep()
-        stepTimerRef.current = window.setInterval(scheduleAmbientStep, 800)
+    // 2. Built-in gentle Rain / Deep Pad synth
+    if (shouldUseSynth) {
+      if (config.sourceType === 'rain') {
+        if (chordTimerRef.current) {
+          window.clearInterval(chordTimerRef.current)
+          chordTimerRef.current = null
+        }
+        startRainLoop(config.volume)
+      } else {
+        if (rainSourceRef.current) {
+          try {
+            rainSourceRef.current.stop()
+          } catch {
+            // Ignore
+          }
+          rainSourceRef.current.disconnect()
+          rainSourceRef.current = null
+        }
+        startDeepPadLoop(config.volume)
       }
     } else {
-      if (ctxRef.current && masterGainRef.current) {
-        const now = ctxRef.current.currentTime
-        masterGainRef.current.gain.cancelScheduledValues(now)
-        masterGainRef.current.gain.setTargetAtTime(0, now, 0.2)
-      }
-      if (stepTimerRef.current) {
-        window.clearInterval(stepTimerRef.current)
-        stepTimerRef.current = null
+      stopSynth()
+    }
+
+    // 3. YouTube BGM volume sync via IFrame postMessage API
+    if (config.sourceType === 'youtube' && youtubeIframeRef.current?.contentWindow) {
+      const targetVol = activeShouldPlay ? Math.round(config.volume * 100) : 0
+      try {
+        youtubeIframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [targetVol] }),
+          '*'
+        )
+        youtubeIframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ event: 'command', func: activeShouldPlay ? 'playVideo' : 'pauseVideo', args: [] }),
+          '*'
+        )
+      } catch {
+        // Ignore cross-origin frame message error
       }
     }
-  }, [isJoined, shouldPlay, ensureAudioEngine, scheduleAmbientStep])
+  }, [activeShouldPlay, config, uploadedObjectUrl, stopSynth, startRainLoop, startDeepPadLoop])
 
-  // Resume suspended AudioContext on first user gesture if BGM is enabled
+  // Unlock suspended audio/autoplay after first gesture if needed
   useEffect(() => {
-    if (!shouldPlay) return
+    if (!activeShouldPlay) return
     const unlock = () => {
       if (ctxRef.current?.state === 'suspended') {
-        ctxRef.current.resume().then(() => {
-          scheduleAmbientStep()
-        }).catch(() => {})
+        ctxRef.current.resume().catch(() => {})
+      }
+      if (audioElRef.current && (config.sourceType === 'custom-file' || config.sourceType === 'custom-url')) {
+        if (audioElRef.current.paused && audioElRef.current.src) {
+          audioElRef.current.play().catch(() => {})
+        }
       }
     }
     window.addEventListener('pointerdown', unlock, { passive: true })
@@ -167,34 +378,115 @@ export const useBackgroundMusic = (isJoined: boolean, isKaraokePlaying: boolean)
       window.removeEventListener('pointerdown', unlock)
       window.removeEventListener('keydown', unlock)
     }
-  }, [shouldPlay, scheduleAmbientStep])
+  }, [activeShouldPlay, config.sourceType])
 
-  // Cleanup on unmount
+  // Full cleanup on unmount
   useEffect(() => {
     return () => {
-      if (stepTimerRef.current) window.clearInterval(stepTimerRef.current)
-      if (ctxRef.current) ctxRef.current.close().catch(() => {})
+      stopSynth()
+      if (ctxRef.current) {
+        ctxRef.current.close().catch(() => {})
+      }
+      if (audioElRef.current) {
+        audioElRef.current.pause()
+        audioElRef.current.src = ''
+      }
     }
-  }, [])
+  }, [stopSynth])
 
   const toggleBgm = useCallback(() => {
-    setIsBgmEnabled((prev) => {
-      const next = !prev
+    updateConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
+  }, [updateConfig])
+
+  const setVolume = useCallback(
+    (vol: number) => {
+      const clamped = Math.max(0, Math.min(1, vol))
+      updateConfig((prev) => ({ ...prev, volume: clamped }))
+    },
+    [updateConfig]
+  )
+
+  const selectPreset = useCallback(
+    (preset: 'rain' | 'deep-pad') => {
+      updateConfig((prev) => ({ ...prev, enabled: true, sourceType: preset }))
+    },
+    [updateConfig]
+  )
+
+  const setCustomAudioFile = useCallback(
+    async (file: File) => {
+      const url = URL.createObjectURL(file)
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = url
+      setUploadedObjectUrl(url)
+      await saveAudioBlobToIdb(file)
+      updateConfig((prev) => ({
+        ...prev,
+        enabled: true,
+        sourceType: 'custom-file',
+        customLabel: file.name.replace(/\.[^/.]+$/, '') || 'My Audio Track',
+      }))
+    },
+    [updateConfig]
+  )
+
+  const setCustomAudioUrl = useCallback(
+    (rawUrl: string): { ok: boolean; error?: string } => {
+      const trimmed = rawUrl.trim()
+      if (!trimmed) return { ok: false, error: 'กรุณาวางลิงก์เพลงก่อนครับ' }
+
+      const parsedMedia = parseMediaUrl(trimmed)
+      if (parsedMedia?.provider === 'youtube') {
+        const sep = parsedMedia.embedUrl.includes('?') ? '&' : '?'
+        const ytUrl = `${parsedMedia.embedUrl}${sep}enablejsapi=1&loop=1`
+        updateConfig((prev) => ({
+          ...prev,
+          enabled: true,
+          sourceType: 'youtube',
+          youtubeEmbedUrl: ytUrl,
+          customLabel: parsedMedia.defaultTitle,
+          customUrl: trimmed,
+        }))
+        return { ok: true }
+      }
+
+      if (parsedMedia?.provider === 'spotify') {
+        return {
+          ok: false,
+          error: 'ลิงก์ Spotify เล่นเป็น BGM อัตโนมัติไม่ได้ แนะนำลิงก์ YouTube หรือไฟล์ .mp3/.wav ครับ',
+        }
+      }
+
       try {
-        window.localStorage.setItem(BGM_STORAGE_KEY, String(next))
+        const parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`)
+        updateConfig((prev) => ({
+          ...prev,
+          enabled: true,
+          sourceType: 'custom-url',
+          customUrl: parsed.href,
+          customLabel: parsed.pathname.split('/').pop() || 'Custom Audio Stream',
+        }))
+        return { ok: true }
       } catch {
-        // Ignore storage error
+        return { ok: false, error: 'รูปแบบ URL ไม่ถูกต้อง' }
       }
-      if (next) {
-        ensureAudioEngine()
-      }
-      return next
-    })
-  }, [ensureAudioEngine])
+    },
+    [updateConfig]
+  )
+
+  const activeYoutubeEmbedUrl =
+    isJoined && config.enabled && config.sourceType === 'youtube' ? config.youtubeEmbedUrl || null : null
 
   return {
-    isBgmEnabled,
+    bgmConfig: config,
+    isBgmEnabled: config.enabled,
     isBgmDucked: isKaraokePlaying,
+    activeYoutubeEmbedUrl,
+    youtubeIframeRef,
     toggleBgm,
+    setVolume,
+    selectPreset,
+    setCustomAudioFile,
+    setCustomAudioUrl,
   }
 }
