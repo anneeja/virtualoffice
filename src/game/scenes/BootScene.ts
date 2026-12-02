@@ -52,6 +52,77 @@ export class BootScene extends Phaser.Scene {
     }
   }
 
+  private drawSnowflake(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    r: number,
+    color: string,
+    lineWidth = 2,
+    detailed = true
+  ) {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.strokeStyle = color
+    ctx.fillStyle = color
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = lineWidth
+
+    for (let i = 0; i < 6; i++) {
+      ctx.save()
+      ctx.rotate((i * Math.PI) / 3)
+
+      // Main crystal spine
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(0, -r)
+      ctx.stroke()
+
+      // Outer chevron branches
+      const b1 = r * 0.68
+      const bw1 = r * 0.24
+      ctx.beginPath()
+      ctx.moveTo(-bw1, -b1 + bw1 * 0.9)
+      ctx.lineTo(0, -b1)
+      ctx.lineTo(bw1, -b1 + bw1 * 0.9)
+      ctx.stroke()
+
+      if (detailed) {
+        // Inner chevron branches
+        const b2 = r * 0.4
+        const bw2 = r * 0.17
+        ctx.beginPath()
+        ctx.moveTo(-bw2, -b2 + bw2 * 0.9)
+        ctx.lineTo(0, -b2)
+        ctx.lineTo(bw2, -b2 + bw2 * 0.9)
+        ctx.stroke()
+
+        // Tip crystal diamond
+        ctx.beginPath()
+        ctx.arc(0, -r, Math.max(1.2, lineWidth * 0.65), 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    if (detailed) {
+      // Hexagonal center ring
+      ctx.beginPath()
+      const hr = r * 0.22
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 - Math.PI / 6
+        const hx = Math.cos(a) * hr
+        const hy = Math.sin(a) * hr
+        if (i === 0) ctx.moveTo(hx, hy)
+        else ctx.lineTo(hx, hy)
+      }
+      ctx.closePath()
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
   private createFloorTextures() {
     for (const theme of OFFICE_THEMES) {
       // 1. Wood / Main Floor (64x64 @2x)
@@ -865,21 +936,70 @@ export class BootScene extends Phaser.Scene {
 
     // 6. Snowflakes Winter Rug (220x160 @2x)
     this.makeCanvas('furniture-xmas-rug', 220, 160, (ctx) => {
-      this.rr(ctx, 4, 4, 212, 152, 20, '#b91c1c', '#7f1d1d', 4)
-      this.rr(ctx, 14, 14, 192, 132, 14, '#eff6ff')
-      this.rr(ctx, 24, 24, 172, 112, 10, '#dbeafe')
-      ctx.strokeStyle = '#60a5fa'
-      ctx.lineWidth = 3
+      // Soft drop shadow
+      this.rr(ctx, 4, 8, 212, 150, 22, 'rgba(15, 23, 42, 0.18)')
+      // Cozy crimson outer carpet with golden stitched border
+      this.rr(ctx, 4, 4, 212, 150, 20, '#991b1b', '#7f1d1d', 3)
+      ctx.save()
+      ctx.setLineDash([6, 4])
+      this.rr(ctx, 11, 11, 198, 136, 15, 'transparent', '#fcd34d', 1.8)
+      ctx.restore()
+
+      // Frosted cream inner frame & radial icy center medallion
+      this.rr(ctx, 18, 18, 184, 122, 13, '#f0f9ff', '#bae6fd', 2)
+      const grad = ctx.createRadialGradient(110, 79, 8, 110, 79, 78)
+      grad.addColorStop(0, '#e0f2fe')
+      grad.addColorStop(0.65, '#bae6fd')
+      grad.addColorStop(1, '#dbeafe')
+      this.rr(ctx, 25, 25, 170, 108, 10, grad)
+
+      // Ornate central 6-pointed crystal snowflake (shadow + crisp icy fill)
+      this.drawSnowflake(ctx, 110, 80, 38, 'rgba(30, 58, 138, 0.18)', 4.5, true)
+      this.drawSnowflake(ctx, 110, 79, 37, '#0284c7', 2.8, true)
+      this.drawSnowflake(ctx, 110, 79, 37, '#ffffff', 1.4, true)
+
+      // Four delicate mini corner snowflakes
+      for (const [sx, sy] of [
+        [44, 43],
+        [176, 43],
+        [44, 115],
+        [176, 115],
+      ]) {
+        this.drawSnowflake(ctx, sx, sy, 12, '#38bdf8', 1.7, false)
+        this.drawSnowflake(ctx, sx, sy, 12, '#ffffff', 0.9, false)
+      }
+
+      // Festive holly leaves & berries at outer corners
+      for (const [hx, hy] of [
+        [20, 20],
+        [200, 20],
+        [20, 138],
+        [200, 138],
+      ]) {
+        ctx.fillStyle = '#15803d'
+        ctx.beginPath()
+        ctx.ellipse(hx - 4, hy + 2, 5, 2.8, -0.5, 0, Math.PI * 2)
+        ctx.ellipse(hx + 4, hy + 2, 5, 2.8, 0.5, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#ef4444'
+        ctx.beginPath()
+        ctx.arc(hx, hy, 2.8, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    })
+
+    // Ambient Falling Crystal Snowflake Sprite (36x36 @2x)
+    this.makeCanvas('fx-snowflake', 36, 36, (ctx) => {
+      const glow = ctx.createRadialGradient(18, 18, 2, 18, 18, 16)
+      glow.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
+      glow.addColorStop(0.55, 'rgba(186, 230, 253, 0.22)')
+      glow.addColorStop(1, 'rgba(186, 230, 253, 0)')
+      ctx.fillStyle = glow
       ctx.beginPath()
-      ctx.moveTo(110, 44)
-      ctx.lineTo(110, 116)
-      ctx.moveTo(74, 80)
-      ctx.lineTo(146, 80)
-      ctx.moveTo(86, 56)
-      ctx.lineTo(134, 104)
-      ctx.moveTo(134, 56)
-      ctx.lineTo(86, 104)
-      ctx.stroke()
+      ctx.arc(18, 18, 16, 0, Math.PI * 2)
+      ctx.fill()
+      this.drawSnowflake(ctx, 18, 18, 13, '#bae6fd', 2.2, true)
+      this.drawSnowflake(ctx, 18, 18, 13, '#ffffff', 1.2, true)
     })
 
     // 7. Happy New Year Balloon Arch (188x112 @2x)

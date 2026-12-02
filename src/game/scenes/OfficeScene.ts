@@ -300,20 +300,51 @@ export class OfficeScene extends Phaser.Scene {
     const isXmas = themeId === 'christmas-wonderland'
     let activeCount = 0
     this.festiveTimer = this.time.addEvent({
-      delay: 280,
+      delay: 260,
       loop: true,
       callback: () => {
-        if (activeCount >= 22) return
+        if (activeCount >= 24) return
         const cam = this.cameras.main
         const view = cam.worldView
         if (!view || view.width === 0) return
         activeCount++
         const px = view.x + Phaser.Math.Between(-40, Math.round(view.width) + 40)
-        const py = view.y - 12
-        const color = isXmas
-          ? Phaser.Utils.Array.GetRandom([0xffffff, 0xe0f2fe, 0xfef2f2])
-          : Phaser.Utils.Array.GetRandom([0xfacc15, 0x38bdf8, 0xf472b6, 0xfef08a])
-        const radius = isXmas ? Phaser.Math.FloatBetween(2, 4.2) : Phaser.Math.FloatBetween(2.2, 4)
+        const py = view.y - 16
+        if (isXmas && this.textures.exists('fx-snowflake')) {
+          const useCrystal = Math.random() < 0.65
+          const targetObj: Phaser.GameObjects.GameObject = useCrystal
+            ? this.add
+                .image(px, py, 'fx-snowflake')
+                .setScale(Phaser.Math.FloatBetween(0.28, 0.56))
+                .setAlpha(Phaser.Math.FloatBetween(0.7, 0.95))
+                .setDepth(540)
+            : this.add
+                .circle(
+                  px,
+                  py,
+                  Phaser.Math.FloatBetween(1.6, 3.0),
+                  Phaser.Utils.Array.GetRandom([0xffffff, 0xe0f2fe]),
+                  0.75
+                )
+                .setDepth(540)
+          this.tweens.add({
+            targets: targetObj,
+            x: px + Phaser.Math.Between(-55, 55),
+            y: view.bottom + 24,
+            angle: useCrystal ? Phaser.Math.Between(-180, 180) : 0,
+            alpha: 0.1,
+            duration: Phaser.Math.Between(3400, 5400),
+            ease: 'Sine.easeInOut',
+            onComplete: () => {
+              activeCount = Math.max(0, activeCount - 1)
+              targetObj.destroy()
+            },
+          })
+          return
+        }
+
+        const color = Phaser.Utils.Array.GetRandom([0xfacc15, 0x38bdf8, 0xf472b6, 0xfef08a])
+        const radius = Phaser.Math.FloatBetween(2.2, 4)
         const particle = this.add.circle(px, py, radius, color, 0.85).setDepth(540)
         this.tweens.add({
           targets: particle,
