@@ -10,6 +10,7 @@ export interface PeerStreamData {
   distance: number
   isInSameZone: boolean
   isProximityActive: boolean
+  isWhisperActive?: boolean
 }
 
 export const useWebRTC = (isJoined: boolean) => {
@@ -176,9 +177,15 @@ export const useWebRTC = (isJoined: boolean) => {
     [localStream, setupCall]
   )
 
-  // Calculate Proximity Audio Volume & Zone Isolation
+  // Calculate Proximity Audio Volume, Zone Isolation & Whisper Huddle Isolation
   const updateProximityAudio = useCallback(
-    (localX: number, localY: number, localZone: string | null, players: Record<string, Player>) => {
+    (
+      localX: number,
+      localY: number,
+      localZone: string | null,
+      players: Record<string, Player>,
+      myWhisperId?: string | null
+    ) => {
       const PROXIMITY_RADIUS = 180 // Maximum hearing distance in pixels
 
       for (const [, player] of Object.entries(players)) {
@@ -199,8 +206,17 @@ export const useWebRTC = (isJoined: boolean) => {
 
         let targetVolume = 0
         let isSameZone = false
+        let isWhisperActive = false
 
-        if (isLocalInPrivateRoom || isRemoteInPrivateRoom) {
+        if (myWhisperId || player.whisperId) {
+          // Whisper Huddle isolation: only members of the exact same whisper huddle hear each other
+          if (myWhisperId && player.whisperId === myWhisperId) {
+            targetVolume = 1.0
+            isWhisperActive = true
+          } else {
+            targetVolume = 0.0
+          }
+        } else if (isLocalInPrivateRoom || isRemoteInPrivateRoom) {
           // If in private meeting room: must be in the exact same room
           if (localZone === player.zone) {
             targetVolume = 1.0 // crystal clear
@@ -234,6 +250,7 @@ export const useWebRTC = (isJoined: boolean) => {
               distance: Math.round(dist),
               isInSameZone: isSameZone,
               isProximityActive: targetVolume > 0.05,
+              isWhisperActive,
             },
           }
         })

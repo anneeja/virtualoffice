@@ -11,7 +11,7 @@ import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
 import type { DecorItemType } from './game/themes'
-import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop } from 'lucide-react'
+import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X } from 'lucide-react'
 
 interface NearbyStation {
   id: string
@@ -33,6 +33,8 @@ export function App() {
   const [activeDecorTool, setActiveDecorTool] = useState<{ mode: 'place' | 'erase'; itemType?: DecorItemType } | null>(null)
   const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
   const [nearbyDesk, setNearbyDesk] = useState<{ deskId: string; ownerId: string | null; ownerName: string | null } | null>(null)
+  const [autoNav, setAutoNav] = useState<{ mode: 'follow' | 'run'; targetId: string } | null>(null)
+  const [clickedPlayerId, setClickedPlayerId] = useState<string | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
   const [cameraZoom, setCameraZoom] = useState(1.15)
 
@@ -65,6 +67,8 @@ export function App() {
     officeTheme,
     customFurniture,
     deskCustomizations,
+    whisperInvite,
+    whisperNotice,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -83,7 +87,17 @@ export function App() {
     clearCustomFurniture,
     customizeDesk,
     unclaimDesk,
+    inviteWhisper,
+    acceptWhisper,
+    declineWhisper,
+    leaveWhisper,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
+
+  const myWhisperId = (myId && players[myId]?.whisperId) || null
+  const whisperMembers = myWhisperId
+    ? Object.values(players).filter((p) => p.whisperId === myWhisperId)
+    : []
+  const clickedPlayer = clickedPlayerId ? players[clickedPlayerId] : null
 
   const unreadCount = isChatOpen ? 0 : Math.max(0, messages.length - readMsgCount)
 
@@ -98,11 +112,17 @@ export function App() {
 
     const interval = setInterval(() => {
       const { x, y, zone } = localPosRef.current
-      updateProximityAudio(x, y, zone, players)
+      updateProximityAudio(x, y, zone, players, myWhisperId)
     }, 150)
 
     return () => clearInterval(interval)
-  }, [isJoined, players, updateProximityAudio, localPosRef])
+  }, [isJoined, players, myWhisperId, updateProximityAudio, localPosRef])
+
+  // Sync local whisper ring visual in Phaser
+  useEffect(() => {
+    if (!isJoined) return
+    EventBus.emit('local-whisper-sync', myWhisperId)
+  }, [isJoined, myWhisperId])
 
   // Continuously sync remote players to Phaser Game Scene
   useEffect(() => {
@@ -147,12 +167,20 @@ export function App() {
     const handleZoomUpdated = (zoom: number) => {
       setCameraZoom(zoom)
     }
+    const handleAutoNavChanged = (nav: { mode: 'follow' | 'run'; targetId: string } | null) => {
+      setAutoNav(nav)
+    }
+    const handlePlayerClicked = (id: string) => {
+      setClickedPlayerId((prev) => (prev === id ? null : id))
+    }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
     EventBus.on('nearby-station-changed', handleNearbyStation)
     EventBus.on('nearby-desk-changed', handleNearbyDesk)
     EventBus.on('open-desk-customizer', handleOpenDeskCustomizer)
     EventBus.on('camera-zoom-updated', handleZoomUpdated)
+    EventBus.on('auto-nav-changed', handleAutoNavChanged)
+    EventBus.on('player-clicked', handlePlayerClicked)
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
@@ -160,6 +188,8 @@ export function App() {
       EventBus.off('nearby-desk-changed', handleNearbyDesk)
       EventBus.off('open-desk-customizer', handleOpenDeskCustomizer)
       EventBus.off('camera-zoom-updated', handleZoomUpdated)
+      EventBus.off('auto-nav-changed', handleAutoNavChanged)
+      EventBus.off('player-clicked', handlePlayerClicked)
     }
   }, [])
 
@@ -232,11 +262,113 @@ export function App() {
             </button>
           </div>
 
-          {/* Zone Entry Notification Toast */}
-          {zoneNotice && (
+          {/* Top-Left Active Whisper Huddle & Auto-Follow Status Badges */}
+          <div className="absolute top-4 left-4 z-30 flex flex-col gap-2">
+            {myWhisperId && (
+              <div className="flex items-center gap-2.5 bg-purple-950/90 backdrop-blur-xl px-3.5 py-2 rounded-2xl border border-purple-400/40 shadow-xl text-xs">
+                <span className="font-bold text-purple-200">
+                  🤫 Whisper ({whisperMembers.length}/3):{' '}
+                  <span className="text-white font-medium">
+                    {whisperMembers.map((m) => m.name).join(', ')}
+                  </span>
+                </span>
+                <button
+                  onClick={leaveWhisper}
+                  className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer"
+                >
+                  Leave
+                </button>
+              </div>
+            )}
+
+            {autoNav && (
+              <div className="flex items-center gap-2 bg-slate-900/90 backdrop-blur-xl px-3.5 py-2 rounded-2xl border border-emerald-400/40 shadow-xl text-xs">
+                {autoNav.mode === 'follow' ? (
+                  <Footprints className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Navigation className="w-3.5 h-3.5 text-sky-400" />
+                )}
+                <span className="text-slate-200 font-semibold">
+                  {autoNav.mode === 'follow' ? 'Following' : 'Running to'}{' '}
+                  {players[autoNav.targetId]?.name || 'Teammate'}
+                </span>
+                <button
+                  onClick={() => EventBus.emit('set-follow-player', null)}
+                  className="px-2 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold cursor-pointer"
+                >
+                  Stop
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Incoming Whisper Invite Toast */}
+          {whisperInvite && (
+            <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 bg-purple-950/95 backdrop-blur-xl border border-purple-400/50 rounded-2xl px-4 py-3 shadow-2xl flex items-center gap-3">
+              <span className="text-xs font-semibold text-white">
+                🤫 <strong>{whisperInvite.fromName}</strong> invites you to a Secret Whisper!
+              </span>
+              <button
+                onClick={() => acceptWhisper(whisperInvite)}
+                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+              >
+                Accept
+              </button>
+              <button
+                onClick={() => declineWhisper(whisperInvite)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+              >
+                Decline
+              </button>
+            </div>
+          )}
+
+          {/* Clicked Player Quick Actions Floating Card */}
+          {clickedPlayer && clickedPlayer.id !== myId && (
+            <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 backdrop-blur-xl border border-indigo-400/40 rounded-2xl px-3.5 py-2 shadow-2xl flex items-center gap-2">
+              <span className="text-xs font-bold text-white pr-1">{clickedPlayer.name}</span>
+              <button
+                onClick={() => {
+                  EventBus.emit('set-run-to-player', clickedPlayer.id)
+                  setClickedPlayerId(null)
+                }}
+                className="px-2.5 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-300 text-[11px] font-semibold cursor-pointer"
+              >
+                🏃 Run To
+              </button>
+              <button
+                onClick={() => {
+                  const isFollowing = autoNav?.mode === 'follow' && autoNav.targetId === clickedPlayer.id
+                  EventBus.emit('set-follow-player', isFollowing ? null : clickedPlayer.id)
+                  setClickedPlayerId(null)
+                }}
+                className="px-2.5 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 text-[11px] font-semibold cursor-pointer"
+              >
+                👣 Follow
+              </button>
+              <button
+                onClick={() => {
+                  inviteWhisper(clickedPlayer.id)
+                  setClickedPlayerId(null)
+                }}
+                className="px-2.5 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 text-[11px] font-semibold cursor-pointer"
+              >
+                🤫 Whisper
+              </button>
+              <button
+                onClick={() => setClickedPlayerId(null)}
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Zone / Whisper Notification Toast */}
+          {(zoneNotice || whisperNotice) && (
             <div className="absolute top-6 left-1/2 -translate-x-1/2 z-40 bg-indigo-600/90 backdrop-blur-md text-white px-5 py-2 rounded-full font-semibold text-xs shadow-xl flex items-center gap-2 border border-indigo-400/30 animate-bounce">
               <MapPin className="w-4 h-4 text-indigo-200" />
-              <span>{zoneNotice}</span>
+              <span>{whisperNotice || zoneNotice}</span>
             </div>
           )}
 
@@ -323,6 +455,7 @@ export function App() {
             messages={messages}
             currentZone={currentZone}
             myId={myId}
+            myWhisperId={myWhisperId}
             onSendMessage={sendMessage}
           />
 
@@ -332,6 +465,15 @@ export function App() {
             onClose={() => setIsParticipantsOpen(false)}
             players={players}
             myId={myId}
+            myWhisperId={myWhisperId}
+            autoNav={autoNav}
+            onFollowPlayer={(targetId) => EventBus.emit('set-follow-player', targetId)}
+            onRunToPlayer={(targetId) => {
+              EventBus.emit('set-run-to-player', targetId)
+              setIsParticipantsOpen(false)
+            }}
+            onInviteWhisper={inviteWhisper}
+            onLeaveWhisper={leaveWhisper}
           />
 
           {/* 7. Office Mini-Games Arcade Modal */}

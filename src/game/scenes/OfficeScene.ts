@@ -65,6 +65,7 @@ interface RemotePlayer {
   nameText: Phaser.GameObjects.Text
   statusIcon: Phaser.GameObjects.Text
   emoteBubble: Phaser.GameObjects.Text
+  whisperRing: Phaser.GameObjects.Arc
   avatarKey: string
   direction: Direction
   targetX: number
@@ -78,6 +79,7 @@ export class OfficeScene extends Phaser.Scene {
   private playerContainer!: Phaser.GameObjects.Container
   private playerNameText!: Phaser.GameObjects.Text
   private localEmoteBubble!: Phaser.GameObjects.Text
+  private localWhisperRing!: Phaser.GameObjects.Arc
   private localEmoteTimeout?: number
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys
@@ -113,6 +115,8 @@ export class OfficeScene extends Phaser.Scene {
 
   private activeStationId: string | null = null
   private activeDeskId: string | null = null
+  private followTargetId: string | null = null
+  private runToTargetId: string | null = null
   private currentZone: string = 'Lobby'
   private remotePlayers = new Map<string, RemotePlayer>()
 
@@ -467,6 +471,8 @@ export class OfficeScene extends Phaser.Scene {
   private createLocalPlayer(x: number, y: number) {
     this.playerContainer = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
+    this.localWhisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(false)
+
     this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
     this.player.setScale(0.54)
     this.player.play(`${this.playerAvatar}-idle-down`)
@@ -491,7 +497,7 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false)
 
-    this.playerContainer.add([this.player, this.playerNameText, this.localEmoteBubble])
+    this.playerContainer.add([this.localWhisperRing, this.player, this.playerNameText, this.localEmoteBubble])
 
     this.physics.world.enable(this.playerContainer)
     const containerBody = this.playerContainer.body as Phaser.Physics.Arcade.Body
@@ -741,6 +747,28 @@ export class OfficeScene extends Phaser.Scene {
       }
     })
 
+    EventBus.on('set-follow-player', (targetId: string | null) => {
+      this.followTargetId = targetId
+      this.runToTargetId = null
+      EventBus.emit(
+        'auto-nav-changed',
+        targetId ? { mode: 'follow', targetId } : null
+      )
+    })
+
+    EventBus.on('set-run-to-player', (targetId: string | null) => {
+      this.runToTargetId = targetId
+      this.followTargetId = null
+      EventBus.emit(
+        'auto-nav-changed',
+        targetId ? { mode: 'run', targetId } : null
+      )
+    })
+
+    EventBus.on('local-whisper-sync', (whisperId: string | null) => {
+      this.localWhisperRing?.setVisible(Boolean(whisperId))
+    })
+
     EventBus.on('trigger-local-emote', (emoji: string) => {
       this.showLocalEmote(emoji)
     })
@@ -798,6 +826,11 @@ export class OfficeScene extends Phaser.Scene {
     })
 
     EventBus.on('remote-player-left', (id: string) => {
+      if (this.followTargetId === id || this.runToTargetId === id) {
+        this.followTargetId = null
+        this.runToTargetId = null
+        EventBus.emit('auto-nav-changed', null)
+      }
       const rp = this.remotePlayers.get(id)
       if (rp) {
         rp.container.destroy()
@@ -811,10 +844,17 @@ export class OfficeScene extends Phaser.Scene {
     const y = typeof data.y === 'number' && !isNaN(data.y) ? data.y : 560
     const container = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
+    const whisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(Boolean(data.whisperId))
+
     const avatarKey = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
     const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
     sprite.setScale(0.54)
+    sprite.setInteractive({ useHandCursor: true })
+    sprite.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.decorTool || pointer.rightButtonDown()) return
+      EventBus.emit('player-clicked', id)
+    })
     const initAnim = `${avatarKey}-idle-${dir}`
     sprite.play(initAnim)
 
@@ -844,7 +884,7 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false)
 
-    container.add([sprite, nameText, statusIcon, emoteBubble])
+    container.add([whisperRing, sprite, nameText, statusIcon, emoteBubble])
 
     const rp: RemotePlayer = {
       container,
@@ -852,6 +892,7 @@ export class OfficeScene extends Phaser.Scene {
       nameText,
       statusIcon,
       emoteBubble,
+      whisperRing,
       avatarKey,
       direction: dir,
       targetX: x,
@@ -865,11 +906,13 @@ export class OfficeScene extends Phaser.Scene {
 
   private updateRemotePlayerVisuals(rp: RemotePlayer, data: any) {
     rp.nameText.setText(data.name || 'Co-worker')
+    rp.whisperRing.setVisible(Boolean(data.whisperId))
     let status = ''
     if (data.isMuted) status += ' 🔇'
     if (data.isVideoOff) status += ' 📷❌'
     if (data.isScreenSharing) status += ' 🖥️'
     if (data.activeGame) status += ' 🎮'
+    if (data.whisperId) status += ' 🤫'
     rp.statusIcon.setText(status.trim())
   }
 
@@ -881,31 +924,74 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     const body = this.playerContainer.body as Phaser.Physics.Arcade.Body
-    const speed = 175
+    let activeSpeed = 175
     body.setVelocity(0)
 
     let isMoving = false
     let dir: Direction = this.currentDirection
 
     if (!this.isInputBlocked()) {
+      let manualInput = false
       if (this.cursors.left.isDown || this.wasd.left.isDown) {
-        body.setVelocityX(-speed)
+        body.setVelocityX(-activeSpeed)
         dir = 'left'
         isMoving = true
+        manualInput = true
       } else if (this.cursors.right.isDown || this.wasd.right.isDown) {
-        body.setVelocityX(speed)
+        body.setVelocityX(activeSpeed)
         dir = 'right'
         isMoving = true
+        manualInput = true
       }
 
       if (this.cursors.up.isDown || this.wasd.up.isDown) {
-        body.setVelocityY(-speed)
+        body.setVelocityY(-activeSpeed)
         dir = 'up'
         isMoving = true
+        manualInput = true
       } else if (this.cursors.down.isDown || this.wasd.down.isDown) {
-        body.setVelocityY(speed)
+        body.setVelocityY(activeSpeed)
         dir = 'down'
         isMoving = true
+        manualInput = true
+      }
+
+      if (manualInput && (this.followTargetId || this.runToTargetId)) {
+        this.followTargetId = null
+        this.runToTargetId = null
+        EventBus.emit('auto-nav-changed', null)
+      }
+
+      // Auto-Run or Auto-Follow movement if no manual key held
+      if (!manualInput && (this.runToTargetId || this.followTargetId)) {
+        const navId = this.runToTargetId || this.followTargetId
+        const target = navId ? this.remotePlayers.get(navId) : undefined
+
+        if (!target) {
+          this.followTargetId = null
+          this.runToTargetId = null
+          EventBus.emit('auto-nav-changed', null)
+        } else {
+          const dx = target.container.x - this.playerContainer.x
+          const dy = target.container.y - this.playerContainer.y
+          const dist = Math.sqrt(dx * dx + dy * dy)
+          const stopRadius = this.runToTargetId ? 44 : 56
+
+          if (dist > stopRadius) {
+            activeSpeed = this.runToTargetId ? 275 : 210
+            body.setVelocity((dx / dist) * activeSpeed, (dy / dist) * activeSpeed)
+            isMoving = true
+            if (Math.abs(dx) > Math.abs(dy)) {
+              dir = dx > 0 ? 'right' : 'left'
+            } else {
+              dir = dy > 0 ? 'down' : 'up'
+            }
+          } else if (this.runToTargetId) {
+            // Arrived at teammate!
+            this.runToTargetId = null
+            EventBus.emit('auto-nav-changed', null)
+          }
+        }
       }
 
       if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
@@ -934,7 +1020,7 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     this.currentDirection = dir
-    body.velocity.normalize().scale(speed)
+    body.velocity.normalize().scale(activeSpeed)
 
     const desiredAnim = `${this.playerAvatar}-${isMoving ? 'walk' : 'idle'}-${dir}`
     if (this.currentAnimKey !== desiredAnim) {

@@ -23,6 +23,7 @@ const VideoTile = ({
   distance: _distance,
   volume,
   zone,
+  isWhisper = false,
   isLocal = false,
 }: {
   stream: MediaStream | null
@@ -32,6 +33,7 @@ const VideoTile = ({
   distance?: number
   volume?: number
   zone?: string | null
+  isWhisper?: boolean
   isLocal?: boolean
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -66,8 +68,12 @@ const VideoTile = ({
       )}
 
       {/* Top Badges */}
-      <div className="relative z-10 flex items-center justify-between">
-        {zone ? (
+      <div className="relative z-10 flex items-center justify-between gap-1">
+        {isWhisper ? (
+          <span className="flex items-center gap-1 text-[10px] font-bold bg-purple-600/85 backdrop-blur px-2 py-0.5 rounded-full text-white border border-purple-300/40">
+            🤫 Whisper
+          </span>
+        ) : zone ? (
           <span className="flex items-center gap-1 text-[10px] font-medium bg-black/60 backdrop-blur px-2 py-0.5 rounded-full text-slate-200 border border-white/10">
             <MapPin className="w-2.5 h-2.5 text-indigo-400" />
             {zone}
@@ -146,6 +152,7 @@ export const VideoOverlay = ({
                 distance={peer.distance}
                 volume={peer.volume}
                 zone={pZone}
+                isWhisper={peer.isWhisperActive}
               />
             )
           })}

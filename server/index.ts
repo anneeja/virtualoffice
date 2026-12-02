@@ -58,6 +58,7 @@ export interface PlayerData {
   isVideoOff: boolean
   isScreenSharing: boolean
   activeGame?: string | null
+  whisperId?: string | null
 }
 
 export interface XOState {
@@ -113,6 +114,32 @@ const reflexMeta: Record<string, { goTime: number | null; goTimer?: NodeJS.Timeo
 const officeThemes: Record<string, string> = {}
 const placedFurniture: Record<string, PlacedFurnitureItem[]> = {}
 const deskCustomizations: Record<string, Record<string, DeskCustomization>> = {}
+const whisperGroups: Record<string, Record<string, string[]>> = {}
+
+function leaveWhisperGroup(roomId: string, socketId: string, dissolveIfSingle = true) {
+  const roomPlayers = rooms[roomId]
+  const groups = whisperGroups[roomId]
+  if (!roomPlayers || !groups) return
+
+  const player = roomPlayers[socketId]
+  const wId = player?.whisperId
+  if (!wId || !groups[wId]) return
+
+  groups[wId] = groups[wId].filter((id) => id !== socketId)
+  player.whisperId = null
+  io.to(roomId).emit('player-updated', player)
+
+  if (groups[wId].length === 0 || (dissolveIfSingle && groups[wId].length === 1)) {
+    for (const remId of groups[wId]) {
+      if (roomPlayers[remId]) {
+        roomPlayers[remId].whisperId = null
+        io.to(roomId).emit('player-updated', roomPlayers[remId])
+        io.to(remId).emit('whisper-ended', 'Whisper group ended')
+      }
+    }
+    delete groups[wId]
+  }
+}
 
 function createInitialReflex(): ReflexState {
   return {
@@ -189,6 +216,7 @@ io.on('connection', (socket) => {
     if (!officeThemes[roomId]) officeThemes[roomId] = 'warm-oak'
     if (!placedFurniture[roomId]) placedFurniture[roomId] = []
     if (!deskCustomizations[roomId]) deskCustomizations[roomId] = {}
+    if (!whisperGroups[roomId]) whisperGroups[roomId] = {}
 
     // Default spawn point in office lobby
     const spawnX = 1090 + Math.floor(Math.random() * 70)
@@ -207,6 +235,7 @@ io.on('connection', (socket) => {
       isVideoOff: false,
       isScreenSharing: false,
       activeGame: null,
+      whisperId: null,
     }
 
     rooms[roomId][socket.id] = newPlayer
@@ -542,8 +571,82 @@ io.on('connection', (socket) => {
     }
   })
 
+  // Whisper Huddle (Private 2-3 Player Group)
+  socket.on('whisper-invite', (targetId: string) => {
+    const roomPlayers = rooms[currentRoom]
+    const groups = whisperGroups[currentRoom]
+    if (!roomPlayers || !groups) return
+
+    const sender = roomPlayers[socket.id]
+    const target = roomPlayers[targetId]
+    if (!sender || !target || targetId === socket.id) return
+
+    // Create whisper group for sender if not already in one
+    let wId = sender.whisperId
+    if (!wId || !groups[wId]) {
+      wId = `whisper_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      groups[wId] = [socket.id]
+      sender.whisperId = wId
+      io.to(currentRoom).emit('player-updated', sender)
+    }
+
+    // Max 3 people per whisper huddle
+    if (groups[wId].length >= 3) {
+      socket.emit('whisper-ended', 'Whisper huddle is full (max 3 people)')
+      return
+    }
+
+    io.to(targetId).emit('whisper-invite-received', {
+      whisperId: wId,
+      fromId: socket.id,
+      fromName: sender.name,
+    })
+  })
+
+  socket.on('whisper-accept', (whisperId: string) => {
+    const roomPlayers = rooms[currentRoom]
+    const groups = whisperGroups[currentRoom]
+    if (!roomPlayers || !groups || !groups[whisperId]) return
+
+    const player = roomPlayers[socket.id]
+    if (!player) return
+
+    if (groups[whisperId].includes(socket.id)) return
+    if (groups[whisperId].length >= 3) {
+      socket.emit('whisper-ended', 'Whisper huddle is already full (max 3 people)')
+      return
+    }
+
+    if (player.whisperId && player.whisperId !== whisperId) {
+      leaveWhisperGroup(currentRoom, socket.id, true)
+    }
+
+    groups[whisperId].push(socket.id)
+    player.whisperId = whisperId
+    io.to(currentRoom).emit('player-updated', player)
+  })
+
+  socket.on('whisper-decline', ({ whisperId, fromId }: { whisperId: string; fromId: string }) => {
+    const groups = whisperGroups[currentRoom]
+    const roomPlayers = rooms[currentRoom]
+    if (!groups || !roomPlayers) return
+
+    io.to(fromId).emit('whisper-declined', {
+      byName: roomPlayers[socket.id]?.name || 'Teammate',
+    })
+
+    // If creator was waiting alone, dissolve so they aren't muted from others
+    if (groups[whisperId] && groups[whisperId].length === 1) {
+      leaveWhisperGroup(currentRoom, groups[whisperId][0], true)
+    }
+  })
+
+  socket.on('whisper-leave', () => {
+    leaveWhisperGroup(currentRoom, socket.id, true)
+  })
+
   // Text Chat
-  socket.on('chat-message', (data: { text: string; channel: 'global' | 'zone' }) => {
+  socket.on('chat-message', (data: { text: string; channel: 'global' | 'zone' | 'whisper' }) => {
     if (rooms[currentRoom] && rooms[currentRoom][socket.id]) {
       const sender = rooms[currentRoom][socket.id]
       const msgPayload = {
@@ -553,10 +656,17 @@ io.on('connection', (socket) => {
         text: data.text,
         channel: data.channel,
         zone: sender.zone,
+        whisperId: sender.whisperId || null,
         timestamp: Date.now(),
       }
 
-      if (data.channel === 'zone' && sender.zone) {
+      if (data.channel === 'whisper' && sender.whisperId) {
+        for (const [sId, p] of Object.entries(rooms[currentRoom])) {
+          if (p.whisperId === sender.whisperId) {
+            io.to(sId).emit('chat-message', msgPayload)
+          }
+        }
+      } else if (data.channel === 'zone' && sender.zone) {
         // Send only to players in the exact same zone
         for (const [sId, p] of Object.entries(rooms[currentRoom])) {
           if (p.zone === sender.zone) {
@@ -571,6 +681,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on('disconnect', () => {
+    leaveWhisperGroup(currentRoom, socket.id, true)
     const state = xoStates[currentRoom]
     if (state) {
       let changed = false

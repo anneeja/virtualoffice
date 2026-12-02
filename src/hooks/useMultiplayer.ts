@@ -17,6 +17,7 @@ export interface Player {
   isVideoOff: boolean
   isScreenSharing: boolean
   activeGame?: string | null
+  whisperId?: string | null
 }
 
 export interface XOState {
@@ -47,13 +48,20 @@ export interface ReflexState {
   winnerName: string | null
 }
 
+export interface WhisperInvite {
+  whisperId: string
+  fromId: string
+  fromName: string
+}
+
 export interface ChatMessage {
   id: string
   senderId: string
   senderName: string
   text: string
-  channel: 'global' | 'zone'
+  channel: 'global' | 'zone' | 'whisper'
   zone: string | null
+  whisperId?: string | null
   timestamp: number
 }
 
@@ -86,6 +94,8 @@ export const useMultiplayer = (
   const [officeTheme, setOfficeTheme] = useState<OfficeThemeId>('warm-oak')
   const [customFurniture, setCustomFurniture] = useState<PlacedFurnitureData[]>([])
   const [deskCustomizations, setDeskCustomizations] = useState<Record<string, DeskCustomizationData>>({})
+  const [whisperInvite, setWhisperInvite] = useState<WhisperInvite | null>(null)
+  const [whisperNotice, setWhisperNotice] = useState<string | null>(null)
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
@@ -218,6 +228,20 @@ export const useMultiplayer = (
       EventBus.emit('desks-sync', desks)
     })
 
+    newSocket.on('whisper-invite-received', (invite: WhisperInvite) => {
+      setWhisperInvite(invite)
+    })
+
+    newSocket.on('whisper-declined', (data: { byName: string }) => {
+      setWhisperNotice(`${data.byName} declined the whisper invite`)
+      setTimeout(() => setWhisperNotice(null), 3000)
+    })
+
+    newSocket.on('whisper-ended', (reason: string) => {
+      setWhisperNotice(reason)
+      setTimeout(() => setWhisperNotice(null), 3000)
+    })
+
     newSocket.on('player-zone-changed', (data: { id: string; name: string; zone: string }) => {
       if (data.id === newSocket.id) {
         setZoneNotice(`Entered: ${data.zone}`)
@@ -299,7 +323,7 @@ export const useMultiplayer = (
     }
   }, [])
 
-  const sendMessage = useCallback((text: string, channel: 'global' | 'zone' = 'global') => {
+  const sendMessage = useCallback((text: string, channel: 'global' | 'zone' | 'whisper' = 'global') => {
     if (socketRef.current && text.trim()) {
       socketRef.current.emit('chat-message', { text, channel })
     }
@@ -374,6 +398,29 @@ export const useMultiplayer = (
     socketRef.current?.emit('unclaim-desk', deskId)
   }, [])
 
+  const inviteWhisper = useCallback((targetId: string) => {
+    socketRef.current?.emit('whisper-invite', targetId)
+    setWhisperNotice('Whisper invite sent!')
+    setTimeout(() => setWhisperNotice(null), 2500)
+  }, [])
+
+  const acceptWhisper = useCallback((invite: WhisperInvite) => {
+    socketRef.current?.emit('whisper-accept', invite.whisperId)
+    setWhisperInvite(null)
+  }, [])
+
+  const declineWhisper = useCallback((invite: WhisperInvite) => {
+    socketRef.current?.emit('whisper-decline', {
+      whisperId: invite.whisperId,
+      fromId: invite.fromId,
+    })
+    setWhisperInvite(null)
+  }, [])
+
+  const leaveWhisper = useCallback(() => {
+    socketRef.current?.emit('whisper-leave')
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -389,6 +436,8 @@ export const useMultiplayer = (
     officeTheme,
     customFurniture,
     deskCustomizations,
+    whisperInvite,
+    whisperNotice,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -407,5 +456,9 @@ export const useMultiplayer = (
     clearCustomFurniture,
     customizeDesk,
     unclaimDesk,
+    inviteWhisper,
+    acceptWhisper,
+    declineWhisper,
+    leaveWhisper,
   }
 }
