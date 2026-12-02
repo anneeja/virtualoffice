@@ -10,6 +10,18 @@ export type PetVariant =
   | 'dragon'
   | 'bot'
   | 'calico'
+  | 'corgi'
+  | 'bunny'
+  | 'panda'
+  | 'capybara'
+  | 'penguin'
+  | 'frog'
+  | 'duck'
+  | 'redpanda'
+  | 'axolotl'
+  | 'ghost'
+  | 'unicorn'
+  | 'dino'
 
 export interface AvatarStyle {
   id: string
@@ -168,6 +180,52 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     shoes: '#0891b2',
     accessory: 'scarf',
     accessoryColor: '#e11d48',
+  },
+  {
+    id: 'char7',
+    name: 'Mei (メイ)',
+    role: '🐱 Neko Maid',
+    category: 'manga',
+    badgeColor: '#f43f5e',
+    skin: '#ffead9',
+    skinShadow: '#f0bfd0',
+    hair: '#312e81',
+    hairShadow: '#1e1b4b',
+    hairHighlight: '#818cf8',
+    eyeColor: '#f43f5e',
+    eyeDark: '#881337',
+    hairStyle: 'bob',
+    outfitStyle: 'ribbon',
+    shirt: '#18181b',
+    shirtShadow: '#09090b',
+    accent: '#ffffff',
+    pants: '#18181b',
+    shoes: '#09090b',
+    accessory: 'clip',
+    accessoryColor: '#f472b6',
+  },
+  {
+    id: 'char8',
+    name: 'Lumi (ルミ)',
+    role: '🪄 Magical Girl',
+    category: 'manga',
+    badgeColor: '#a855f7',
+    skin: '#ffe8d6',
+    skinShadow: '#efc09f',
+    hair: '#fde047',
+    hairShadow: '#ca8a04',
+    hairHighlight: '#ffffff',
+    eyeColor: '#a855f7',
+    eyeDark: '#581c87',
+    hairStyle: 'twintails',
+    outfitStyle: 'ribbon',
+    shirt: '#a855f7',
+    shirtShadow: '#7e22ce',
+    accent: '#fde047',
+    pants: '#9333ea',
+    shoes: '#f472b6',
+    accessory: 'star',
+    accessoryColor: '#fde047',
   },
   // Codex Pets Roster (inspired by codexpets.app)
   {
@@ -361,6 +419,294 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     shoes: '#ea580c',
     accessory: 'scarf',
     accessoryColor: '#dc2626',
+  },
+  {
+    id: 'pet-corgi',
+    name: 'Loaf (Corgi)',
+    role: '🐶 Fluffy Corgi',
+    category: 'pet',
+    petVariant: 'corgi',
+    badgeColor: '#f97316',
+    skin: '#fb923c',
+    skinShadow: '#ea580c',
+    hair: '#ffffff',
+    hairShadow: '#fed7aa',
+    hairHighlight: '#ffffff',
+    eyeColor: '#0f172a',
+    eyeDark: '#020617',
+    hairStyle: 'spiky',
+    outfitStyle: 'hoodie',
+    shirt: '#fb923c',
+    shirtShadow: '#ea580c',
+    accent: '#38bdf8',
+    pants: '#ffffff',
+    shoes: '#ea580c',
+    accessory: 'scarf',
+    accessoryColor: '#38bdf8',
+  },
+  {
+    id: 'pet-bunny',
+    name: 'Usagi (Bunny)',
+    role: '🐰 Mochi Bunny',
+    category: 'pet',
+    petVariant: 'bunny',
+    badgeColor: '#f472b6',
+    skin: '#fff1f2',
+    skinShadow: '#fecdd3',
+    hair: '#fbcfe8',
+    hairShadow: '#f472b6',
+    hairHighlight: '#ffffff',
+    eyeColor: '#f43f5e',
+    eyeDark: '#9f1239',
+    hairStyle: 'bob',
+    outfitStyle: 'ribbon',
+    shirt: '#fff1f2',
+    shirtShadow: '#ffe4e6',
+    accent: '#f472b6',
+    pants: '#fecdd3',
+    shoes: '#f472b6',
+    accessory: 'clip',
+    accessoryColor: '#f472b6',
+  },
+  {
+    id: 'pet-panda',
+    name: 'Bao (Panda)',
+    role: '🐼 Bamboo Panda',
+    category: 'pet',
+    petVariant: 'panda',
+    badgeColor: '#22c55e',
+    skin: '#f8fafc',
+    skinShadow: '#cbd5e1',
+    hair: '#18181b',
+    hairShadow: '#09090b',
+    hairHighlight: '#e2e8f0',
+    eyeColor: '#18181b',
+    eyeDark: '#09090b',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#f8fafc',
+    shirtShadow: '#e2e8f0',
+    accent: '#22c55e',
+    pants: '#18181b',
+    shoes: '#18181b',
+    accessory: 'badge',
+    accessoryColor: '#22c55e',
+  },
+  {
+    id: 'pet-capybara',
+    name: 'Yuzu (Capybara)',
+    role: '🍊 Chill Capybara',
+    category: 'pet',
+    petVariant: 'capybara',
+    badgeColor: '#d97706',
+    skin: '#b47b4e',
+    skinShadow: '#8b5a34',
+    hair: '#f97316',
+    hairShadow: '#c2410c',
+    hairHighlight: '#fde047',
+    eyeColor: '#292524',
+    eyeDark: '#1c1917',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#b47b4e',
+    shirtShadow: '#8b5a34',
+    accent: '#f97316',
+    pants: '#8b5a34',
+    shoes: '#5c3a21',
+    accessory: 'star',
+    accessoryColor: '#f97316',
+  },
+  {
+    id: 'pet-penguin',
+    name: 'Pippin (Penguin)',
+    role: '🐧 Cozy Penguin',
+    category: 'pet',
+    petVariant: 'penguin',
+    badgeColor: '#0284c7',
+    skin: '#1e3a8a',
+    skinShadow: '#172554',
+    hair: '#ffffff',
+    hairShadow: '#e2e8f0',
+    hairHighlight: '#38bdf8',
+    eyeColor: '#0f172a',
+    eyeDark: '#020617',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#1e3a8a',
+    shirtShadow: '#172554',
+    accent: '#38bdf8',
+    pants: '#f97316',
+    shoes: '#f97316',
+    accessory: 'scarf',
+    accessoryColor: '#38bdf8',
+  },
+  {
+    id: 'pet-frog',
+    name: 'Kero (Frog)',
+    role: '🐸 Rainy Frog',
+    category: 'pet',
+    petVariant: 'frog',
+    badgeColor: '#84cc16',
+    skin: '#84cc16',
+    skinShadow: '#4d7c0f',
+    hair: '#bef264',
+    hairShadow: '#3f6212',
+    hairHighlight: '#ecfccb',
+    eyeColor: '#0f172a',
+    eyeDark: '#020617',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#84cc16',
+    shirtShadow: '#65a30d',
+    accent: '#22c55e',
+    pants: '#4d7c0f',
+    shoes: '#4d7c0f',
+    accessory: 'star',
+    accessoryColor: '#22c55e',
+  },
+  {
+    id: 'pet-duck',
+    name: 'Pip (Duckling)',
+    role: '🐥 Sunny Duck',
+    category: 'pet',
+    petVariant: 'duck',
+    badgeColor: '#eab308',
+    skin: '#fde047',
+    skinShadow: '#eab308',
+    hair: '#fef08a',
+    hairShadow: '#ca8a04',
+    hairHighlight: '#ffffff',
+    eyeColor: '#0f172a',
+    eyeDark: '#020617',
+    hairStyle: 'spiky',
+    outfitStyle: 'ribbon',
+    shirt: '#fde047',
+    shirtShadow: '#eab308',
+    accent: '#3b82f6',
+    pants: '#f97316',
+    shoes: '#f97316',
+    accessory: 'clip',
+    accessoryColor: '#3b82f6',
+  },
+  {
+    id: 'pet-redpanda',
+    name: 'MeiMei (Red Panda)',
+    role: '🦝 Red Panda',
+    category: 'pet',
+    petVariant: 'redpanda',
+    badgeColor: '#dc2626',
+    skin: '#ea580c',
+    skinShadow: '#9a3412',
+    hair: '#fffbeb',
+    hairShadow: '#451a03',
+    hairHighlight: '#fed7aa',
+    eyeColor: '#1c1917',
+    eyeDark: '#09090b',
+    hairStyle: 'bob',
+    outfitStyle: 'hoodie',
+    shirt: '#ea580c',
+    shirtShadow: '#9a3412',
+    accent: '#fef3c7',
+    pants: '#451a03',
+    shoes: '#451a03',
+    accessory: 'scarf',
+    accessoryColor: '#fef3c7',
+  },
+  {
+    id: 'pet-axolotl',
+    name: 'Lottie (Axolotl)',
+    role: '🩷 Water Axolotl',
+    category: 'pet',
+    petVariant: 'axolotl',
+    badgeColor: '#f472b6',
+    skin: '#fbcfe8',
+    skinShadow: '#f472b6',
+    hair: '#f43f5e',
+    hairShadow: '#be123c',
+    hairHighlight: '#fff1f2',
+    eyeColor: '#be185d',
+    eyeDark: '#831843',
+    hairStyle: 'bob',
+    outfitStyle: 'ribbon',
+    shirt: '#fbcfe8',
+    shirtShadow: '#f9a8d4',
+    accent: '#f43f5e',
+    pants: '#f472b6',
+    shoes: '#ec4899',
+    accessory: 'star',
+    accessoryColor: '#f43f5e',
+  },
+  {
+    id: 'pet-ghost',
+    name: 'Boo (Dev Ghost)',
+    role: '👻 Cute Spirit',
+    category: 'pet',
+    petVariant: 'ghost',
+    badgeColor: '#c084fc',
+    skin: '#f5f3ff',
+    skinShadow: '#ddd6fe',
+    hair: '#e9d5ff',
+    hairShadow: '#a855f7',
+    hairHighlight: '#ffffff',
+    eyeColor: '#7c3aed',
+    eyeDark: '#4c1d95',
+    hairStyle: 'bob',
+    outfitStyle: 'coat',
+    shirt: '#f5f3ff',
+    shirtShadow: '#ddd6fe',
+    accent: '#c084fc',
+    pants: '#ddd6fe',
+    shoes: '#c084fc',
+    accessory: 'star',
+    accessoryColor: '#fde047',
+  },
+  {
+    id: 'pet-unicorn',
+    name: 'Stardust (Unicorn)',
+    role: '🦄 Pastel Unicorn',
+    category: 'pet',
+    petVariant: 'unicorn',
+    badgeColor: '#e879f9',
+    skin: '#fdf4ff',
+    skinShadow: '#f5d0fe',
+    hair: '#f472b6',
+    hairShadow: '#c084fc',
+    hairHighlight: '#38bdf8',
+    eyeColor: '#a855f7',
+    eyeDark: '#6b21a8',
+    hairStyle: 'long',
+    outfitStyle: 'ribbon',
+    shirt: '#fdf4ff',
+    shirtShadow: '#fae8ff',
+    accent: '#fde047',
+    pants: '#f5d0fe',
+    shoes: '#facc15',
+    accessory: 'star',
+    accessoryColor: '#fde047',
+  },
+  {
+    id: 'pet-dino',
+    name: 'Rexy (Chibi Dino)',
+    role: '🦖 Coding Dino',
+    category: 'pet',
+    petVariant: 'dino',
+    badgeColor: '#14b8a6',
+    skin: '#2dd4bf',
+    skinShadow: '#0d9488',
+    hair: '#fde047',
+    hairShadow: '#ca8a04',
+    hairHighlight: '#99f6e4',
+    eyeColor: '#0f766e',
+    eyeDark: '#134e4a',
+    hairStyle: 'spiky',
+    outfitStyle: 'jacket',
+    shirt: '#2dd4bf',
+    shirtShadow: '#0d9488',
+    accent: '#fde047',
+    pants: '#0f766e',
+    shoes: '#115e59',
+    accessory: 'badge',
+    accessoryColor: '#fde047',
   },
 ]
 
@@ -832,6 +1178,27 @@ export function drawCharacterToCanvas(
     // Front Manga Hair Crown & Layered Sharp Bangs
     drawFrontMangaHairDown(ctx, av, headCenterX, headCenterY)
 
+    // Special cat ears & frilly maid headband for char7 (Neko Maid)
+    if (av.id === 'char7') {
+      roundRect(ctx, headCenterX - 11, headCenterY - 15.5, 22, 4, 2, '#ffffff', INK, 1.1)
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = av.hair
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        ctx.moveTo(headCenterX + side * 6, headCenterY - 13)
+        ctx.lineTo(headCenterX + side * 14, headCenterY - 22)
+        ctx.lineTo(headCenterX + side * 15, headCenterY - 9)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = '#f472b6'
+        ctx.beginPath()
+        ctx.arc(headCenterX + side * 11, headCenterY - 14.5, 2, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
     // Glasses / Clip / Star / Headphones
     if (av.accessory === 'glasses') {
       ctx.strokeStyle = av.accessoryColor
@@ -1185,7 +1552,53 @@ function drawPetToCanvas(
     return
   }
 
-  // 3. Cute Chibi Animal Companions (kitten, shiba, fox, otter, dragon, calico)
+  // 2b. Dev Ghost (floating glowing white-lavender cute ghost)
+  if (variant === 'ghost') {
+    const floatY = cy - 3 + hop * 1.1
+    const grad = ctx.createRadialGradient(cx - 4, floatY - 10, 4, cx, floatY, 24)
+    grad.addColorStop(0, '#ffffff')
+    grad.addColorStop(0.7, '#f3e8ff')
+    grad.addColorStop(1, '#ddd6fe')
+    ctx.fillStyle = grad
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(cx - 17, floatY + 14)
+    ctx.bezierCurveTo(cx - 19, floatY - 24, cx + 19, floatY - 24, cx + 17, floatY + 14)
+    // Wavy bottom hem
+    ctx.quadraticCurveTo(cx + 12, floatY + 20, cx + 6, floatY + 14)
+    ctx.quadraticCurveTo(cx, floatY + 20, cx - 6, floatY + 14)
+    ctx.quadraticCurveTo(cx - 12, floatY + 20, cx - 17, floatY + 14)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Floating sparkle star
+    ctx.fillStyle = '#fde047'
+    ctx.beginPath()
+    ctx.arc(cx + 16, floatY - 15 + tailWag * 0.4, 3, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (dir !== 'up') {
+      const shiftX = dir === 'left' ? -4 : dir === 'right' ? 4 : 0
+      drawAnimeEye(ctx, cx - 6 + shiftX, floatY - 4, av, isBlinking, 0.85)
+      drawAnimeEye(ctx, cx + 6 + shiftX, floatY - 4, av, isBlinking, 0.85)
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.45)'
+      ctx.beginPath()
+      ctx.ellipse(cx - 10 + shiftX, floatY + 1, 2.5, 1.4, 0, 0, Math.PI * 2)
+      ctx.ellipse(cx + 10 + shiftX, floatY + 1, 2.5, 1.4, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(cx - 1.5 + shiftX, floatY + 2.5, 1.6, 0.1 * Math.PI, 0.9 * Math.PI)
+      ctx.arc(cx + 1.5 + shiftX, floatY + 2.5, 1.6, 0.1 * Math.PI, 0.9 * Math.PI)
+      ctx.stroke()
+    }
+    return
+  }
+
+  // 3. Cute Chibi Animal Companions
   // Tail & optional dragon wings behind body
   if (dir !== 'up') {
     if (variant === 'dragon') {
@@ -1205,51 +1618,85 @@ function drawPetToCanvas(
     }
 
     // Swishing tail behind right/left side
-    ctx.strokeStyle = INK
-    ctx.lineWidth = 1.6
-    ctx.fillStyle = variant === 'fox' ? '#fff7ed' : av.skin
-    ctx.beginPath()
-    if (variant === 'fox') {
-      // Fluffy kitsune tail with crimson tip
-      ctx.ellipse(cx + (dir === 'left' ? 14 : -14), cy + 12 + tailWag * 0.5, 9, 6, -0.4, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    } else if (variant === 'shiba') {
-      // Curly Shiba tail
-      ctx.arc(cx + (dir === 'left' ? 13 : -13), cy + 9 + tailWag * 0.4, 6.5, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    } else {
-      ctx.moveTo(cx + 9, cy + 15)
-      ctx.quadraticCurveTo(cx + 22, cy + 10 + tailWag, cx + 19, cy - 1 + tailWag)
-      ctx.quadraticCurveTo(cx + 15, cy + 10 + tailWag, cx + 8, cy + 11)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
-      if (variant === 'dragon') {
-        ctx.fillStyle = '#f97316'
-        ctx.beginPath()
-        ctx.arc(cx + 19, cy - 2 + tailWag, 3.6, 0, Math.PI * 2)
+    if (variant !== 'penguin' && variant !== 'frog' && variant !== 'capybara') {
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.6
+      ctx.fillStyle =
+        variant === 'fox' || variant === 'bunny' || variant === 'corgi'
+          ? '#fff7ed'
+          : variant === 'redpanda'
+            ? '#9a3412'
+            : av.skin
+      ctx.beginPath()
+      if (variant === 'fox' || variant === 'redpanda') {
+        ctx.ellipse(
+          cx + (dir === 'left' ? 14 : -14),
+          cy + 12 + tailWag * 0.5,
+          9.5,
+          6,
+          -0.4,
+          0,
+          Math.PI * 2
+        )
         ctx.fill()
+        ctx.stroke()
+      } else if (variant === 'shiba' || variant === 'bunny' || variant === 'corgi') {
+        ctx.arc(cx + (dir === 'left' ? 13 : -13), cy + 10 + tailWag * 0.4, 6, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      } else {
+        ctx.moveTo(cx + 9, cy + 15)
+        ctx.quadraticCurveTo(cx + 22, cy + 10 + tailWag, cx + 19, cy - 1 + tailWag)
+        ctx.quadraticCurveTo(cx + 15, cy + 10 + tailWag, cx + 8, cy + 11)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+        if (variant === 'dragon') {
+          ctx.fillStyle = '#f97316'
+          ctx.beginPath()
+          ctx.arc(cx + 19, cy - 2 + tailWag, 3.6, 0, Math.PI * 2)
+          ctx.fill()
+        }
       }
     }
   }
 
   // Cute stubby body & paws
   roundRect(ctx, cx - 11.5, cy + 2, 23, 18, 9, av.skin, INK, 1.7)
-  // Cream tummy patch for Shiba, Otter, Dragon, Calico
-  if (variant !== 'kitten') {
-    ctx.fillStyle = variant === 'dragon' ? '#fde68a' : '#fffbeb'
+  if (variant !== 'kitten' && variant !== 'duck' && variant !== 'capybara') {
+    ctx.fillStyle =
+      variant === 'dragon' || variant === 'dino'
+        ? '#fde68a'
+        : variant === 'frog'
+          ? '#bef264'
+          : '#fffbeb'
     ctx.beginPath()
-    ctx.ellipse(cx, cy + 12, 6.5, 6.5, 0, 0, Math.PI * 2)
+    ctx.ellipse(cx, cy + 12, 6.8, 6.8, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  // Feet
-  roundRect(ctx, cx - 10, cy + 16 + pawStep, 7.5, 6.5, 3.2, av.skinShadow, INK, 1.5)
-  roundRect(ctx, cx + 2.5, cy + 16 - pawStep, 7.5, 6.5, 3.2, av.skinShadow, INK, 1.5)
+  // Dino back spikes when facing side/up
+  if (variant === 'dino' && dir !== 'down') {
+    ctx.fillStyle = '#fde047'
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.2
+    for (const sy of [cy - 2, cy + 5, cy + 12]) {
+      ctx.beginPath()
+      ctx.moveTo(cx + (dir === 'left' ? 9 : -9), sy - 2)
+      ctx.lineTo(cx + (dir === 'left' ? 15 : -15), sy)
+      ctx.lineTo(cx + (dir === 'left' ? 9 : -9), sy + 3)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+  }
 
-  // Boba Otter holds a cute boba cup!
+  // Feet
+  const footColor = variant === 'penguin' || variant === 'duck' ? '#f97316' : variant === 'panda' ? '#18181b' : av.skinShadow
+  roundRect(ctx, cx - 10, cy + 16 + pawStep, 7.5, 6.5, 3.2, footColor, INK, 1.5)
+  roundRect(ctx, cx + 2.5, cy + 16 - pawStep, 7.5, 6.5, 3.2, footColor, INK, 1.5)
+
+  // Boba Otter holds boba; Panda holds bamboo shoot!
   if (variant === 'otter' && dir !== 'up') {
     roundRect(ctx, cx - 5, cy + 6, 10, 11, 3, '#fbcfe8', INK, 1.3)
     ctx.fillStyle = '#78350f'
@@ -1260,10 +1707,20 @@ function drawPetToCanvas(
     ctx.moveTo(cx + 1, cy + 6)
     ctx.lineTo(cx + 2, cy + 2)
     ctx.stroke()
+  } else if (variant === 'panda' && dir !== 'up') {
+    roundRect(ctx, cx + 4, cy + 2, 4, 14, 2, '#22c55e', INK, 1.2)
   }
 
   // Collar / Bandana / Bell
-  if (variant === 'shiba' || variant === 'calico' || variant === 'kitten' || variant === 'fox') {
+  if (
+    variant === 'shiba' ||
+    variant === 'calico' ||
+    variant === 'kitten' ||
+    variant === 'fox' ||
+    variant === 'corgi' ||
+    variant === 'penguin' ||
+    variant === 'redpanda'
+  ) {
     roundRect(ctx, cx - 10.5, cy + 1, 21, 5, 2.5, av.accent, INK, 1.3)
     if (variant === 'calico' || variant === 'kitten') {
       ctx.fillStyle = '#facc15'
@@ -1278,30 +1735,82 @@ function drawPetToCanvas(
 
   // Chibi Pet Head
   const headY = cy - 13
-  // Ears / Horns
+  // Ears / Horns / Gills / Hat
   ctx.strokeStyle = INK
   ctx.lineWidth = 1.6
-  if (variant === 'otter') {
+  if (variant === 'otter' || variant === 'panda' || variant === 'capybara') {
     for (const sx of [-12, 12]) {
-      ctx.fillStyle = av.skin
+      ctx.fillStyle = variant === 'panda' ? '#18181b' : av.skin
       ctx.beginPath()
-      ctx.arc(cx + sx, headY - 9, 4.5, 0, Math.PI * 2)
+      ctx.arc(cx + sx, headY - 9, 4.6, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
     }
-  } else if (variant === 'dragon') {
+  } else if (variant === 'bunny') {
     for (const side of [-1, 1]) {
-      ctx.fillStyle = '#fbbf24'
+      roundRect(ctx, cx + side * 6 - 3.5, headY - 27, 7, 18, 3.5, av.skin, INK, 1.6)
+      roundRect(ctx, cx + side * 6 - 1.5, headY - 24, 3, 12, 1.5, '#fbcfe8')
+    }
+  } else if (variant === 'axolotl') {
+    // 3 cute feathery coral gills on each side
+    ctx.fillStyle = '#f43f5e'
+    for (const side of [-1, 1]) {
+      for (const gy of [-5, 0, 5]) {
+        ctx.beginPath()
+        ctx.ellipse(cx + side * 17, headY + gy, 5, 2.4, side * 0.2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
+    }
+  } else if (variant === 'frog') {
+    // Bulging frog eyes on top of head
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = av.skin
+      ctx.beginPath()
+      ctx.arc(cx + side * 8.5, headY - 10, 5.8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+  } else if (variant === 'penguin' || variant === 'duck' || variant === 'dino') {
+    if (variant === 'duck') {
+      // Cute blue sailor cap
+      roundRect(ctx, cx - 8, headY - 17, 16, 6, 3, '#3b82f6', INK, 1.3)
+    } else if (variant === 'dino') {
+      // Top head crest spike
+      ctx.fillStyle = '#fde047'
+      ctx.beginPath()
+      ctx.moveTo(cx - 4, headY - 12)
+      ctx.lineTo(cx, headY - 21)
+      ctx.lineTo(cx + 4, headY - 12)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+  } else if (variant === 'dragon' || variant === 'unicorn') {
+    if (variant === 'unicorn') {
+      // Spiral golden horn + pastel mane
+      ctx.fillStyle = '#fde047'
+      ctx.beginPath()
+      ctx.moveTo(cx - 3.5, headY - 12)
+      ctx.lineTo(cx, headY - 25)
+      ctx.lineTo(cx + 3.5, headY - 12)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = variant === 'unicorn' ? av.skin : '#fbbf24'
       ctx.beginPath()
       ctx.moveTo(cx + side * 6, headY - 12)
-      ctx.lineTo(cx + side * 12, headY - 22)
+      ctx.lineTo(cx + side * 12, headY - 21)
       ctx.lineTo(cx + side * 13, headY - 9)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
     }
   } else {
-    // Pointed cat / shiba / fox ears
+    // Pointed cat / shiba / fox / corgi / redpanda ears
+    const earTall = variant === 'corgi' ? 25 : 23
     for (const side of [-1, 1]) {
       ctx.fillStyle =
         variant === 'calico'
@@ -1311,16 +1820,15 @@ function drawPetToCanvas(
           : av.skin
       ctx.beginPath()
       ctx.moveTo(cx + side * 4, headY - 12)
-      ctx.lineTo(cx + side * 14, headY - 23)
+      ctx.lineTo(cx + side * 14, headY - earTall)
       ctx.lineTo(cx + side * 15, headY - 6)
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
-      // Inner ear
       ctx.fillStyle = variant === 'fox' ? '#fb7185' : '#fbcfe8'
       ctx.beginPath()
       ctx.moveTo(cx + side * 7, headY - 12)
-      ctx.lineTo(cx + side * 12.5, headY - 19)
+      ctx.lineTo(cx + side * 12.5, headY - (earTall - 4))
       ctx.lineTo(cx + side * 13, headY - 9)
       ctx.closePath()
       ctx.fill()
@@ -1336,11 +1844,40 @@ function drawPetToCanvas(
   ctx.fill()
   ctx.stroke()
 
-  // Markings (Shiba white cheeks, Calico patch, Fox cheek tufts)
-  if (variant === 'shiba' && dir !== 'up') {
+  // Special Top Props (Yuzu orange on Capybara, Leaf on Frog, Pastel mane on Unicorn)
+  if (variant === 'capybara') {
+    ctx.fillStyle = '#f97316'
+    ctx.beginPath()
+    ctx.arc(cx, headY - 15, 5.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    ctx.stroke()
+    ctx.fillStyle = '#22c55e'
+    ctx.beginPath()
+    ctx.ellipse(cx + 3, headY - 20, 3.5, 1.8, -0.4, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (variant === 'frog') {
+    ctx.fillStyle = '#22c55e'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY - 13.5, 6.5, 2.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (variant === 'unicorn') {
+    ctx.fillStyle = '#f472b6'
+    ctx.beginPath()
+    ctx.arc(cx - 5, headY - 10, 4.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#38bdf8'
+    ctx.beginPath()
+    ctx.arc(cx + 4, headY - 9.5, 4, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Markings (Shiba/Corgi white snout, Panda eye patches, Penguin white face, RedPanda mask)
+  if ((variant === 'shiba' || variant === 'corgi') && dir !== 'up') {
     ctx.fillStyle = '#fffbeb'
     ctx.beginPath()
-    ctx.ellipse(cx, headY + 5, 13, 8, 0, 0, Math.PI * 2)
+    ctx.ellipse(cx, headY + 5, 13.5, 8.2, 0, 0, Math.PI * 2)
     ctx.fill()
   } else if (variant === 'calico') {
     ctx.fillStyle = '#ea580c'
@@ -1352,11 +1889,27 @@ function drawPetToCanvas(
     ctx.beginPath()
     ctx.ellipse(cx, headY + 3.5, 11, 7.5, 0, 0, Math.PI * 2)
     ctx.fill()
+  } else if (variant === 'penguin' && dir !== 'up') {
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY + 2, 12, 9.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (variant === 'panda' && dir !== 'up') {
+    ctx.fillStyle = '#18181b'
+    ctx.beginPath()
+    ctx.ellipse(cx - 6.2, headY - 0.5, 4.3, 4.8, -0.25, 0, Math.PI * 2)
+    ctx.ellipse(cx + 6.2, headY - 0.5, 4.3, 4.8, 0.25, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (variant === 'redpanda' && dir !== 'up') {
+    ctx.fillStyle = '#fffbeb'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY + 5, 11, 6.5, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   if (dir === 'up') {
     // Back of head + tail visible at center-bottom
-    ctx.fillStyle = variant === 'fox' ? '#f43f5e' : av.skinShadow
+    ctx.fillStyle = variant === 'fox' ? '#f43f5e' : variant === 'corgi' || variant === 'bunny' ? '#ffffff' : av.skinShadow
     ctx.beginPath()
     ctx.ellipse(cx, cy + 12 + tailWag * 0.4, 7.5, 6, 0, 0, Math.PI * 2)
     ctx.fill()
@@ -1366,10 +1919,25 @@ function drawPetToCanvas(
     return
   }
 
-  // Face details (eyes, cute nose, :3 mouth, blush)
+  // Face details (eyes, cute nose/beak, :3 mouth, blush)
   const shiftX = dir === 'left' ? -4 : dir === 'right' ? 4 : 0
-  drawAnimeEye(ctx, cx - 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
-  drawAnimeEye(ctx, cx + 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
+  if (variant === 'frog') {
+    drawAnimeEye(ctx, cx - 8 + shiftX * 0.5, headY - 10, av, isBlinking, 0.8)
+    drawAnimeEye(ctx, cx + 8 + shiftX * 0.5, headY - 10, av, isBlinking, 0.8)
+  } else if (variant === 'capybara') {
+    // Chill zen capybara eyes
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(cx - 8.5 + shiftX, headY - 1)
+    ctx.lineTo(cx - 3.5 + shiftX, headY - 1)
+    ctx.moveTo(cx + 3.5 + shiftX, headY - 1)
+    ctx.lineTo(cx + 8.5 + shiftX, headY - 1)
+    ctx.stroke()
+  } else {
+    drawAnimeEye(ctx, cx - 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
+    drawAnimeEye(ctx, cx + 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
+  }
 
   // Soft cheek blush
   ctx.fillStyle = 'rgba(251, 113, 133, 0.4)'
@@ -1378,18 +1946,28 @@ function drawPetToCanvas(
   ctx.ellipse(cx + 10 + shiftX, headY + 4, 2.8, 1.5, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  // Cute tiny pet nose & :3 mouth
-  ctx.fillStyle = variant === 'kitten' ? '#f472b6' : '#1e293b'
-  ctx.beginPath()
-  ctx.arc(cx + shiftX, headY + 3.2, 1.7, 0, Math.PI * 2)
-  ctx.fill()
+  // Beak for duck/penguin, else nose & :3 mouth
+  if (variant === 'penguin' || variant === 'duck') {
+    ctx.fillStyle = '#f97316'
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.ellipse(cx + shiftX, headY + 4.5, 4.4, 2.6, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  } else {
+    ctx.fillStyle = variant === 'kitten' || variant === 'bunny' ? '#f472b6' : '#1e293b'
+    ctx.beginPath()
+    ctx.arc(cx + shiftX, headY + 3.2, 1.7, 0, Math.PI * 2)
+    ctx.fill()
 
-  ctx.strokeStyle = INK
-  ctx.lineWidth = 1.3
-  ctx.beginPath()
-  ctx.arc(cx - 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
-  ctx.arc(cx + 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
-  ctx.stroke()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.arc(cx - 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
+    ctx.arc(cx + 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
+    ctx.stroke()
+  }
 
   if (variant === 'fox' && av.accessory === 'clip') {
     roundRect(ctx, cx + 6, headY - 11, 6, 3.2, 1.5, '#f43f5e', INK, 1)

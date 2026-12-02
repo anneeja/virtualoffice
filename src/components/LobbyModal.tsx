@@ -104,9 +104,15 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
               </label>
               <div className="flex items-center gap-1">
                 {[
-                  { id: 'all' as const, label: '✨ All' },
-                  { id: 'pet' as const, label: '🐾 Codex Pets' },
-                  { id: 'manga' as const, label: '🎨 Manga' },
+                  { id: 'all' as const, label: `✨ All (${AVATAR_STYLES.length})` },
+                  {
+                    id: 'pet' as const,
+                    label: `🐾 Codex Pets (${AVATAR_STYLES.filter((a) => a.category === 'pet').length})`,
+                  },
+                  {
+                    id: 'manga' as const,
+                    label: `🎨 Manga (${AVATAR_STYLES.filter((a) => (a.category || 'manga') === 'manga').length})`,
+                  },
                 ].map((tab) => (
                   <button
                     type="button"
