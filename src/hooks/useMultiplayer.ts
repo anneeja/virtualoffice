@@ -61,11 +61,13 @@ export interface KaraokeTrack {
   embedUrl: string
   originalUrl: string
   addedBy: string
+  startedAt?: number
 }
 
 export interface KaraokeState {
   currentTrack: KaraokeTrack | null
   queue: KaraokeTrack[]
+  serverNow?: number
 }
 
 export interface ChatMessage {
@@ -111,6 +113,7 @@ export const useMultiplayer = (
   const [whisperInvite, setWhisperInvite] = useState<WhisperInvite | null>(null)
   const [whisperNotice, setWhisperNotice] = useState<string | null>(null)
   const [karaokeState, setKaraokeState] = useState<KaraokeState>({ currentTrack: null, queue: [] })
+  const [karaokeClockOffsetMs, setKaraokeClockOffsetMs] = useState(0)
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
@@ -277,6 +280,9 @@ export const useMultiplayer = (
     })
 
     newSocket.on('karaoke-state', (state: KaraokeState) => {
+      if (typeof state?.serverNow === 'number') {
+        setKaraokeClockOffsetMs(state.serverNow - Date.now())
+      }
       setKaraokeState(state || { currentTrack: null, queue: [] })
     })
 
@@ -508,6 +514,10 @@ export const useMultiplayer = (
     socketRef.current?.emit('karaoke-stop')
   }, [])
 
+  const syncKaraoke = useCallback(() => {
+    socketRef.current?.emit('karaoke-request-state')
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -526,6 +536,7 @@ export const useMultiplayer = (
     whisperInvite,
     whisperNotice,
     karaokeState,
+    karaokeClockOffsetMs,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -553,5 +564,6 @@ export const useMultiplayer = (
     nextKaraokeTrack,
     removeKaraokeQueue,
     stopKaraoke,
+    syncKaraoke,
   }
 }

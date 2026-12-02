@@ -126,11 +126,13 @@ export interface KaraokeTrack {
   embedUrl: string
   originalUrl: string
   addedBy: string
+  startedAt?: number
 }
 
 export interface KaraokeState {
   currentTrack: KaraokeTrack | null
   queue: KaraokeTrack[]
+  serverNow?: number
 }
 
 // In-memory state: roomId -> { [socketId]: PlayerData }
@@ -278,7 +280,7 @@ io.on('connection', (socket) => {
     socket.emit('office-theme-sync', officeThemes[roomId])
     socket.emit('custom-furniture-sync', placedFurniture[roomId])
     socket.emit('desks-sync', deskCustomizations[roomId])
-    socket.emit('karaoke-state', karaokeStates[roomId])
+    socket.emit('karaoke-state', { ...karaokeStates[roomId], serverNow: Date.now() })
 
     // Notify other players in the room
     socket.to(roomId).emit('player-joined', newPlayer)
@@ -592,6 +594,24 @@ io.on('connection', (socket) => {
   })
 
   // Karaoke Room Shared YouTube / Spotify Player & Queue
+  const emitKaraokeState = (targetRoom: string, targetSocket?: typeof socket) => {
+    const kState = karaokeStates[targetRoom] || { currentTrack: null, queue: [] }
+    const payload: KaraokeState = {
+      currentTrack: kState.currentTrack,
+      queue: kState.queue,
+      serverNow: Date.now(),
+    }
+    if (targetSocket) {
+      targetSocket.emit('karaoke-state', payload)
+    } else {
+      io.to(targetRoom).emit('karaoke-state', payload)
+    }
+  }
+
+  socket.on('karaoke-request-state', () => {
+    emitKaraokeState(currentRoom, socket)
+  })
+
   socket.on('karaoke-play-now', (data: { title: string; provider: 'youtube' | 'spotify'; embedUrl: string; originalUrl: string }) => {
     const player = rooms[currentRoom]?.[socket.id]
     const kState = karaokeStates[currentRoom]
@@ -604,8 +624,9 @@ io.on('connection', (socket) => {
       embedUrl: data.embedUrl,
       originalUrl: data.originalUrl,
       addedBy: player.name,
+      startedAt: Date.now(),
     }
-    io.to(currentRoom).emit('karaoke-state', kState)
+    emitKaraokeState(currentRoom)
   })
 
   socket.on('karaoke-add-queue', (data: { title: string; provider: 'youtube' | 'spotify'; embedUrl: string; originalUrl: string }) => {
@@ -623,32 +644,37 @@ io.on('connection', (socket) => {
     }
 
     if (!kState.currentTrack) {
+      track.startedAt = Date.now()
       kState.currentTrack = track
     } else if (kState.queue.length < 30) {
       kState.queue.push(track)
     }
-    io.to(currentRoom).emit('karaoke-state', kState)
+    emitKaraokeState(currentRoom)
   })
 
   socket.on('karaoke-next', () => {
     const kState = karaokeStates[currentRoom]
     if (!kState) return
-    kState.currentTrack = kState.queue.shift() || null
-    io.to(currentRoom).emit('karaoke-state', kState)
+    const nextTrack = kState.queue.shift() || null
+    if (nextTrack) {
+      nextTrack.startedAt = Date.now()
+    }
+    kState.currentTrack = nextTrack
+    emitKaraokeState(currentRoom)
   })
 
   socket.on('karaoke-remove-queue', (trackId: string) => {
     const kState = karaokeStates[currentRoom]
     if (!kState) return
     kState.queue = kState.queue.filter((t) => t.id !== trackId)
-    io.to(currentRoom).emit('karaoke-state', kState)
+    emitKaraokeState(currentRoom)
   })
 
   socket.on('karaoke-stop', () => {
     const kState = karaokeStates[currentRoom]
     if (!kState) return
     kState.currentTrack = null
-    io.to(currentRoom).emit('karaoke-state', kState)
+    emitKaraokeState(currentRoom)
   })
 
   // Update Peer ID once WebRTC initializes

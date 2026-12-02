@@ -12,6 +12,7 @@ import {
   Mic2,
   ExternalLink,
   ListMusic,
+  RefreshCw,
 } from 'lucide-react'
 import { parseMediaUrl, KARAOKE_PRESETS } from '../utils/mediaLinks'
 import type { KaraokeState } from '../hooks/useMultiplayer'
@@ -20,8 +21,10 @@ interface KaraokeModalProps {
   isOpen: boolean
   isMinimized: boolean
   karaokeState: KaraokeState
+  seekOverride: { trackId: string; seconds: number; nonce: number } | null
   onClose: () => void
   onToggleMinimize: () => void
+  onSync: () => void
   onPlayNow: (track: {
     title: string
     provider: 'youtube' | 'spotify'
@@ -43,8 +46,10 @@ export default function KaraokeModal({
   isOpen,
   isMinimized,
   karaokeState,
+  seekOverride,
   onClose,
   onToggleMinimize,
+  onSync,
   onPlayNow,
   onAddQueue,
   onNext,
@@ -58,6 +63,15 @@ export default function KaraokeModal({
   if (!isOpen) return null
 
   const { currentTrack, queue } = karaokeState
+  const activeSeek =
+    currentTrack && seekOverride && seekOverride.trackId === currentTrack.id ? seekOverride : null
+  const startSec = activeSeek?.seconds ?? 0
+  const iframeKey = currentTrack ? `${currentTrack.id}-${activeSeek?.nonce ?? 0}` : 'empty'
+  const resolvedEmbedUrl = !currentTrack
+    ? ''
+    : currentTrack.provider === 'youtube' && startSec > 1
+      ? `${currentTrack.embedUrl}${currentTrack.embedUrl.includes('?') ? '&' : '?'}start=${startSec}`
+      : currentTrack.embedUrl
 
   const buildTrackPayload = () => {
     const parsed = parseMediaUrl(urlInput)
@@ -178,8 +192,8 @@ export default function KaraokeModal({
                 }`}
               >
                 <iframe
-                  key={currentTrack.id}
-                  src={currentTrack.embedUrl}
+                  key={iframeKey}
+                  src={resolvedEmbedUrl}
                   title={currentTrack.title}
                   className="w-full h-full border-0"
                   allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
@@ -203,6 +217,14 @@ export default function KaraokeModal({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={onSync}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium cursor-pointer transition"
+                    title="Sync playback timestamp with room"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Sync
+                  </button>
                   {queue.length > 0 && (
                     <button
                       onClick={onNext}

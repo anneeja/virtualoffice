@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { GameCanvas } from './components/GameCanvas'
 import { VideoOverlay } from './components/VideoOverlay'
 import { BottomToolbar } from './components/BottomToolbar'
@@ -31,6 +31,11 @@ export function App() {
   const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo' | 'reflex'>('xo')
   const [isKaraokeOpen, setIsKaraokeOpen] = useState(false)
   const [isKaraokeMinimized, setIsKaraokeMinimized] = useState(false)
+  const [karaokeSeekOverride, setKaraokeSeekOverride] = useState<{
+    trackId: string
+    seconds: number
+    nonce: number
+  } | null>(null)
   const [isDecorateOpen, setIsDecorateOpen] = useState(false)
   const [decorateTab, setDecorateTab] = useState<'theme' | 'decor' | 'desk'>('theme')
   const [activeDecorTool, setActiveDecorTool] = useState<{ mode: 'place' | 'erase'; itemType?: DecorItemType } | null>(null)
@@ -73,6 +78,7 @@ export function App() {
     whisperInvite,
     whisperNotice,
     karaokeState,
+    karaokeClockOffsetMs,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -100,7 +106,33 @@ export function App() {
     nextKaraokeTrack,
     removeKaraokeQueue,
     stopKaraoke,
+    syncKaraoke,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
+
+  const currentTrackRef = useRef(karaokeState.currentTrack)
+  const dismissedTrackIdRef = useRef<string | null>(null)
+  const isKaraokeOpenRef = useRef(isKaraokeOpen)
+  const karaokeClockOffsetRef = useRef(karaokeClockOffsetMs)
+
+  useEffect(() => {
+    currentTrackRef.current = karaokeState.currentTrack
+    isKaraokeOpenRef.current = isKaraokeOpen
+    karaokeClockOffsetRef.current = karaokeClockOffsetMs
+  }, [karaokeState.currentTrack, isKaraokeOpen, karaokeClockOffsetMs])
+
+  const triggerKaraokeSeekSync = useCallback(() => {
+    syncKaraoke()
+    const track = currentTrackRef.current
+    if (!track) return
+    const seconds = track.startedAt
+      ? Math.max(0, Math.floor((Date.now() + karaokeClockOffsetRef.current - track.startedAt) / 1000))
+      : 0
+    setKaraokeSeekOverride((prev) => ({
+      trackId: track.id,
+      seconds,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }))
+  }, [syncKaraoke])
 
   const myWhisperId = (myId && players[myId]?.whisperId) || null
   const whisperMembers = myWhisperId
@@ -161,12 +193,30 @@ export function App() {
   useEffect(() => {
     const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex' | 'karaoke') => {
       if (gameType === 'karaoke') {
+        dismissedTrackIdRef.current = null
+        triggerKaraokeSeekSync()
         setIsKaraokeOpen(true)
         setIsKaraokeMinimized(false)
         return
       }
       setArcadeGameType(gameType || 'xo')
       setIsArcadeOpen(true)
+    }
+    const handleZoneEntered = (zoneName: string) => {
+      if (zoneName?.includes('Karaoke')) {
+        const activeTrack = currentTrackRef.current
+        if (
+          activeTrack &&
+          activeTrack.id !== dismissedTrackIdRef.current &&
+          !isKaraokeOpenRef.current
+        ) {
+          triggerKaraokeSeekSync()
+          setIsKaraokeOpen(true)
+          setIsKaraokeMinimized(true)
+        } else {
+          syncKaraoke()
+        }
+      }
     }
     const handleNearbyStation = (station: NearbyStation | null) => {
       setNearbyStation(station)
@@ -192,6 +242,7 @@ export function App() {
     }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
+    EventBus.on('zone-changed', handleZoneEntered)
     EventBus.on('nearby-station-changed', handleNearbyStation)
     EventBus.on('nearby-desk-changed', handleNearbyDesk)
     EventBus.on('open-desk-customizer', handleOpenDeskCustomizer)
@@ -202,6 +253,7 @@ export function App() {
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
+      EventBus.off('zone-changed', handleZoneEntered)
       EventBus.off('nearby-station-changed', handleNearbyStation)
       EventBus.off('nearby-desk-changed', handleNearbyDesk)
       EventBus.off('open-desk-customizer', handleOpenDeskCustomizer)
@@ -210,7 +262,7 @@ export function App() {
       EventBus.off('player-clicked', handlePlayerClicked)
       EventBus.off('clear-decor-tool', handleClearDecorTool)
     }
-  }, [])
+  }, [syncKaraoke, triggerKaraokeSeekSync])
 
   // Sync active decorate tool to Phaser
   useEffect(() => {
@@ -399,6 +451,8 @@ export function App() {
               <button
                 onClick={() => {
                   if (nearbyStation.gameType === 'karaoke') {
+                    dismissedTrackIdRef.current = null
+                    triggerKaraokeSeekSync()
                     setIsKaraokeOpen(true)
                     setIsKaraokeMinimized(false)
                   } else {
@@ -486,7 +540,12 @@ export function App() {
               if (isKaraokeOpen && isKaraokeMinimized) {
                 setIsKaraokeMinimized(false)
               } else {
-                setIsKaraokeOpen((prev) => !prev)
+                const nextOpen = !isKaraokeOpen
+                if (nextOpen) {
+                  dismissedTrackIdRef.current = null
+                  triggerKaraokeSeekSync()
+                }
+                setIsKaraokeOpen(nextOpen)
                 setIsKaraokeMinimized(false)
               }
             }}
@@ -570,11 +629,14 @@ export function App() {
             isOpen={isKaraokeOpen}
             isMinimized={isKaraokeMinimized}
             karaokeState={karaokeState}
+            seekOverride={karaokeSeekOverride}
             onClose={() => {
+              dismissedTrackIdRef.current = karaokeState.currentTrack?.id || null
               setIsKaraokeOpen(false)
               setIsKaraokeMinimized(false)
             }}
             onToggleMinimize={() => setIsKaraokeMinimized((prev) => !prev)}
+            onSync={triggerKaraokeSeekSync}
             onPlayNow={playKaraokeNow}
             onAddQueue={addKaraokeQueue}
             onNext={nextKaraokeTrack}
