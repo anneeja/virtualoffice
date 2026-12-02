@@ -934,72 +934,85 @@ export class BootScene extends Phaser.Scene {
       ctx.fill()
     })
 
-    // 6. Snowflakes Winter Rug (220x160 @2x)
-    this.makeCanvas('furniture-xmas-rug', 220, 160, (ctx) => {
-      // Soft drop shadow
-      this.rr(ctx, 4, 8, 212, 150, 22, 'rgba(15, 23, 42, 0.18)')
-      // Cozy crimson outer carpet with golden stitched border
-      this.rr(ctx, 4, 4, 212, 150, 20, '#991b1b', '#7f1d1d', 3)
+    // 6. Snowflakes Winter Rug (176x176 @2x circular frosted crystal mat)
+    this.makeCanvas('furniture-xmas-rug', 176, 176, (ctx) => {
+      const cx = 88
+      const cy = 88
+
+      // Soft circular shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.18)'
+      ctx.beginPath()
+      ctx.arc(cx, cy + 4, 78, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Cozy deep crimson scalloped outer ring + gold stitched trim
+      ctx.fillStyle = '#991b1b'
+      ctx.strokeStyle = '#7f1d1d'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(cx, cy, 76, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+
       ctx.save()
-      ctx.setLineDash([6, 4])
-      this.rr(ctx, 11, 11, 198, 136, 15, 'transparent', '#fcd34d', 1.8)
+      ctx.setLineDash([5, 4])
+      ctx.strokeStyle = '#fcd34d'
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.arc(cx, cy, 70, 0, Math.PI * 2)
+      ctx.stroke()
       ctx.restore()
 
-      // Frosted cream inner frame & radial icy center medallion
-      this.rr(ctx, 18, 18, 184, 122, 13, '#f0f9ff', '#bae6fd', 2)
-      const grad = ctx.createRadialGradient(110, 79, 8, 110, 79, 78)
-      grad.addColorStop(0, '#e0f2fe')
-      grad.addColorStop(0.65, '#bae6fd')
-      grad.addColorStop(1, '#dbeafe')
-      this.rr(ctx, 25, 25, 170, 108, 10, grad)
+      // Frosted icy center circle
+      const grad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 64)
+      grad.addColorStop(0, '#ffffff')
+      grad.addColorStop(0.45, '#e0f2fe')
+      grad.addColorStop(1, '#bae6fd')
+      ctx.fillStyle = grad
+      ctx.strokeStyle = '#7dd3fc'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(cx, cy, 63, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
 
-      // Ornate central 6-pointed crystal snowflake (shadow + crisp icy fill)
-      this.drawSnowflake(ctx, 110, 80, 38, 'rgba(30, 58, 138, 0.18)', 4.5, true)
-      this.drawSnowflake(ctx, 110, 79, 37, '#0284c7', 2.8, true)
-      this.drawSnowflake(ctx, 110, 79, 37, '#ffffff', 1.4, true)
+      // Ornate central 6-pointed crystal snowflake with crisp spacing
+      this.drawSnowflake(ctx, cx, cy + 1.5, 48, 'rgba(30, 58, 138, 0.16)', 3.6, true)
+      this.drawSnowflake(ctx, cx, cy, 47, '#0284c7', 2.4, true)
+      this.drawSnowflake(ctx, cx, cy, 47, '#ffffff', 1.2, true)
 
-      // Four delicate mini corner snowflakes
-      for (const [sx, sy] of [
-        [44, 43],
-        [176, 43],
-        [44, 115],
-        [176, 115],
-      ]) {
-        this.drawSnowflake(ctx, sx, sy, 12, '#38bdf8', 1.7, false)
-        this.drawSnowflake(ctx, sx, sy, 12, '#ffffff', 0.9, false)
+      // Tiny frost diamond sparkles around outer ring
+      ctx.fillStyle = '#ffffff'
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6
+        const sx = cx + Math.cos(a) * 51
+        const sy = cy + Math.sin(a) * 51
+        ctx.beginPath()
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2)
+        ctx.fill()
       }
 
-      // Festive holly leaves & berries at outer corners
-      for (const [hx, hy] of [
-        [20, 20],
-        [200, 20],
-        [20, 138],
-        [200, 138],
-      ]) {
+      // Four holly accents neatly tucked along the circular rim
+      for (const deg of [45, 135, 225, 315]) {
+        const rad = (deg * Math.PI) / 180
+        const hx = cx + Math.cos(rad) * 69
+        const hy = cy + Math.sin(rad) * 69
         ctx.fillStyle = '#15803d'
         ctx.beginPath()
-        ctx.ellipse(hx - 4, hy + 2, 5, 2.8, -0.5, 0, Math.PI * 2)
-        ctx.ellipse(hx + 4, hy + 2, 5, 2.8, 0.5, 0, Math.PI * 2)
+        ctx.ellipse(hx - 3.5, hy, 4.5, 2.5, rad - 0.5, 0, Math.PI * 2)
+        ctx.ellipse(hx + 3.5, hy, 4.5, 2.5, rad + 0.5, 0, Math.PI * 2)
         ctx.fill()
         ctx.fillStyle = '#ef4444'
         ctx.beginPath()
-        ctx.arc(hx, hy, 2.8, 0, Math.PI * 2)
+        ctx.arc(hx, hy, 2.6, 0, Math.PI * 2)
         ctx.fill()
       }
     })
 
-    // Ambient Falling Crystal Snowflake Sprite (36x36 @2x)
-    this.makeCanvas('fx-snowflake', 36, 36, (ctx) => {
-      const glow = ctx.createRadialGradient(18, 18, 2, 18, 18, 16)
-      glow.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
-      glow.addColorStop(0.55, 'rgba(186, 230, 253, 0.22)')
-      glow.addColorStop(1, 'rgba(186, 230, 253, 0)')
-      ctx.fillStyle = glow
-      ctx.beginPath()
-      ctx.arc(18, 18, 16, 0, Math.PI * 2)
-      ctx.fill()
-      this.drawSnowflake(ctx, 18, 18, 13, '#bae6fd', 2.2, true)
-      this.drawSnowflake(ctx, 18, 18, 13, '#ffffff', 1.2, true)
+    // Ambient Falling Crystal Snowflake Sprite (64x64 @2x sharp delicate crystal, no boxy glow)
+    this.makeCanvas('fx-snowflake', 64, 64, (ctx) => {
+      this.drawSnowflake(ctx, 32, 32, 24, 'rgba(56, 189, 248, 0.55)', 2.4, true)
+      this.drawSnowflake(ctx, 32, 32, 24, '#ffffff', 1.2, true)
     })
 
     // 7. Happy New Year Balloon Arch (188x112 @2x)

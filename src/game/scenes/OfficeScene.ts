@@ -311,12 +311,12 @@ export class OfficeScene extends Phaser.Scene {
         const px = view.x + Phaser.Math.Between(-40, Math.round(view.width) + 40)
         const py = view.y - 16
         if (isXmas && this.textures.exists('fx-snowflake')) {
-          const useCrystal = Math.random() < 0.65
+          const useCrystal = Math.random() < 0.7
           const targetObj: Phaser.GameObjects.GameObject = useCrystal
             ? this.add
                 .image(px, py, 'fx-snowflake')
-                .setScale(Phaser.Math.FloatBetween(0.28, 0.56))
-                .setAlpha(Phaser.Math.FloatBetween(0.7, 0.95))
+                .setScale(Phaser.Math.FloatBetween(0.22, 0.36))
+                .setAlpha(Phaser.Math.FloatBetween(0.68, 0.92))
                 .setDepth(540)
             : this.add
                 .circle(
