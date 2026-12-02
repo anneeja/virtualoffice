@@ -10,18 +10,6 @@ export type PetVariant =
   | 'dragon'
   | 'bot'
   | 'calico'
-  | 'corgi'
-  | 'bunny'
-  | 'panda'
-  | 'capybara'
-  | 'penguin'
-  | 'frog'
-  | 'duck'
-  | 'redpanda'
-  | 'axolotl'
-  | 'ghost'
-  | 'unicorn'
-  | 'dino'
 
 export interface AvatarStyle {
   id: string
@@ -53,7 +41,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     id: 'char1',
     name: 'Alex (アレックス)',
     role: 'Tech Lead',
-    category: 'manga',
     badgeColor: '#3b82f6',
     skin: '#ffe3c4',
     skinShadow: '#f1b98e',
@@ -65,7 +52,7 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     hairStyle: 'spiky',
     outfitStyle: 'blazer',
     shirt: '#2563eb',
-    shirtShadow: '#1e40af',
+    shirtShadow: '#1e3a8a',
     accent: '#ef4444',
     pants: '#1e293b',
     shoes: '#0f172a',
@@ -76,7 +63,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     id: 'char2',
     name: 'Mina (ミナ)',
     role: 'Product Designer',
-    category: 'manga',
     badgeColor: '#10b981',
     skin: '#ffe9d6',
     skinShadow: '#f2c1a0',
@@ -99,7 +85,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     id: 'char3',
     name: 'Leo (レオ)',
     role: 'Frontend Dev',
-    category: 'manga',
     badgeColor: '#f97316',
     skin: '#ffdbb8',
     skinShadow: '#e6ae80',
@@ -122,7 +107,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     id: 'char4',
     name: 'Zara (ザラ)',
     role: 'Data Analyst',
-    category: 'manga',
     badgeColor: '#8b5cf6',
     skin: '#ffe5cd',
     skinShadow: '#e9b890',
@@ -145,7 +129,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     id: 'char5',
     name: 'Sora (ソラ)',
     role: 'UI Artist',
-    category: 'manga',
     badgeColor: '#ec4899',
     skin: '#ffead9',
     skinShadow: '#f0bfd0',
@@ -168,7 +151,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     id: 'char6',
     name: 'Ren (レン)',
     role: 'Backend Ninja',
-    category: 'manga',
     badgeColor: '#06b6d4',
     skin: '#fce0c6',
     skinShadow: '#deb18d',
@@ -186,52 +168,6 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     shoes: '#0891b2',
     accessory: 'scarf',
     accessoryColor: '#e11d48',
-  },
-  {
-    id: 'char7',
-    name: 'Mei (メイ)',
-    role: '🐱 Neko Maid',
-    category: 'manga',
-    badgeColor: '#f43f5e',
-    skin: '#ffead9',
-    skinShadow: '#f0bfd0',
-    hair: '#312e81',
-    hairShadow: '#1e1b4b',
-    hairHighlight: '#818cf8',
-    eyeColor: '#f43f5e',
-    eyeDark: '#881337',
-    hairStyle: 'bob',
-    outfitStyle: 'ribbon',
-    shirt: '#18181b',
-    shirtShadow: '#09090b',
-    accent: '#ffffff',
-    pants: '#18181b',
-    shoes: '#09090b',
-    accessory: 'clip',
-    accessoryColor: '#f472b6',
-  },
-  {
-    id: 'char8',
-    name: 'Lumi (ルミ)',
-    role: '🪄 Magical Girl',
-    category: 'manga',
-    badgeColor: '#a855f7',
-    skin: '#ffe8d6',
-    skinShadow: '#efc09f',
-    hair: '#fde047',
-    hairShadow: '#ca8a04',
-    hairHighlight: '#ffffff',
-    eyeColor: '#a855f7',
-    eyeDark: '#581c87',
-    hairStyle: 'twintails',
-    outfitStyle: 'ribbon',
-    shirt: '#a855f7',
-    shirtShadow: '#7e22ce',
-    accent: '#fde047',
-    pants: '#9333ea',
-    shoes: '#f472b6',
-    accessory: 'star',
-    accessoryColor: '#fde047',
   },
   // Codex Pets Roster (inspired by codexpets.app)
   {
@@ -426,436 +362,178 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     accessory: 'scarf',
     accessoryColor: '#dc2626',
   },
-  {
-    id: 'pet-corgi',
-    name: 'Loaf (Corgi)',
-    role: '🐶 Fluffy Corgi',
-    category: 'pet',
-    petVariant: 'corgi',
-    badgeColor: '#f97316',
-    skin: '#fb923c',
-    skinShadow: '#ea580c',
-    hair: '#ffffff',
-    hairShadow: '#fed7aa',
-    hairHighlight: '#ffffff',
-    eyeColor: '#0f172a',
-    eyeDark: '#020617',
-    hairStyle: 'spiky',
-    outfitStyle: 'hoodie',
-    shirt: '#fb923c',
-    shirtShadow: '#ea580c',
-    accent: '#38bdf8',
-    pants: '#ffffff',
-    shoes: '#ea580c',
-    accessory: 'scarf',
-    accessoryColor: '#38bdf8',
-  },
-  {
-    id: 'pet-bunny',
-    name: 'Usagi (Bunny)',
-    role: '🐰 Mochi Bunny',
-    category: 'pet',
-    petVariant: 'bunny',
-    badgeColor: '#f472b6',
-    skin: '#fff1f2',
-    skinShadow: '#fecdd3',
-    hair: '#fbcfe8',
-    hairShadow: '#f472b6',
-    hairHighlight: '#ffffff',
-    eyeColor: '#f43f5e',
-    eyeDark: '#9f1239',
-    hairStyle: 'bob',
-    outfitStyle: 'ribbon',
-    shirt: '#fff1f2',
-    shirtShadow: '#ffe4e6',
-    accent: '#f472b6',
-    pants: '#fecdd3',
-    shoes: '#f472b6',
-    accessory: 'clip',
-    accessoryColor: '#f472b6',
-  },
-  {
-    id: 'pet-panda',
-    name: 'Bao (Panda)',
-    role: '🐼 Bamboo Panda',
-    category: 'pet',
-    petVariant: 'panda',
-    badgeColor: '#22c55e',
-    skin: '#f8fafc',
-    skinShadow: '#cbd5e1',
-    hair: '#18181b',
-    hairShadow: '#09090b',
-    hairHighlight: '#e2e8f0',
-    eyeColor: '#18181b',
-    eyeDark: '#09090b',
-    hairStyle: 'bob',
-    outfitStyle: 'hoodie',
-    shirt: '#f8fafc',
-    shirtShadow: '#e2e8f0',
-    accent: '#22c55e',
-    pants: '#18181b',
-    shoes: '#18181b',
-    accessory: 'badge',
-    accessoryColor: '#22c55e',
-  },
-  {
-    id: 'pet-capybara',
-    name: 'Yuzu (Capybara)',
-    role: '🍊 Chill Capybara',
-    category: 'pet',
-    petVariant: 'capybara',
-    badgeColor: '#d97706',
-    skin: '#b47b4e',
-    skinShadow: '#8b5a34',
-    hair: '#f97316',
-    hairShadow: '#c2410c',
-    hairHighlight: '#fde047',
-    eyeColor: '#292524',
-    eyeDark: '#1c1917',
-    hairStyle: 'bob',
-    outfitStyle: 'hoodie',
-    shirt: '#b47b4e',
-    shirtShadow: '#8b5a34',
-    accent: '#f97316',
-    pants: '#8b5a34',
-    shoes: '#5c3a21',
-    accessory: 'star',
-    accessoryColor: '#f97316',
-  },
-  {
-    id: 'pet-penguin',
-    name: 'Pippin (Penguin)',
-    role: '🐧 Cozy Penguin',
-    category: 'pet',
-    petVariant: 'penguin',
-    badgeColor: '#0284c7',
-    skin: '#1e3a8a',
-    skinShadow: '#172554',
-    hair: '#ffffff',
-    hairShadow: '#e2e8f0',
-    hairHighlight: '#38bdf8',
-    eyeColor: '#0f172a',
-    eyeDark: '#020617',
-    hairStyle: 'bob',
-    outfitStyle: 'hoodie',
-    shirt: '#1e3a8a',
-    shirtShadow: '#172554',
-    accent: '#38bdf8',
-    pants: '#f97316',
-    shoes: '#f97316',
-    accessory: 'scarf',
-    accessoryColor: '#38bdf8',
-  },
-  {
-    id: 'pet-frog',
-    name: 'Kero (Frog)',
-    role: '🐸 Rainy Frog',
-    category: 'pet',
-    petVariant: 'frog',
-    badgeColor: '#84cc16',
-    skin: '#84cc16',
-    skinShadow: '#4d7c0f',
-    hair: '#bef264',
-    hairShadow: '#3f6212',
-    hairHighlight: '#ecfccb',
-    eyeColor: '#0f172a',
-    eyeDark: '#020617',
-    hairStyle: 'bob',
-    outfitStyle: 'hoodie',
-    shirt: '#84cc16',
-    shirtShadow: '#65a30d',
-    accent: '#22c55e',
-    pants: '#4d7c0f',
-    shoes: '#4d7c0f',
-    accessory: 'star',
-    accessoryColor: '#22c55e',
-  },
-  {
-    id: 'pet-duck',
-    name: 'Pip (Duckling)',
-    role: '🐥 Sunny Duck',
-    category: 'pet',
-    petVariant: 'duck',
-    badgeColor: '#eab308',
-    skin: '#fde047',
-    skinShadow: '#eab308',
-    hair: '#fef08a',
-    hairShadow: '#ca8a04',
-    hairHighlight: '#ffffff',
-    eyeColor: '#0f172a',
-    eyeDark: '#020617',
-    hairStyle: 'spiky',
-    outfitStyle: 'ribbon',
-    shirt: '#fde047',
-    shirtShadow: '#eab308',
-    accent: '#3b82f6',
-    pants: '#f97316',
-    shoes: '#f97316',
-    accessory: 'clip',
-    accessoryColor: '#3b82f6',
-  },
-  {
-    id: 'pet-redpanda',
-    name: 'MeiMei (Red Panda)',
-    role: '🦝 Red Panda',
-    category: 'pet',
-    petVariant: 'redpanda',
-    badgeColor: '#dc2626',
-    skin: '#ea580c',
-    skinShadow: '#9a3412',
-    hair: '#fffbeb',
-    hairShadow: '#451a03',
-    hairHighlight: '#fed7aa',
-    eyeColor: '#1c1917',
-    eyeDark: '#09090b',
-    hairStyle: 'bob',
-    outfitStyle: 'hoodie',
-    shirt: '#ea580c',
-    shirtShadow: '#9a3412',
-    accent: '#fef3c7',
-    pants: '#451a03',
-    shoes: '#451a03',
-    accessory: 'scarf',
-    accessoryColor: '#fef3c7',
-  },
-  {
-    id: 'pet-axolotl',
-    name: 'Lottie (Axolotl)',
-    role: '🩷 Water Axolotl',
-    category: 'pet',
-    petVariant: 'axolotl',
-    badgeColor: '#f472b6',
-    skin: '#fbcfe8',
-    skinShadow: '#f472b6',
-    hair: '#f43f5e',
-    hairShadow: '#be123c',
-    hairHighlight: '#fff1f2',
-    eyeColor: '#be185d',
-    eyeDark: '#831843',
-    hairStyle: 'bob',
-    outfitStyle: 'ribbon',
-    shirt: '#fbcfe8',
-    shirtShadow: '#f9a8d4',
-    accent: '#f43f5e',
-    pants: '#f472b6',
-    shoes: '#ec4899',
-    accessory: 'star',
-    accessoryColor: '#f43f5e',
-  },
-  {
-    id: 'pet-ghost',
-    name: 'Boo (Dev Ghost)',
-    role: '👻 Cute Spirit',
-    category: 'pet',
-    petVariant: 'ghost',
-    badgeColor: '#c084fc',
-    skin: '#f5f3ff',
-    skinShadow: '#ddd6fe',
-    hair: '#e9d5ff',
-    hairShadow: '#a855f7',
-    hairHighlight: '#ffffff',
-    eyeColor: '#7c3aed',
-    eyeDark: '#4c1d95',
-    hairStyle: 'bob',
-    outfitStyle: 'coat',
-    shirt: '#f5f3ff',
-    shirtShadow: '#ddd6fe',
-    accent: '#c084fc',
-    pants: '#ddd6fe',
-    shoes: '#c084fc',
-    accessory: 'star',
-    accessoryColor: '#fde047',
-  },
-  {
-    id: 'pet-unicorn',
-    name: 'Stardust (Unicorn)',
-    role: '🦄 Pastel Unicorn',
-    category: 'pet',
-    petVariant: 'unicorn',
-    badgeColor: '#e879f9',
-    skin: '#fdf4ff',
-    skinShadow: '#f5d0fe',
-    hair: '#f472b6',
-    hairShadow: '#c084fc',
-    hairHighlight: '#38bdf8',
-    eyeColor: '#a855f7',
-    eyeDark: '#6b21a8',
-    hairStyle: 'long',
-    outfitStyle: 'ribbon',
-    shirt: '#fdf4ff',
-    shirtShadow: '#fae8ff',
-    accent: '#fde047',
-    pants: '#f5d0fe',
-    shoes: '#facc15',
-    accessory: 'star',
-    accessoryColor: '#fde047',
-  },
-  {
-    id: 'pet-dino',
-    name: 'Rexy (Chibi Dino)',
-    role: '🦖 Coding Dino',
-    category: 'pet',
-    petVariant: 'dino',
-    badgeColor: '#14b8a6',
-    skin: '#2dd4bf',
-    skinShadow: '#0d9488',
-    hair: '#fde047',
-    hairShadow: '#ca8a04',
-    hairHighlight: '#99f6e4',
-    eyeColor: '#0f766e',
-    eyeDark: '#134e4a',
-    hairStyle: 'spiky',
-    outfitStyle: 'jacket',
-    shirt: '#2dd4bf',
-    shirtShadow: '#0d9488',
-    accent: '#fde047',
-    pants: '#0f766e',
-    shoes: '#115e59',
-    accessory: 'badge',
-    accessoryColor: '#fde047',
-  },
 ]
 
 export type Direction = 'down' | 'left' | 'right' | 'up'
 
 const INK = '#111827'
 
-/**
- * Draws a crisp integer block on a 32x40 logical pixel-art grid scaled 2x onto 64x80.
- */
-function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
-  ctx.fillStyle = color
-  ctx.fillRect(Math.round(x) * 2, Math.round(y) * 2, Math.round(w) * 2, Math.round(h) * 2)
-}
-
-/**
- * Draws a pixel-rounded outlined chibi box on the 32x40 grid.
- */
-function pxBox(
+function roundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
+  r: number,
   fill: string,
-  outline = INK,
-  shade?: string
+  stroke?: string,
+  lineWidth = 1.5
 ) {
-  // Outer pixel silhouette (chamfered corners for crisp chibi feel)
-  px(ctx, x + 1, y, w - 2, 1, outline)
-  px(ctx, x + 1, y + h - 1, w - 2, 1, outline)
-  px(ctx, x, y + 1, 1, h - 2, outline)
-  px(ctx, x + w - 1, y + 1, 1, h - 2, outline)
-  // Fill body
-  px(ctx, x + 1, y + 1, w - 2, h - 2, fill)
-  if (shade) {
-    px(ctx, x + 1, y + h - 2, w - 2, 1, shade)
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
+  ctx.fillStyle = fill
+  ctx.fill()
+  if (stroke) {
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = lineWidth
+    ctx.stroke()
   }
 }
 
-/**
- * Draws a genuinely rounded pixel-art silhouette given per-row horizontal insets.
- * Automatically preserves continuous 1px dark outlines across curved steps.
- */
-function pxSilhouette(
+function drawAnimeEye(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  insets: number[],
-  fill: string,
-  outline = INK,
-  shade?: string,
-  openBottom = false
-) {
-  const h = insets.length
-  for (let r = 0; r < h; r++) {
-    const ins = insets[r]
-    const span = w - ins * 2
-    if (span <= 0) continue
-
-    if (r === 0 || (!openBottom && r === h - 1)) {
-      px(ctx, x + ins, y + r, span, 1, outline)
-      continue
-    }
-
-    const prev = insets[r - 1]
-    const next = r < h - 1 ? insets[r + 1] : ins
-    const exposedAdj = openBottom && r === h - 1 ? prev : Math.max(prev, next)
-    const borderW = Math.max(1, exposedAdj - ins)
-    const innerStart = ins + borderW
-    const innerW = w - innerStart * 2
-
-    px(ctx, x + ins, y + r, borderW, 1, outline)
-    px(ctx, x + w - ins - borderW, y + r, borderW, 1, outline)
-    if (innerW > 0) {
-      const color = shade && !openBottom && r === h - 2 ? shade : fill
-      px(ctx, x + innerStart, y + r, innerW, 1, color)
-    }
-  }
-}
-
-/**
- * Draws a pointed triangular chibi pixel ear (used by cats, shibas, foxes, corgis).
- */
-function pxPointedEar(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  fill: string,
-  innerColor?: string,
-  mirror = false,
-  outline = INK
-) {
-  // 5-wide at base, tapering cleanly to a 2px slanted tip
-  const tipX = mirror ? x + 2 : x + 1
-  const midX = mirror ? x + 1 : x
-  px(ctx, tipX, y, 2, 1, outline)
-  px(ctx, midX, y + 1, 1, 1, outline)
-  px(ctx, midX + 1, y + 1, 2, 1, fill)
-  px(ctx, midX + 3, y + 1, 1, 1, outline)
-  px(ctx, x, y + 2, 1, 3, outline)
-  px(ctx, x + 1, y + 2, 3, 3, fill)
-  px(ctx, x + 4, y + 2, 1, 3, outline)
-  if (innerColor) {
-    px(ctx, mirror ? x + 2 : x + 1, y + 2, 2, 2, innerColor)
-  }
-}
-
-const HUMAN_HEAD_INSETS = [5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 3, 5]
-const HUMAN_HAIR_DOME_INSETS = [6, 4, 2, 1, 1, 0, 0]
-const HUMAN_HAIR_BACK_INSETS = [6, 4, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 6]
-const PET_HEAD_INSETS = [5, 3, 2, 1, 1, 0, 0, 0, 0, 1, 1, 2, 3, 5]
-const PET_BODY_INSETS = [2, 1, 0, 0, 0, 0, 0, 0, 1, 2]
-
-/**
- * Draws glossy Codex-Pet style chibi pixel eyes (2x3 or 3x3 blocks with white catchlight).
- */
-function drawPixelEyes(
-  ctx: CanvasRenderingContext2D,
-  lx: number,
-  rx: number,
-  ey: number,
+  cx: number,
+  cy: number,
   av: AvatarStyle,
   isBlinking: boolean,
-  sideOnly?: 'left' | 'right'
+  scaleX = 1
 ) {
-  const positions = sideOnly === 'left' ? [lx] : sideOnly === 'right' ? [rx] : [lx, rx]
-  for (const ex of positions) {
-    if (isBlinking) {
-      px(ctx, ex, ey + 2, 3, 1, INK)
+  if (isBlinking) {
+    // Happy curved manga blink lash
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2.1
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(cx, cy + 1.2, 3.3 * scaleX, Math.PI * 1.12, Math.PI * 1.88)
+    ctx.stroke()
+    return
+  }
+
+  const rx = 3.3 * scaleX
+  const ry = 4.2
+
+  // Sclera (white eye backdrop)
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Iris gradient (dark top, vibrant bottom bounce)
+  const irisGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry)
+  irisGrad.addColorStop(0, av.eyeDark)
+  irisGrad.addColorStop(0.55, av.eyeColor)
+  irisGrad.addColorStop(1, '#ffffff')
+
+  ctx.fillStyle = irisGrad
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + 0.3, rx * 0.85, ry * 0.88, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Pupil center
+  ctx.fillStyle = '#090d16'
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + 0.2, rx * 0.42, ry * 0.44, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Thick anime upper eyelash curve
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 2.3
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, rx + 0.4, ry + 0.2, 0, Math.PI * 1.05, Math.PI * 1.95)
+  ctx.stroke()
+
+  // Subtle lower lid accent
+  ctx.lineWidth = 0.9
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + 0.3, rx * 0.75, ry * 0.95, 0, Math.PI * 0.2, Math.PI * 0.8)
+  ctx.stroke()
+
+  // Twin anime sparkle catchlights
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.arc(cx - 1.0 * scaleX, cy - 1.5, 1.35, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(cx + 1.0 * scaleX, cy + 1.5, 0.7, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawBackHair(
+  ctx: CanvasRenderingContext2D,
+  av: AvatarStyle,
+  headCenterX: number,
+  headCenterY: number,
+  dir: Direction,
+  walkBounce: number
+) {
+  ctx.fillStyle = av.hairShadow
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.6
+  ctx.lineJoin = 'round'
+
+  if (av.hairStyle === 'long') {
+    // Sleek long anime hair flowing behind shoulders
+    ctx.beginPath()
+    if (dir === 'left' || dir === 'right') {
+      const backX = dir === 'left' ? headCenterX + 8 : headCenterX - 8
+      ctx.moveTo(headCenterX - 10, headCenterY - 8)
+      ctx.quadraticCurveTo(backX + (dir === 'left' ? 14 : -14), headCenterY + 6, backX + (dir === 'left' ? 11 : -11), headCenterY + 34 + walkBounce)
+      ctx.lineTo(headCenterX + (dir === 'left' ? -2 : 2), headCenterY + 32 + walkBounce)
+      ctx.closePath()
     } else {
-      px(ctx, ex, ey, 3, 1, INK)
-      px(ctx, ex, ey + 1, 3, 1, av.eyeDark)
-      px(ctx, ex, ey + 2, 3, 1, av.eyeColor)
-      px(ctx, ex, ey + 1, 1, 1, '#ffffff')
-      px(ctx, ex + 2, ey + 2, 1, 1, '#ffffff')
+      ctx.moveTo(headCenterX - 15, headCenterY - 2)
+      ctx.quadraticCurveTo(headCenterX - 20, headCenterY + 18, headCenterX - 16, headCenterY + 35 + walkBounce)
+      ctx.lineTo(headCenterX - 7, headCenterY + 32 + walkBounce)
+      ctx.lineTo(headCenterX, headCenterY + 36 + walkBounce)
+      ctx.lineTo(headCenterX + 7, headCenterY + 32 + walkBounce)
+      ctx.lineTo(headCenterX + 16, headCenterY + 35 + walkBounce)
+      ctx.quadraticCurveTo(headCenterX + 20, headCenterY + 18, headCenterX + 15, headCenterY - 2)
+      ctx.closePath()
+    }
+    ctx.fill()
+    ctx.stroke()
+  } else if (av.hairStyle === 'twintails') {
+    // Cute bouncy twin-tails on both sides
+    const drawTail = (side: -1 | 1) => {
+      ctx.fillStyle = av.hair
+      ctx.beginPath()
+      const sx = headCenterX + side * 14
+      const sy = headCenterY - 6
+      ctx.moveTo(sx, sy)
+      ctx.quadraticCurveTo(
+        sx + side * 12,
+        sy + 6 + walkBounce * 0.6,
+        sx + side * 9,
+        sy + 26 + walkBounce
+      )
+      ctx.quadraticCurveTo(sx + side * 2, sy + 28 + walkBounce, sx + side * 1, sy + 16)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    if (dir === 'down' || dir === 'up') {
+      drawTail(-1)
+      drawTail(1)
+    } else {
+      drawTail(dir === 'left' ? 1 : -1)
+    }
+  } else if (av.hairStyle === 'bob') {
+    if (dir === 'down') {
+      ctx.beginPath()
+      ctx.moveTo(headCenterX - 16, headCenterY - 3)
+      ctx.quadraticCurveTo(headCenterX - 19, headCenterY + 13, headCenterX - 13, headCenterY + 17)
+      ctx.lineTo(headCenterX + 13, headCenterY + 17)
+      ctx.quadraticCurveTo(headCenterX + 19, headCenterY + 13, headCenterX + 16, headCenterY - 3)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
     }
   }
 }
 
 /**
- * Draws crisp Codex-Pets-style 32x40 Chibi Pixel Art onto a 64x80 HTMLCanvasElement.
+ * Draws a crisp Anime / Manga Chibi character or Codex Pet onto a 64x80 HTMLCanvasElement.
  */
 export function drawCharacterToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -865,188 +543,519 @@ export function drawCharacterToCanvas(
   frame: number
 ) {
   ctx.clearRect(0, 0, 64, 80)
-  ctx.imageSmoothingEnabled = false
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
 
   if (av.petVariant) {
-    drawPixelPet(ctx, av, dir, state, frame)
+    drawPetToCanvas(ctx, av, dir, state, frame)
     return
   }
 
   const isWalking = state === 'walk'
-  const bobY = isWalking ? (frame % 2 === 0 ? -1 : 0) : frame === 1 ? 1 : 0
+  const bobY = isWalking ? (frame % 2 === 0 ? -2.4 : 0.6) : frame === 1 ? 0.9 : 0
+  const walkBounce = isWalking ? (frame % 2 === 0 ? 2.4 : -0.8) : 0
   const isBlinking = !isWalking && frame === 2
-  const leftStep = isWalking ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : 0
-  const rightStep = -leftStep
 
-  // Soft pixel shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
-  px(ctx, 9, 36, 14, 2, 'rgba(15, 23, 42, 0.28)')
-  px(ctx, 11, 35, 10, 4, 'rgba(15, 23, 42, 0.18)')
+  let leftLegY = 0
+  let rightLegY = 0
+  let leftArmY = 0
+  let rightArmY = 0
 
-  const hy = 5 + bobY
-  const ty = 21 + bobY
-
-  // Long / Twintails back hair behind body
-  if (dir !== 'up') {
-    if (av.hairStyle === 'long') {
-      pxBox(ctx, 7, hy + 7, 18, 17, av.hairShadow, INK)
-    } else if (av.hairStyle === 'twintails') {
-      const tw = isWalking && frame % 2 === 0 ? 1 : 0
-      if (dir === 'down' || dir === 'left') pxBox(ctx, 4, hy + 6 + tw, 4, 12, av.hair, INK, av.hairShadow)
-      if (dir === 'down' || dir === 'right') pxBox(ctx, 24, hy + 6 + tw, 4, 12, av.hair, INK, av.hairShadow)
+  if (isWalking) {
+    if (frame === 0) {
+      leftLegY = -3
+      rightLegY = 2.5
+      leftArmY = 3
+      rightArmY = -3
+    } else if (frame === 2) {
+      leftLegY = 2.5
+      rightLegY = -3
+      leftArmY = -3
+      rightArmY = 3
     }
   }
 
-  // Legs & Chunky Shoes
+  // 1. Soft elliptical ground shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+  ctx.beginPath()
+  ctx.ellipse(32, 74, isWalking && frame % 2 === 0 ? 14 : 16, 4.8, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  const headCenterX = 32
+  const headCenterY = 25.5 + bobY
+  const torsoY = 40.5 + bobY
+
+  // Back hair layer (behind torso/head)
+  if (dir !== 'up') {
+    drawBackHair(ctx, av, headCenterX, headCenterY, dir, walkBounce)
+  }
+
+  // 2. Legs & Anime Sneakers / Boots
   if (dir === 'down' || dir === 'up') {
-    pxBox(ctx, 10, 30 + leftStep, 5, 5, av.pants, INK)
-    pxBox(ctx, 9, 33 + leftStep, 6, 4, av.shoes, INK)
-    pxBox(ctx, 17, 30 + rightStep, 5, 5, av.pants, INK)
-    pxBox(ctx, 17, 33 + rightStep, 6, 4, av.shoes, INK)
+    roundRect(ctx, 21.5, 57 + leftLegY, 7.5, 11.5, 3.5, av.pants, INK, 1.5)
+    roundRect(ctx, 20.5, 65.5 + leftLegY, 9.5, 6.5, 3, av.shoes, INK, 1.5)
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'
+    ctx.fillRect(22, 69 + leftLegY, 6.5, 1.5)
+
+    roundRect(ctx, 35, 57 + rightLegY, 7.5, 11.5, 3.5, av.pants, INK, 1.5)
+    roundRect(ctx, 34, 65.5 + rightLegY, 9.5, 6.5, 3, av.shoes, INK, 1.5)
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'
+    ctx.fillRect(35.5, 69 + rightLegY, 6.5, 1.5)
   } else {
-    const stride = isWalking ? (frame === 0 ? -2 : frame === 2 ? 2 : 0) : 0
-    pxBox(ctx, 13 + stride, 30, 5, 5, av.pants, INK)
-    pxBox(ctx, 12 + stride, 33, 6, 4, av.shoes, INK)
-    pxBox(ctx, 14 - stride, 30, 5, 5, av.pants, INK)
-    pxBox(ctx, 13 - stride, 33, 6, 4, av.shoes, INK)
+    const stride = isWalking ? (frame === 0 ? -4 : frame === 2 ? 4 : 0) : 0
+    roundRect(ctx, 25 + stride, 57, 7.5, 11.5, 3.5, av.pants, INK, 1.5)
+    roundRect(ctx, 24 + stride, 65.5, 10.5, 6.5, 3, av.shoes, INK, 1.5)
+    roundRect(ctx, 31.5 - stride, 57, 7.5, 11.5, 3.5, av.pants, INK, 1.5)
+    roundRect(ctx, 30.5 - stride, 65.5, 10.5, 6.5, 3, av.shoes, INK, 1.5)
   }
 
-  // Arms
+  // 3. Arms & Hands (Front/Back view)
   if (dir === 'down' || dir === 'up') {
-    pxBox(ctx, 6, ty + 1 - leftStep, 4, 8, av.shirtShadow, INK)
-    px(ctx, 7, ty + 7 - leftStep, 2, 2, av.skin)
-    pxBox(ctx, 22, ty + 1 - rightStep, 4, 8, av.shirtShadow, INK)
-    px(ctx, 23, ty + 7 - rightStep, 2, 2, av.skin)
+    roundRect(ctx, 13.5, torsoY + 2 + leftArmY, 6.5, 14, 3.2, av.shirtShadow, INK, 1.5)
+    ctx.beginPath()
+    ctx.arc(16.7, torsoY + 16.5 + leftArmY, 3.1, 0, Math.PI * 2)
+    ctx.fillStyle = av.skin
+    ctx.fill()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    ctx.stroke()
+
+    roundRect(ctx, 44, torsoY + 2 + rightArmY, 6.5, 14, 3.2, av.shirtShadow, INK, 1.5)
+    ctx.beginPath()
+    ctx.arc(47.3, torsoY + 16.5 + rightArmY, 3.1, 0, Math.PI * 2)
+    ctx.fillStyle = av.skin
+    ctx.fill()
+    ctx.stroke()
   }
 
-  // Compact Chibi Torso
-  pxBox(ctx, 9, ty, 14, 11, av.shirt, INK, av.shirtShadow)
+  // 4. Cel-Shaded Chibi Torso & Anime Outfit Details
+  const torsoGrad = ctx.createLinearGradient(0, torsoY, 0, torsoY + 21)
+  torsoGrad.addColorStop(0, av.shirt)
+  torsoGrad.addColorStop(1, av.shirtShadow)
+
+  ctx.beginPath()
+  ctx.moveTo(20, torsoY + 2)
+  ctx.lineTo(44, torsoY + 2)
+  ctx.quadraticCurveTo(46, torsoY + 16, 44, torsoY + 21)
+  ctx.lineTo(20, torsoY + 21)
+  ctx.quadraticCurveTo(18, torsoY + 16, 20, torsoY + 2)
+  ctx.closePath()
+  ctx.fillStyle = torsoGrad
+  ctx.fill()
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.6
+  ctx.stroke()
+
   if (dir === 'down') {
     if (av.outfitStyle === 'blazer' || av.outfitStyle === 'cardigan') {
-      px(ctx, 13, ty + 1, 6, 4, '#ffffff')
-      px(ctx, 15, ty + 2, 2, 6, av.accent)
+      // Crisp anime shirt V-collar + necktie/ribbon
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.moveTo(26, torsoY + 2)
+      ctx.lineTo(38, torsoY + 2)
+      ctx.lineTo(32, torsoY + 12)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.1
+      ctx.stroke()
+
+      ctx.fillStyle = av.accent
+      ctx.beginPath()
+      ctx.moveTo(30.5, torsoY + 4)
+      ctx.lineTo(33.5, torsoY + 4)
+      ctx.lineTo(33.8, torsoY + 13)
+      ctx.lineTo(32, torsoY + 16)
+      ctx.lineTo(30.2, torsoY + 13)
+      ctx.closePath()
+      ctx.fill()
     } else if (av.outfitStyle === 'ribbon') {
-      px(ctx, 12, ty + 1, 8, 3, av.accent)
-      px(ctx, 14, ty + 3, 4, 2, '#f43f5e')
+      // Sailor collar + cute ribbon bow
+      ctx.fillStyle = av.accent
+      ctx.beginPath()
+      ctx.moveTo(23, torsoY + 2)
+      ctx.lineTo(41, torsoY + 2)
+      ctx.lineTo(32, torsoY + 10)
+      ctx.closePath()
+      ctx.fill()
+      roundRect(ctx, 28, torsoY + 7, 8, 4.5, 2, '#f43f5e', INK, 1)
     } else if (av.outfitStyle === 'hoodie') {
-      px(ctx, 13, ty + 2, 1, 4, '#ffffff')
-      px(ctx, 18, ty + 2, 1, 4, '#ffffff')
+      // Hoodie collar + drawstrings
+      roundRect(ctx, 25, torsoY + 1, 14, 5, 2.5, av.shirtShadow, INK, 1.2)
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(29, torsoY + 6)
+      ctx.lineTo(29, torsoY + 13)
+      ctx.moveTo(35, torsoY + 6)
+      ctx.lineTo(35, torsoY + 13)
+      ctx.stroke()
     } else {
-      px(ctx, 15, ty + 1, 2, 9, av.accent)
+      // Stylish high-collar jacket/coat zipper + accent lapel
+      ctx.strokeStyle = av.accent
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(32, torsoY + 3)
+      ctx.lineTo(32, torsoY + 20)
+      ctx.stroke()
+    }
+
+    if (av.accessory === 'badge') {
+      ctx.beginPath()
+      ctx.arc(39, torsoY + 10, 2.4, 0, Math.PI * 2)
+      ctx.fillStyle = av.accessoryColor
+      ctx.fill()
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1
+      ctx.stroke()
     }
     if (av.accessory === 'scarf') {
-      pxBox(ctx, 10, ty, 12, 3, av.accessoryColor, INK)
-      pxBox(ctx, 17, ty + 2, 3, 5, av.accessoryColor, INK)
+      roundRect(ctx, 22, torsoY, 20, 6, 3, av.accessoryColor, INK, 1.3)
+      roundRect(ctx, 33, torsoY + 4, 6, 11, 2.5, av.accessoryColor, INK, 1.3)
     }
-    if (av.accessory === 'badge') {
-      px(ctx, 19, ty + 4, 2, 2, av.accessoryColor)
+    if (av.accessory === 'headphones') {
+      roundRect(ctx, 24, torsoY + 1, 16, 4.5, 2.2, av.accessoryColor, INK, 1.1)
     }
   } else if (dir === 'left' || dir === 'right') {
-    const sw = isWalking ? (frame === 0 ? -2 : frame === 2 ? 2 : 0) : 0
-    pxBox(ctx, 14 + sw, ty + 2, 4, 7, av.shirtShadow, INK)
-    px(ctx, 15 + sw, ty + 7, 2, 2, av.skin)
+    const swing = isWalking ? (frame === 0 ? -4 : frame === 2 ? 4 : 0) : 0
+    if (av.accessory === 'scarf') {
+      roundRect(ctx, 23, torsoY, 18, 5.5, 2.8, av.accessoryColor, INK, 1.3)
+    }
+    roundRect(ctx, 28 + swing, torsoY + 4, 7.5, 13.5, 3.8, av.shirtShadow, INK, 1.5)
+    ctx.beginPath()
+    ctx.arc(31.8 + swing, torsoY + 17.5, 3.1, 0, Math.PI * 2)
+    ctx.fillStyle = av.skin
+    ctx.fill()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    ctx.stroke()
   }
 
-  // Oversized 2-head Codex-style Rounded Pixel Chibi Head (18x15 mochi curve)
-  pxSilhouette(ctx, 7, hy + 1, 18, HUMAN_HEAD_INSETS, av.skin, INK, av.skinShadow)
+  // 5. Anime Tapered Chin & Cel-Shaded Head
+  // Neck shadow
+  ctx.fillStyle = av.skinShadow
+  ctx.fillRect(29, headCenterY + 11, 6, 5)
+
+  // Ears peeking softly
+  if (dir === 'down') {
+    for (const ex of [headCenterX - 15.2, headCenterX + 15.2]) {
+      ctx.beginPath()
+      ctx.ellipse(ex, headCenterY + 2, 2.4, 3.6, 0, 0, Math.PI * 2)
+      ctx.fillStyle = av.skin
+      ctx.fill()
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.4
+      ctx.stroke()
+    }
+  }
+
+  // Anime tapered V-jaw silhouette
+  ctx.beginPath()
+  ctx.moveTo(headCenterX - 15, headCenterY - 3)
+  ctx.bezierCurveTo(
+    headCenterX - 16,
+    headCenterY - 17,
+    headCenterX + 16,
+    headCenterY - 17,
+    headCenterX + 15,
+    headCenterY - 3
+  )
+  ctx.quadraticCurveTo(headCenterX + 14.5, headCenterY + 9, headCenterX, headCenterY + 14.2)
+  ctx.quadraticCurveTo(headCenterX - 14.5, headCenterY + 9, headCenterX - 15, headCenterY - 3)
+  ctx.closePath()
+  ctx.fillStyle = av.skin
+  ctx.fill()
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.8
+  ctx.stroke()
+
+  // Subtle chin cel-shadow
+  ctx.beginPath()
+  ctx.moveTo(headCenterX - 10, headCenterY + 9.5)
+  ctx.quadraticCurveTo(headCenterX, headCenterY + 14, headCenterX + 10, headCenterY + 9.5)
+  ctx.strokeStyle = av.skinShadow
+  ctx.lineWidth = 1.8
+  ctx.stroke()
 
   if (dir === 'down') {
-    // Rosy pixel cheeks + cute tiny smile (kept cleanly inside curved jawline)
-    px(ctx, 9, hy + 11, 2, 1, '#fb7185')
-    px(ctx, 21, hy + 11, 2, 1, '#fb7185')
-    px(ctx, 15, hy + 12, 2, 1, '#9a4a3a')
+    // Soft anime cheek blush + diagonal manga blush ticks
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.34)'
+    ctx.beginPath()
+    ctx.ellipse(headCenterX - 9.5, headCenterY + 4.8, 3.3, 1.7, 0, 0, Math.PI * 2)
+    ctx.ellipse(headCenterX + 9.5, headCenterY + 4.8, 3.3, 1.7, 0, 0, Math.PI * 2)
+    ctx.fill()
 
-    // Expressive Codex pixel eyes
-    drawPixelEyes(ctx, 10, 19, hy + 8, av, isBlinking)
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)'
+    ctx.lineWidth = 0.9
+    ctx.beginPath()
+    ctx.moveTo(headCenterX - 10.8, headCenterY + 5.6)
+    ctx.lineTo(headCenterX - 9.8, headCenterY + 4.2)
+    ctx.moveTo(headCenterX - 8.6, headCenterY + 5.6)
+    ctx.lineTo(headCenterX - 7.6, headCenterY + 4.2)
+    ctx.moveTo(headCenterX + 8.6, headCenterY + 5.6)
+    ctx.lineTo(headCenterX + 9.6, headCenterY + 4.2)
+    ctx.moveTo(headCenterX + 10.8, headCenterY + 5.6)
+    ctx.lineTo(headCenterX + 11.8, headCenterY + 4.2)
+    ctx.stroke()
 
-    // Rounded Hair Crown (open bottom so bangs blend naturally onto forehead)
-    pxSilhouette(ctx, 6, hy, 20, HUMAN_HAIR_DOME_INSETS, av.hair, INK, undefined, true)
-    px(ctx, 10, hy + 2, 10, 1, av.hairHighlight)
+    // Expressive Manga Eyes
+    drawAnimeEye(ctx, headCenterX - 6.8, headCenterY + 1.2, av, isBlinking)
+    drawAnimeEye(ctx, headCenterX + 6.8, headCenterY + 1.2, av, isBlinking)
 
-    // Tapered side hair locks curving along temples without widening head into a brick
-    px(ctx, 6, hy + 7, 1, 3, INK)
-    px(ctx, 7, hy + 7, 1, 3, av.hair)
-    px(ctx, 25, hy + 7, 1, 3, INK)
-    px(ctx, 24, hy + 7, 1, 3, av.hair)
+    // Manga eyebrows
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.moveTo(headCenterX - 10, headCenterY - 4.3)
+    ctx.quadraticCurveTo(headCenterX - 6.8, headCenterY - 5.6, headCenterX - 4, headCenterY - 4.2)
+    ctx.moveTo(headCenterX + 4, headCenterY - 4.2)
+    ctx.quadraticCurveTo(headCenterX + 6.8, headCenterY - 5.6, headCenterX + 10, headCenterY - 4.3)
+    ctx.stroke()
 
-    if (av.hairStyle === 'spiky' || av.hairStyle === 'messy') {
-      px(ctx, 8, hy + 6, 3, 3, av.hair)
-      px(ctx, 13, hy + 5, 3, 4, av.hair)
-      px(ctx, 18, hy + 6, 3, 3, av.hair)
-      px(ctx, 14, hy - 2, 1, 2, INK)
-      px(ctx, 15, hy - 2, 2, 2, av.hair)
-      px(ctx, 17, hy - 1, 1, 1, INK)
-    } else if (av.hairStyle === 'cool') {
-      px(ctx, 8, hy + 6, 4, 3, av.hair)
-      px(ctx, 14, hy + 6, 3, 3, av.hair)
-      px(ctx, 20, hy + 6, 3, 4, av.hair)
+    // Cute tiny anime nose tick & smile
+    ctx.fillStyle = av.skinShadow
+    ctx.fillRect(headCenterX - 0.5, headCenterY + 4.8, 1.2, 1.2)
+
+    ctx.strokeStyle = '#9a4a3a'
+    ctx.lineWidth = 1.4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    if (av.hairStyle === 'twintails' || av.hairStyle === 'bob') {
+      // Cute cheerful 'w' or happy cat-like anime smile
+      ctx.arc(headCenterX - 1.5, headCenterY + 8.2, 1.6, 0.1 * Math.PI, 0.9 * Math.PI)
+      ctx.arc(headCenterX + 1.5, headCenterY + 8.2, 1.6, 0.1 * Math.PI, 0.9 * Math.PI)
     } else {
-      // Bob / Long / Twintails curved side locks & parted bangs
-      px(ctx, 6, hy + 9, 1, 4, INK)
-      px(ctx, 7, hy + 9, 2, 4, av.hair)
-      px(ctx, 25, hy + 9, 1, 4, INK)
-      px(ctx, 23, hy + 9, 2, 4, av.hair)
-      px(ctx, 10, hy + 6, 3, 2, av.hair)
-      px(ctx, 19, hy + 6, 3, 2, av.hair)
+      ctx.arc(headCenterX, headCenterY + 7.5, 2.5, 0.18 * Math.PI, 0.82 * Math.PI)
     }
+    ctx.stroke()
 
-    // Accessories
-    if (av.id === 'char7') {
-      // Pointed cat ears & maid frills fitted along curved dome
-      pxPointedEar(ctx, 7, hy - 2, av.hair, '#f472b6', false)
-      pxPointedEar(ctx, 20, hy - 2, av.hair, '#f472b6', true)
-      px(ctx, 12, hy + 1, 8, 2, '#ffffff')
-    }
+    // Front Manga Hair Crown & Layered Sharp Bangs
+    drawFrontMangaHairDown(ctx, av, headCenterX, headCenterY)
+
+    // Glasses / Clip / Star / Headphones
     if (av.accessory === 'glasses') {
-      px(ctx, 9, hy + 7, 5, 4, 'rgba(147, 197, 253, 0.35)')
-      px(ctx, 18, hy + 7, 5, 4, 'rgba(147, 197, 253, 0.35)')
-      px(ctx, 9, hy + 7, 5, 1, av.accessoryColor)
-      px(ctx, 18, hy + 7, 5, 1, av.accessoryColor)
-      px(ctx, 14, hy + 8, 4, 1, av.accessoryColor)
-    } else if (av.accessory === 'clip') {
-      px(ctx, 20, hy + 4, 3, 2, av.accessoryColor)
-    } else if (av.accessory === 'star') {
-      px(ctx, 20, hy + 3, 3, 2, av.accessoryColor)
-    } else if (av.accessory === 'headphones') {
-      pxSilhouette(ctx, 5, hy + 6, 3, [1, 0, 0, 0, 0, 1], av.accessoryColor, INK)
-      pxSilhouette(ctx, 24, hy + 6, 3, [1, 0, 0, 0, 0, 1], av.accessoryColor, INK)
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 1.7
+      ctx.beginPath()
+      ctx.roundRect(headCenterX - 11.2, headCenterY - 2.6, 9.2, 7.2, 2)
+      ctx.roundRect(headCenterX + 2, headCenterY - 2.6, 9.2, 7.2, 2)
+      ctx.moveTo(headCenterX - 2, headCenterY + 0.5)
+      ctx.lineTo(headCenterX + 2, headCenterY + 0.5)
+      ctx.stroke()
+    }
+    if (av.accessory === 'clip') {
+      roundRect(ctx, headCenterX + 7.5, headCenterY - 8.5, 6.5, 3.2, 1.5, av.accessoryColor, INK, 1)
+    }
+    if (av.accessory === 'star') {
+      ctx.fillStyle = av.accessoryColor
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.arc(headCenterX + 9.5, headCenterY - 8, 3, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+    if (av.accessory === 'headphones') {
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(headCenterX, headCenterY - 2, 16.5, Math.PI * 1.05, Math.PI * 1.95)
+      ctx.stroke()
+      roundRect(ctx, headCenterX - 18.5, headCenterY - 5, 4.5, 11, 2.2, av.accessoryColor, INK, 1.2)
+      roundRect(ctx, headCenterX + 14, headCenterY - 5, 4.5, 11, 2.2, av.accessoryColor, INK, 1.2)
     }
   } else if (dir === 'left' || dir === 'right') {
     const facingLeft = dir === 'left'
-    px(ctx, facingLeft ? 9 : 21, hy + 11, 2, 1, '#fb7185')
-    drawPixelEyes(ctx, 10, 19, hy + 8, av, isBlinking, facingLeft ? 'left' : 'right')
+    const eyeX = facingLeft ? headCenterX - 8.5 : headCenterX + 8.5
 
-    pxSilhouette(ctx, 6, hy, 20, HUMAN_HAIR_DOME_INSETS, av.hair, INK, undefined, true)
-    px(ctx, 11, hy + 2, 8, 1, av.hairHighlight)
+    drawAnimeEye(ctx, eyeX, headCenterY + 1.2, av, isBlinking, 0.85)
 
-    // Rounded back-of-head hair following jawline curve
-    const bx = facingLeft ? 19 : 7
-    px(ctx, bx, hy + 6, 6, 4, av.hair)
-    px(ctx, facingLeft ? 25 : 6, hy + 7, 1, 3, INK)
-    px(ctx, facingLeft ? 20 : 7, hy + 10, 4, 3, av.hair)
-    px(ctx, facingLeft ? 24 : 7, hy + 10, 1, 3, INK)
-    px(ctx, facingLeft ? 20 : 8, hy + 13, 3, 1, av.hairShadow)
-    px(ctx, facingLeft ? 20 : 8, hy + 14, 3, 1, INK)
+    // Cheek blush
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.35)'
+    ctx.beginPath()
+    ctx.ellipse(facingLeft ? headCenterX - 10 : headCenterX + 10, headCenterY + 5, 2.6, 1.4, 0, 0, Math.PI * 2)
+    ctx.fill()
 
-    if (av.accessory === 'headphones') {
-      pxSilhouette(ctx, facingLeft ? 16 : 12, hy + 6, 4, [1, 0, 0, 0, 0, 1], av.accessoryColor, INK)
+    // Profile Manga Hair
+    ctx.fillStyle = av.hair
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(headCenterX - 15, headCenterY - 3)
+    ctx.bezierCurveTo(headCenterX - 16, headCenterY - 19, headCenterX + 16, headCenterY - 19, headCenterX + 15, headCenterY - 3)
+    if (facingLeft) {
+      ctx.quadraticCurveTo(headCenterX + 16, headCenterY + 10, headCenterX + 6, headCenterY + 12)
+      ctx.lineTo(headCenterX + 2, headCenterY + 2)
+      ctx.quadraticCurveTo(headCenterX - 6, headCenterY - 4, headCenterX - 15, headCenterY - 3)
+    } else {
+      ctx.quadraticCurveTo(headCenterX + 6, headCenterY - 4, headCenterX - 2, headCenterY + 2)
+      ctx.lineTo(headCenterX - 6, headCenterY + 12)
+      ctx.quadraticCurveTo(headCenterX - 16, headCenterY + 10, headCenterX - 15, headCenterY - 3)
     }
-  } else {
-    pxSilhouette(ctx, 6, hy, 20, HUMAN_HAIR_BACK_INSETS, av.hair, INK, av.hairShadow)
-    px(ctx, 10, hy + 3, 12, 2, av.hairHighlight)
-    if (av.hairStyle === 'long') {
-      pxSilhouette(ctx, 7, hy + 12, 18, [0, 0, 0, 0, 0, 0, 1, 1, 2, 3], av.hairShadow, INK)
-    } else if (av.hairStyle === 'twintails') {
-      pxSilhouette(ctx, 4, hy + 7, 4, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], av.hair, INK, av.hairShadow)
-      pxSilhouette(ctx, 24, hy + 7, 4, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], av.hair, INK, av.hairShadow)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Bang tip
+    ctx.beginPath()
+    if (facingLeft) {
+      ctx.moveTo(headCenterX - 14, headCenterY - 7)
+      ctx.lineTo(headCenterX - 18, headCenterY - 2)
+      ctx.lineTo(headCenterX - 10, headCenterY - 3)
+    } else {
+      ctx.moveTo(headCenterX + 14, headCenterY - 7)
+      ctx.lineTo(headCenterX + 18, headCenterY - 2)
+      ctx.lineTo(headCenterX + 10, headCenterY - 3)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Anime hair highlight arc
+    ctx.strokeStyle = av.hairHighlight
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.arc(headCenterX, headCenterY - 5, 10, Math.PI * 1.2, Math.PI * 1.8)
+    ctx.stroke()
+
+    if (av.accessory === 'glasses') {
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 1.7
+      ctx.beginPath()
+      ctx.roundRect(eyeX - 4.2, headCenterY - 2.6, 8.2, 7, 2)
+      ctx.stroke()
+    }
+    if (av.accessory === 'headphones') {
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(headCenterX, headCenterY - 2, 16, Math.PI * 1.1, Math.PI * 1.9)
+      ctx.stroke()
+      roundRect(ctx, facingLeft ? headCenterX + 2 : headCenterX - 9, headCenterY - 5, 7, 11, 3.5, av.accessoryColor, INK, 1.2)
+    }
+  } else if (dir === 'up') {
+    // Full Back Manga Hair silhouette
+    ctx.fillStyle = av.hair
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.7
+    ctx.beginPath()
+    ctx.ellipse(headCenterX, headCenterY - 1, 16.5, 15.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    if (av.hairStyle === 'spiky' || av.hairStyle === 'messy') {
+      // Spiky back crown tufts
+      ctx.beginPath()
+      ctx.moveTo(headCenterX - 6, headCenterY - 15)
+      ctx.lineTo(headCenterX - 2, headCenterY - 21)
+      ctx.lineTo(headCenterX + 2, headCenterY - 16)
+      ctx.lineTo(headCenterX + 7, headCenterY - 20)
+      ctx.lineTo(headCenterX + 8, headCenterY - 13)
+      ctx.fillStyle = av.hair
+      ctx.fill()
+      ctx.stroke()
+    }
+
+    drawBackHair(ctx, av, headCenterX, headCenterY, 'up', walkBounce)
+
+    // Sleek anime halo hair highlight
+    ctx.strokeStyle = av.hairHighlight
+    ctx.lineWidth = 2.6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(headCenterX, headCenterY - 3, 10.5, Math.PI * 1.2, Math.PI * 1.8)
+    ctx.stroke()
+
+    if (av.accessory === 'clip') {
+      roundRect(ctx, 36, headCenterY + 1, 6, 3, 1.5, av.accessoryColor, INK, 1)
+    }
+    if (av.accessory === 'headphones') {
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 3.2
+      ctx.beginPath()
+      ctx.arc(headCenterX, headCenterY - 1, 17, Math.PI, Math.PI * 2)
+      ctx.stroke()
     }
   }
 }
 
-/**
- * Draws 20 Codex-Pets-style 32x40 Pixel Art Chibi Companions onto 64x80 canvas.
- */
-function drawPixelPet(
+function drawFrontMangaHairDown(
+  ctx: CanvasRenderingContext2D,
+  av: AvatarStyle,
+  cx: number,
+  cy: number
+) {
+  ctx.fillStyle = av.hair
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.6
+  ctx.lineJoin = 'round'
+
+  // Base crown + layered sharp anime bangs
+  ctx.beginPath()
+  ctx.moveTo(cx - 16.5, cy + 1)
+  ctx.bezierCurveTo(cx - 17, cy - 18, cx + 17, cy - 18, cx + 16.5, cy + 1)
+
+  if (av.hairStyle === 'spiky' || av.hairStyle === 'messy') {
+    // Classic dynamic shounen spiky bangs
+    ctx.lineTo(cx + 14, cy + 4)
+    ctx.lineTo(cx + 12, cy - 4)
+    ctx.lineTo(cx + 7.5, cy - 1)
+    ctx.lineTo(cx + 4.5, cy - 7.5)
+    ctx.lineTo(cx + 0.5, cy - 1)
+    ctx.lineTo(cx - 3.5, cy - 8)
+    ctx.lineTo(cx - 7.5, cy - 1.5)
+    ctx.lineTo(cx - 12, cy - 4.5)
+    ctx.lineTo(cx - 14, cy + 4)
+  } else if (av.hairStyle === 'cool') {
+    // Sweeping asymmetrical manga bangs
+    ctx.lineTo(cx + 14.5, cy + 5)
+    ctx.lineTo(cx + 11.5, cy - 5)
+    ctx.lineTo(cx + 3, cy - 1.5)
+    ctx.lineTo(cx - 2, cy - 7)
+    ctx.lineTo(cx - 8, cy + 1.5)
+    ctx.lineTo(cx - 13.5, cy - 3)
+    ctx.lineTo(cx - 15, cy + 5)
+  } else {
+    // Soft parted bangs + side locks framing face (bob, long, twintails)
+    ctx.lineTo(cx + 15.5, cy + 8)
+    ctx.quadraticCurveTo(cx + 12, cy + 3, cx + 11, cy - 4)
+    ctx.lineTo(cx + 6.5, cy - 1.5)
+    ctx.lineTo(cx + 2, cy - 7.5)
+    ctx.lineTo(cx, cy - 2.5)
+    ctx.lineTo(cx - 2.5, cy - 7.5)
+    ctx.lineTo(cx - 7, cy - 1.5)
+    ctx.lineTo(cx - 11, cy - 4)
+    ctx.quadraticCurveTo(cx - 12, cy + 3, cx - 15.5, cy + 8)
+  }
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Cute signature top cowlick (ahoge) on spiky / twintails
+  if (av.hairStyle === 'spiky' || av.hairStyle === 'twintails') {
+    ctx.beginPath()
+    ctx.moveTo(cx - 1, cy - 14.5)
+    ctx.quadraticCurveTo(cx + 3, cy - 20, cx + 8, cy - 17.5)
+    ctx.quadraticCurveTo(cx + 3, cy - 16.5, cx + 1.5, cy - 14.5)
+    ctx.closePath()
+    ctx.fillStyle = av.hair
+    ctx.fill()
+    ctx.stroke()
+  }
+
+  // Anime glossy halo highlight bar across crown
+  ctx.strokeStyle = av.hairHighlight
+  ctx.lineWidth = 2.3
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(cx - 2, cy - 5.5, 9.2, Math.PI * 1.18, Math.PI * 1.58)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(cx + 2, cy - 5.5, 9.2, Math.PI * 1.66, Math.PI * 1.84)
+  ctx.stroke()
+}
+
+function drawPetToCanvas(
   ctx: CanvasRenderingContext2D,
   av: AvatarStyle,
   dir: Direction,
@@ -1056,239 +1065,334 @@ function drawPixelPet(
   const variant = av.petVariant || 'kitten'
   const isWalking = state === 'walk'
   const isBlinking = !isWalking && frame === 2
-  const hop = isWalking ? (frame % 2 === 0 ? -2 : 0) : frame === 1 ? 1 : 0
-  const tailWag = isWalking ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : frame === 1 ? 1 : 0
-  const step = isWalking ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : 0
+  const hop = isWalking ? (frame % 2 === 0 ? -3.4 : 0.6) : frame === 1 ? 0.8 : 0
+  const tailWag = isWalking ? (frame === 0 ? -4 : frame === 2 ? 4 : 0) : frame === 1 ? 2 : 0
+  const pawStep = isWalking ? (frame === 0 ? -2.8 : frame === 2 ? 2.8 : 0) : 0
 
   // Ground shadow
-  px(ctx, 9, 36, 14, 2, 'rgba(15, 23, 42, 0.28)')
-  px(ctx, 11, 35, 10, 4, 'rgba(15, 23, 42, 0.18)')
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+  ctx.beginPath()
+  ctx.ellipse(32, 74, isWalking && frame % 2 === 0 ? 13 : 16, 4.8, 0, 0, Math.PI * 2)
+  ctx.fill()
 
-  const y = 14 + hop
+  const cx = 32
+  const cy = 47 + hop
 
-  // 1. Sage Slime (teardrop rounded pixel slime + gold halo)
+  // 1. Sage Slime (bouncy translucent cyan chibi slime + floating golden ring)
   if (variant === 'slime') {
-    const sq = isWalking && frame % 2 === 1 ? 1 : 0
-    const slimeInsets =
-      sq === 0
-        ? [6, 4, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 4]
-        : [7, 5, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 2, 4]
-    px(ctx, 12, y - 2, 8, 2, '#fde047')
-    px(ctx, 13, y - 2, 6, 1, '#fef9c3')
-    pxSilhouette(ctx, 6 - sq, y + 4 + sq, 20 + sq * 2, slimeInsets, av.skin, INK, av.skinShadow)
-    px(ctx, 10, y + 7 + sq, 3, 2, '#e0f2fe')
+    const squashX = isWalking && frame % 2 === 1 ? 1.09 : 1
+    const squashY = isWalking && frame % 2 === 1 ? 0.91 : 1
+    const rx = 20 * squashX
+    const ry = 18 * squashY
+
+    // Floating golden Sage halo
+    ctx.strokeStyle = '#fde047'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.ellipse(cx, cy - ry - 7, 13, 3.6, 0, 0, Math.PI * 2)
+    ctx.stroke()
+
+    // Squishy slime dome
+    const grad = ctx.createRadialGradient(cx - 5, cy - 8, 3, cx, cy, 24)
+    grad.addColorStop(0, '#bae6fd')
+    grad.addColorStop(0.55, '#38bdf8')
+    grad.addColorStop(1, '#0284c7')
+    ctx.fillStyle = grad
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.moveTo(cx - rx, cy + 12)
+    ctx.bezierCurveTo(cx - rx - 1, cy - ry, cx + rx + 1, cy - ry, cx + rx, cy + 12)
+    ctx.quadraticCurveTo(cx, cy + 17, cx - rx, cy + 12)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Gloss shine
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'
+    ctx.beginPath()
+    ctx.ellipse(cx - 8, cy - 8, 5, 2.4, -0.4, 0, Math.PI * 2)
+    ctx.fill()
+
     if (dir !== 'up') {
-      const sx = dir === 'left' ? -2 : dir === 'right' ? 2 : 0
-      drawPixelEyes(ctx, 10 + sx, 19 + sx, y + 11 + sq, av, isBlinking)
-      px(ctx, 15 + sx, y + 15 + sq, 2, 1, INK)
+      const shiftX = dir === 'left' ? -5 : dir === 'right' ? 5 : 0
+      drawAnimeEye(ctx, cx - 6 + shiftX, cy + 1, av, isBlinking, 0.85)
+      drawAnimeEye(ctx, cx + 6 + shiftX, cy + 1, av, isBlinking, 0.85)
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(cx + shiftX, cy + 6.5, 2.4, 0.15 * Math.PI, 0.85 * Math.PI)
+      ctx.stroke()
     }
     return
   }
 
-  // 2. Dev Ghost (rounded dome floating ghost + wavy scallops + star)
-  if (variant === 'ghost') {
-    const ghostInsets = [5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    pxSilhouette(ctx, 7, y - 2, 18, ghostInsets, '#f5f3ff', INK, undefined, true)
-    // Outlined wavy bottom scallops
-    px(ctx, 7, y + 16, 1, 2, INK)
-    px(ctx, 8, y + 16, 3, 2, '#ddd6fe')
-    px(ctx, 8, y + 18, 3, 1, INK)
-    px(ctx, 11, y + 16, 3, 1, INK)
-    px(ctx, 14, y + 16, 4, 2, '#ddd6fe')
-    px(ctx, 14, y + 18, 4, 1, INK)
-    px(ctx, 18, y + 16, 3, 1, INK)
-    px(ctx, 21, y + 16, 3, 2, '#ddd6fe')
-    px(ctx, 21, y + 18, 3, 1, INK)
-    px(ctx, 24, y + 16, 1, 2, INK)
-    px(ctx, 25, y - 2 + tailWag, 2, 2, '#fde047')
-    if (dir !== 'up') {
-      const sx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0
-      drawPixelEyes(ctx, 10 + sx, 19 + sx, y + 6, av, isBlinking)
-      px(ctx, 9 + sx, y + 10, 2, 1, '#f472b6')
-      px(ctx, 21 + sx, y + 10, 2, 1, '#f472b6')
-      px(ctx, 15 + sx, y + 11, 2, 1, INK)
-    }
-    return
-  }
-
-  // 3. Codex Bot (rounded mini CRT helper robot with glowing visor)
+  // 2. Codex Bot / Tasky (floating mini AI robot with glowing LED visor & antenna)
   if (variant === 'bot') {
-    px(ctx, 15, y - 6, 2, 4, INK)
-    pxSilhouette(ctx, 14, y - 9, 4, [1, 0, 0, 1], '#22d3ee', INK)
-    pxSilhouette(ctx, 7, y - 3, 18, [3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3], '#f8fafc', INK, '#cbd5e1')
-    pxSilhouette(ctx, 5, y + 2, 3, [1, 0, 0, 0, 1], '#22d3ee', INK)
-    pxSilhouette(ctx, 24, y + 2, 3, [1, 0, 0, 0, 1], '#22d3ee', INK)
-    pxBox(ctx, 10, y + 12, 12, 9, '#e2e8f0', INK, '#94a3b8')
-    px(ctx, 13, y + 14, 6, 3, '#22d3ee')
-    pxBox(ctx, 7, y + 13 + step, 3, 5, '#cbd5e1', INK)
-    pxBox(ctx, 22, y + 13 - step, 3, 5, '#cbd5e1', INK)
+    // Antenna
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(cx, cy - 23)
+    ctx.lineTo(cx, cy - 30)
+    ctx.stroke()
+    ctx.fillStyle = '#22d3ee'
+    ctx.beginPath()
+    ctx.arc(cx, cy - 31, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    // Little stubby hover body
+    roundRect(ctx, cx - 12, cy + 4, 24, 15, 7, '#e2e8f0', INK, 1.7)
+    roundRect(ctx, cx - 5, cy + 8, 10, 6, 3, '#22d3ee', INK, 1.2)
+    // Arms
+    roundRect(ctx, cx - 17, cy + 6 + pawStep * 0.6, 5, 10, 2.5, '#cbd5e1', INK, 1.4)
+    roundRect(ctx, cx + 12, cy + 6 - pawStep * 0.6, 5, 10, 2.5, '#cbd5e1', INK, 1.4)
+
+    // Rounded TV/Helmet head
+    roundRect(ctx, cx - 16, cy - 23, 32, 27, 10, '#f8fafc', INK, 1.8)
+    // Ear pods
+    roundRect(ctx, cx - 19, cy - 14, 4, 10, 2, '#22d3ee', INK, 1.3)
+    roundRect(ctx, cx + 15, cy - 14, 4, 10, 2, '#22d3ee', INK, 1.3)
+
     if (dir !== 'up') {
-      const sx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0
-      px(ctx, 10 + sx, y, 12, 8, '#0f172a')
+      const shiftX = dir === 'left' ? -3.5 : dir === 'right' ? 3.5 : 0
+      roundRect(ctx, cx - 12 + shiftX * 0.4, cy - 19, 24, 18, 6, '#0f172a')
+      ctx.strokeStyle = '#22d3ee'
+      ctx.fillStyle = '#22d3ee'
+      ctx.lineWidth = 2.2
+      ctx.lineCap = 'round'
       if (isBlinking) {
-        px(ctx, 11 + sx, y + 3, 3, 1, '#22d3ee')
-        px(ctx, 18 + sx, y + 3, 3, 1, '#22d3ee')
+        // Happy ^ ^ eyes
+        for (const ex of [cx - 5.5 + shiftX, cx + 5.5 + shiftX]) {
+          ctx.beginPath()
+          ctx.arc(ex, cy - 9.5, 3, Math.PI * 1.1, Math.PI * 1.9)
+          ctx.stroke()
+        }
       } else {
-        px(ctx, 11 + sx, y + 2, 3, 4, '#22d3ee')
-        px(ctx, 18 + sx, y + 2, 3, 4, '#22d3ee')
+        for (const ex of [cx - 5.5 + shiftX, cx + 5.5 + shiftX]) {
+          ctx.beginPath()
+          ctx.ellipse(ex, cy - 10, 2.3, 3.2, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
       }
-      px(ctx, 14 + sx, y + 6, 4, 1, '#22d3ee')
+      // Mini smile
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(cx + shiftX, cy - 5, 2.2, 0.1 * Math.PI, 0.9 * Math.PI)
+      ctx.stroke()
     }
     return
   }
 
-  // 4. Animal & Creature Codex Pets (32x40 rounded mochi pixel-art chibi)
+  // 3. Cute Chibi Animal Companions (kitten, shiba, fox, otter, dragon, calico)
   // Tail & optional dragon wings behind body
   if (dir !== 'up') {
     if (variant === 'dragon') {
-      pxSilhouette(ctx, 3, y + 9 + tailWag, 5, [1, 0, 0, 0, 1, 2], '#fbbf24', INK)
-      pxSilhouette(ctx, 24, y + 9 + tailWag, 5, [1, 0, 0, 0, 1, 2], '#fbbf24', INK)
+      const flap = isWalking && frame % 2 === 0 ? -4 : 0
+      ctx.fillStyle = '#fbbf24'
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.5
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(cx + side * 10, cy + 4)
+        ctx.lineTo(cx + side * 23, cy - 6 + flap)
+        ctx.lineTo(cx + side * 19, cy + 10 + flap)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+      }
     }
-    if (variant !== 'penguin' && variant !== 'frog' && variant !== 'capybara') {
-      const tx = dir === 'left' ? 23 : 4
-      const tColor =
-        variant === 'fox' || variant === 'bunny' || variant === 'corgi'
-          ? '#fffbeb'
-          : variant === 'redpanda'
-            ? '#9a3412'
-            : av.skin
-      pxSilhouette(ctx, tx, y + 13 + tailWag, 5, [1, 0, 0, 0, 1], tColor, INK)
-      if (variant === 'dragon') px(ctx, tx + 1, y + 12 + tailWag, 3, 2, '#f97316')
+
+    // Swishing tail behind right/left side
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.6
+    ctx.fillStyle = variant === 'fox' ? '#fff7ed' : av.skin
+    ctx.beginPath()
+    if (variant === 'fox') {
+      // Fluffy kitsune tail with crimson tip
+      ctx.ellipse(cx + (dir === 'left' ? 14 : -14), cy + 12 + tailWag * 0.5, 9, 6, -0.4, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    } else if (variant === 'shiba') {
+      // Curly Shiba tail
+      ctx.arc(cx + (dir === 'left' ? 13 : -13), cy + 9 + tailWag * 0.4, 6.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    } else {
+      ctx.moveTo(cx + 9, cy + 15)
+      ctx.quadraticCurveTo(cx + 22, cy + 10 + tailWag, cx + 19, cy - 1 + tailWag)
+      ctx.quadraticCurveTo(cx + 15, cy + 10 + tailWag, cx + 8, cy + 11)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      if (variant === 'dragon') {
+        ctx.fillStyle = '#f97316'
+        ctx.beginPath()
+        ctx.arc(cx + 19, cy - 2 + tailWag, 3.6, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
   }
 
-  // Rounded Body & Feet
-  pxSilhouette(ctx, 9, y + 10, 14, PET_BODY_INSETS, av.skin, INK, av.skinShadow)
-  if (variant !== 'kitten' && variant !== 'duck' && variant !== 'capybara') {
-    const bellyColor = variant === 'dragon' || variant === 'dino' ? '#fde68a' : variant === 'frog' ? '#bef264' : '#fffbeb'
-    px(ctx, 12, y + 12, 8, 6, bellyColor)
+  // Cute stubby body & paws
+  roundRect(ctx, cx - 11.5, cy + 2, 23, 18, 9, av.skin, INK, 1.7)
+  // Cream tummy patch for Shiba, Otter, Dragon, Calico
+  if (variant !== 'kitten') {
+    ctx.fillStyle = variant === 'dragon' ? '#fde68a' : '#fffbeb'
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + 12, 6.5, 6.5, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
-  const footColor = variant === 'penguin' || variant === 'duck' ? '#f97316' : variant === 'panda' ? '#18181b' : av.skinShadow
-  pxBox(ctx, 10, y + 19 + step, 5, 4, footColor, INK)
-  pxBox(ctx, 17, y + 19 - step, 5, 4, footColor, INK)
 
-  // Boba / Bamboo props
+  // Feet
+  roundRect(ctx, cx - 10, cy + 16 + pawStep, 7.5, 6.5, 3.2, av.skinShadow, INK, 1.5)
+  roundRect(ctx, cx + 2.5, cy + 16 - pawStep, 7.5, 6.5, 3.2, av.skinShadow, INK, 1.5)
+
+  // Boba Otter holds a cute boba cup!
   if (variant === 'otter' && dir !== 'up') {
-    pxBox(ctx, 13, y + 12, 6, 7, '#fbcfe8', INK)
-    px(ctx, 14, y + 16, 4, 2, '#78350f')
-    px(ctx, 16, y + 10, 1, 2, '#be185d')
-  } else if (variant === 'panda' && dir !== 'up') {
-    pxBox(ctx, 20, y + 10, 3, 8, '#22c55e', INK)
+    roundRect(ctx, cx - 5, cy + 6, 10, 11, 3, '#fbcfe8', INK, 1.3)
+    ctx.fillStyle = '#78350f'
+    ctx.fillRect(cx - 4, cy + 13, 8, 3)
+    ctx.strokeStyle = '#be185d'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(cx + 1, cy + 6)
+    ctx.lineTo(cx + 2, cy + 2)
+    ctx.stroke()
   }
 
-  // Collar / Scarf / Bell (fitted cleanly to curved PET_BODY_INSETS)
-  if (
-    variant === 'shiba' ||
-    variant === 'calico' ||
-    variant === 'kitten' ||
-    variant === 'fox' ||
-    variant === 'corgi' ||
-    variant === 'penguin' ||
-    variant === 'redpanda'
-  ) {
-    px(ctx, 11, y + 11, 10, 1, av.accent)
-    px(ctx, 10, y + 12, 12, 1, av.accent)
+  // Collar / Bandana / Bell
+  if (variant === 'shiba' || variant === 'calico' || variant === 'kitten' || variant === 'fox') {
+    roundRect(ctx, cx - 10.5, cy + 1, 21, 5, 2.5, av.accent, INK, 1.3)
     if (variant === 'calico' || variant === 'kitten') {
-      px(ctx, 15, y + 13, 2, 2, '#facc15')
+      ctx.fillStyle = '#facc15'
+      ctx.beginPath()
+      ctx.arc(cx, cy + 6, 2.8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.1
+      ctx.stroke()
     }
   }
 
-  // Ears / Horns / Gills / Hat (positioned seamlessly on curved shoulders of rounded head)
-  const hy = y - 3
-  if (variant === 'bunny') {
-    pxSilhouette(ctx, 9, hy - 9, 5, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], av.skin, INK, undefined, true)
-    px(ctx, 11, hy - 7, 2, 6, '#fbcfe8')
-    pxSilhouette(ctx, 18, hy - 9, 5, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], av.skin, INK, undefined, true)
-    px(ctx, 19, hy - 7, 2, 6, '#fbcfe8')
-  } else if (variant === 'otter' || variant === 'panda' || variant === 'capybara') {
-    const ec = variant === 'panda' ? '#18181b' : av.skin
-    pxSilhouette(ctx, 7, hy - 1, 5, [1, 0, 0, 0, 1], ec, INK)
-    pxSilhouette(ctx, 20, hy - 1, 5, [1, 0, 0, 0, 1], ec, INK)
-  } else if (variant === 'axolotl') {
-    pxSilhouette(ctx, 4, hy + 2, 4, [1, 0, 0, 0, 0, 0, 0, 1], '#f43f5e', INK)
-    pxSilhouette(ctx, 24, hy + 2, 4, [1, 0, 0, 0, 0, 0, 0, 1], '#f43f5e', INK)
-  } else if (variant === 'frog') {
-    pxSilhouette(ctx, 8, hy - 2, 6, [1, 0, 0, 0, 1], av.skin, INK)
-    pxSilhouette(ctx, 18, hy - 2, 6, [1, 0, 0, 0, 1], av.skin, INK)
-  } else if (variant === 'duck') {
-    pxSilhouette(ctx, 11, hy - 3, 10, [2, 1, 0, 0, 0], '#3b82f6', INK, undefined, true)
-  } else if (variant === 'dino') {
-    pxSilhouette(ctx, 14, hy - 4, 4, [1, 0, 0, 0, 0], '#fde047', INK, undefined, true)
-  } else if (variant === 'dragon' || variant === 'unicorn') {
-    if (variant === 'unicorn') pxPointedEar(ctx, 14, hy - 5, '#fde047', undefined, false)
-    pxPointedEar(ctx, 8, hy - 3, variant === 'unicorn' ? av.skin : '#fbbf24', undefined, false)
-    pxPointedEar(ctx, 19, hy - 3, variant === 'unicorn' ? av.skin : '#fbbf24', undefined, true)
+  // Chibi Pet Head
+  const headY = cy - 13
+  // Ears / Horns
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.6
+  if (variant === 'otter') {
+    for (const sx of [-12, 12]) {
+      ctx.fillStyle = av.skin
+      ctx.beginPath()
+      ctx.arc(cx + sx, headY - 9, 4.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+  } else if (variant === 'dragon') {
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#fbbf24'
+      ctx.beginPath()
+      ctx.moveTo(cx + side * 6, headY - 12)
+      ctx.lineTo(cx + side * 12, headY - 22)
+      ctx.lineTo(cx + side * 13, headY - 9)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
   } else {
-    // Pointed cat / shiba / fox / corgi / redpanda pixel ears
-    const lc = variant === 'calico' ? '#ea580c' : av.skin
-    const rc = variant === 'calico' ? '#1e293b' : av.skin
-    const innerEar = variant === 'fox' ? '#fb7185' : '#fbcfe8'
-    pxPointedEar(ctx, 7, hy - 3, lc, innerEar, false)
-    pxPointedEar(ctx, 20, hy - 3, rc, innerEar, true)
+    // Pointed cat / shiba / fox ears
+    for (const side of [-1, 1]) {
+      ctx.fillStyle =
+        variant === 'calico'
+          ? side === -1
+            ? '#ea580c'
+            : '#1e293b'
+          : av.skin
+      ctx.beginPath()
+      ctx.moveTo(cx + side * 4, headY - 12)
+      ctx.lineTo(cx + side * 14, headY - 23)
+      ctx.lineTo(cx + side * 15, headY - 6)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      // Inner ear
+      ctx.fillStyle = variant === 'fox' ? '#fb7185' : '#fbcfe8'
+      ctx.beginPath()
+      ctx.moveTo(cx + side * 7, headY - 12)
+      ctx.lineTo(cx + side * 12.5, headY - 19)
+      ctx.lineTo(cx + side * 13, headY - 9)
+      ctx.closePath()
+      ctx.fill()
+    }
   }
 
-  // Main Big Rounded Mochi Chibi Head (18x14)
-  pxSilhouette(ctx, 7, hy, 18, PET_HEAD_INSETS, av.skin, INK, av.skinShadow)
+  // Main rounded chibi pet head
+  ctx.fillStyle = av.skin
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.ellipse(cx, headY, 15.5, 13.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
 
-  // Head Top Props (Yuzu on Capybara, Leaf on Frog, Pastel Mane on Unicorn)
-  if (variant === 'capybara') {
-    pxSilhouette(ctx, 13, hy - 5, 6, [1, 0, 0, 0, 1], '#f97316', INK)
-    px(ctx, 15, hy - 6, 3, 2, '#22c55e')
-  } else if (variant === 'frog') {
-    px(ctx, 13, hy + 1, 6, 1, '#22c55e')
-  } else if (variant === 'unicorn') {
-    px(ctx, 12, hy + 1, 4, 1, '#f472b6')
-    px(ctx, 16, hy + 1, 4, 1, '#38bdf8')
-    px(ctx, 11, hy + 2, 5, 1, '#f472b6')
-    px(ctx, 16, hy + 2, 5, 1, '#38bdf8')
-  }
-
-  // Face Markings (shaped strictly inside curved PET_HEAD_INSETS)
-  if ((variant === 'shiba' || variant === 'corgi' || variant === 'redpanda') && dir !== 'up') {
-    px(ctx, 9, hy + 8, 14, 1, '#fffbeb')
-    px(ctx, 10, hy + 9, 12, 2, '#fffbeb')
-    px(ctx, 11, hy + 11, 10, 1, '#fffbeb')
+  // Markings (Shiba white cheeks, Calico patch, Fox cheek tufts)
+  if (variant === 'shiba' && dir !== 'up') {
+    ctx.fillStyle = '#fffbeb'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY + 5, 13, 8, 0, 0, Math.PI * 2)
+    ctx.fill()
   } else if (variant === 'calico') {
-    px(ctx, 10, hy + 2, 4, 2, '#ea580c')
-    px(ctx, 9, hy + 4, 4, 2, '#ea580c')
+    ctx.fillStyle = '#ea580c'
+    ctx.beginPath()
+    ctx.arc(cx - 8, headY - 7, 5.5, 0, Math.PI * 2)
+    ctx.fill()
   } else if (variant === 'otter' && dir !== 'up') {
-    px(ctx, 10, hy + 6, 12, 5, '#fef3c7')
-    px(ctx, 11, hy + 11, 10, 1, '#fef3c7')
-  } else if (variant === 'penguin' && dir !== 'up') {
-    px(ctx, 10, hy + 3, 5, 2, '#ffffff')
-    px(ctx, 17, hy + 3, 5, 2, '#ffffff')
-    px(ctx, 9, hy + 5, 14, 5, '#ffffff')
-    px(ctx, 10, hy + 10, 12, 1, '#ffffff')
-    px(ctx, 11, hy + 11, 10, 1, '#ffffff')
-  } else if (variant === 'panda' && dir !== 'up') {
-    px(ctx, 9, hy + 4, 4, 5, '#18181b')
-    px(ctx, 19, hy + 4, 4, 5, '#18181b')
+    ctx.fillStyle = '#fef3c7'
+    ctx.beginPath()
+    ctx.ellipse(cx, headY + 3.5, 11, 7.5, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   if (dir === 'up') {
-    const tc = variant === 'fox' ? '#f43f5e' : variant === 'corgi' || variant === 'bunny' ? '#ffffff' : av.skinShadow
-    pxSilhouette(ctx, 13, y + 14 + tailWag, 6, [1, 0, 0, 0, 1], tc, INK)
+    // Back of head + tail visible at center-bottom
+    ctx.fillStyle = variant === 'fox' ? '#f43f5e' : av.skinShadow
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + 12 + tailWag * 0.4, 7.5, 6, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.5
+    ctx.stroke()
     return
   }
 
-  const sx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0
-  if (variant === 'frog') {
-    drawPixelEyes(ctx, 9 + (sx > 0 ? 1 : 0), 20 + (sx < 0 ? -1 : 0), hy - 1, av, isBlinking)
-  } else if (variant === 'capybara') {
-    px(ctx, 10 + sx, hy + 6, 3, 1, INK)
-    px(ctx, 19 + sx, hy + 6, 3, 1, INK)
-  } else {
-    drawPixelEyes(ctx, 10 + sx, 19 + sx, hy + 5, av, isBlinking)
-  }
+  // Face details (eyes, cute nose, :3 mouth, blush)
+  const shiftX = dir === 'left' ? -4 : dir === 'right' ? 4 : 0
+  drawAnimeEye(ctx, cx - 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
+  drawAnimeEye(ctx, cx + 6.2 + shiftX, headY - 0.5, av, isBlinking, 0.88)
 
-  // Rosy Blush + Nose/Beak + Smile
-  px(ctx, 10 + sx, hy + 9, 2, 1, '#fb7185')
-  px(ctx, 20 + sx, hy + 9, 2, 1, '#fb7185')
-  if (variant === 'penguin' || variant === 'duck') {
-    pxSilhouette(ctx, 13 + sx, hy + 8, 6, [1, 0, 0, 1], '#f97316', INK)
-  } else {
-    px(ctx, 15 + sx, hy + 8, 2, 1, variant === 'kitten' || variant === 'bunny' ? '#f472b6' : INK)
-    px(ctx, 14 + sx, hy + 10, 4, 1, INK)
+  // Soft cheek blush
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.4)'
+  ctx.beginPath()
+  ctx.ellipse(cx - 10 + shiftX, headY + 4, 2.8, 1.5, 0, 0, Math.PI * 2)
+  ctx.ellipse(cx + 10 + shiftX, headY + 4, 2.8, 1.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Cute tiny pet nose & :3 mouth
+  ctx.fillStyle = variant === 'kitten' ? '#f472b6' : '#1e293b'
+  ctx.beginPath()
+  ctx.arc(cx + shiftX, headY + 3.2, 1.7, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 1.3
+  ctx.beginPath()
+  ctx.arc(cx - 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
+  ctx.arc(cx + 1.7 + shiftX, headY + 5.6, 1.7, 0.1 * Math.PI, 0.9 * Math.PI)
+  ctx.stroke()
+
+  if (variant === 'fox' && av.accessory === 'clip') {
+    roundRect(ctx, cx + 6, headY - 11, 6, 3.2, 1.5, '#f43f5e', INK, 1)
   }
 }
 

@@ -153,7 +153,8 @@ export function ensureAvatarLoaded(scene: Phaser.Scene, requestedId?: string): s
           const tex = scene.textures.createCanvas(key, 64, 80)
           if (tex) {
             const ctx = tex.context
-            ctx.imageSmoothingEnabled = false
+            ctx.imageSmoothingEnabled = true
+            ctx.imageSmoothingQuality = 'high'
             drawCharacterToCanvas(ctx, av, dir, 'idle', f)
             tex.refresh()
           }
@@ -166,7 +167,8 @@ export function ensureAvatarLoaded(scene: Phaser.Scene, requestedId?: string): s
           const tex = scene.textures.createCanvas(key, 64, 80)
           if (tex) {
             const ctx = tex.context
-            ctx.imageSmoothingEnabled = false
+            ctx.imageSmoothingEnabled = true
+            ctx.imageSmoothingQuality = 'high'
             drawCharacterToCanvas(ctx, av, dir, 'walk', f)
             tex.refresh()
           }
