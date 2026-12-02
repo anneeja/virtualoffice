@@ -14,7 +14,6 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     this.createAnimations()
-    // Pass along user data (name, avatar) from React to OfficeScene
     this.scene.start('OfficeScene', this.scene.settings.data)
   }
 
@@ -23,440 +22,425 @@ export class BootScene extends Phaser.Scene {
     const tex = this.textures.createCanvas(key, width, height)
     if (!tex) return
     const ctx = tex.context
-    ctx.imageSmoothingEnabled = false
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
     draw(ctx)
     tex.refresh()
   }
 
+  private rr(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    fill: string | CanvasGradient,
+    stroke?: string,
+    lineWidth = 2
+  ) {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+    ctx.fillStyle = fill
+    ctx.fill()
+    if (stroke) {
+      ctx.strokeStyle = stroke
+      ctx.lineWidth = lineWidth
+      ctx.stroke()
+    }
+  }
+
   private createFloorTextures() {
-    // 1. Warm Honey Oak Plank Floor (32x32)
-    this.makeCanvas('tile-wood', 32, 32, (ctx) => {
-      ctx.fillStyle = '#e6d3b3'
+    // 1. Smooth Honey Oak Floor (64x64 @2x -> 32x32)
+    this.makeCanvas('tile-wood', 64, 64, (ctx) => {
+      ctx.fillStyle = '#e7d5b8'
+      ctx.fillRect(0, 0, 64, 64)
+      ctx.fillStyle = '#dfcaa7'
+      ctx.fillRect(0, 16, 64, 16)
+      ctx.fillRect(0, 48, 64, 16)
+
+      // Soft plank lines
+      ctx.fillStyle = 'rgba(161, 128, 88, 0.28)'
+      ctx.fillRect(0, 15, 64, 1.5)
+      ctx.fillRect(0, 31, 64, 1.5)
+      ctx.fillRect(0, 47, 64, 1.5)
+      ctx.fillRect(0, 63, 64, 1.5)
+
+      ctx.fillRect(20, 0, 1.5, 16)
+      ctx.fillRect(48, 16, 1.5, 16)
+      ctx.fillRect(12, 32, 1.5, 16)
+      ctx.fillRect(40, 48, 1.5, 16)
+
+      // Subtle wood sheen
+      ctx.fillStyle = 'rgba(255, 248, 235, 0.35)'
+      ctx.fillRect(4, 6, 12, 1.5)
+      ctx.fillRect(28, 22, 14, 1.5)
+      ctx.fillRect(22, 38, 14, 1.5)
+      ctx.fillRect(48, 54, 10, 1.5)
+    })
+
+    // 2. Boardroom Deep Indigo Woven Carpet (64x64 @2x)
+    this.makeCanvas('tile-carpet', 64, 64, (ctx) => {
+      ctx.fillStyle = '#273244'
+      ctx.fillRect(0, 0, 64, 64)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.03)'
       ctx.fillRect(0, 0, 32, 32)
-      // Alternating plank tones
-      ctx.fillStyle = '#dcc5a1'
-      ctx.fillRect(0, 8, 32, 8)
-      ctx.fillRect(0, 24, 32, 8)
-      // Plank seams
-      ctx.fillStyle = '#bfa27a'
-      ctx.fillRect(0, 7, 32, 1)
-      ctx.fillRect(0, 15, 32, 1)
-      ctx.fillRect(0, 23, 32, 1)
-      ctx.fillRect(0, 31, 32, 1)
-      // Staggered vertical joints
-      ctx.fillRect(10, 0, 1, 8)
-      ctx.fillRect(24, 8, 1, 8)
-      ctx.fillRect(6, 16, 1, 8)
-      ctx.fillRect(20, 24, 1, 8)
-      // Subtle wood grain highlights
-      ctx.fillStyle = '#efe0c6'
-      ctx.fillRect(2, 3, 5, 1)
-      ctx.fillRect(15, 11, 6, 1)
-      ctx.fillRect(12, 19, 7, 1)
-      ctx.fillRect(25, 27, 4, 1)
+      ctx.fillRect(32, 32, 32, 32)
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)'
+      ctx.beginPath()
+      ctx.arc(16, 16, 2, 0, Math.PI * 2)
+      ctx.arc(48, 48, 2, 0, Math.PI * 2)
+      ctx.fill()
     })
 
-    // 2. Boardroom Deep Indigo Carpet (32x32)
-    this.makeCanvas('tile-carpet', 32, 32, (ctx) => {
-      ctx.fillStyle = '#2b3648'
+    // 3. Quiet Focus Area Sage Carpet (64x64 @2x)
+    this.makeCanvas('tile-quiet', 64, 64, (ctx) => {
+      ctx.fillStyle = '#1d3b38'
+      ctx.fillRect(0, 0, 64, 64)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.03)'
       ctx.fillRect(0, 0, 32, 32)
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(2, 2, 12, 12)
-      ctx.fillRect(18, 18, 12, 12)
-      ctx.fillStyle = '#242e3d'
-      ctx.fillRect(18, 2, 12, 12)
-      ctx.fillRect(2, 18, 12, 12)
-      // Subtle woven dots
-      ctx.fillStyle = '#475569'
-      ctx.fillRect(7, 7, 2, 2)
-      ctx.fillRect(23, 23, 2, 2)
+      ctx.fillRect(32, 32, 32, 32)
+      ctx.fillStyle = 'rgba(94, 234, 212, 0.08)'
+      ctx.beginPath()
+      ctx.arc(16, 16, 2, 0, Math.PI * 2)
+      ctx.arc(48, 48, 2, 0, Math.PI * 2)
+      ctx.fill()
     })
 
-    // 3. Quiet Focus Area Sage Carpet (32x32)
-    this.makeCanvas('tile-quiet', 32, 32, (ctx) => {
-      ctx.fillStyle = '#1f3a37'
+    // 4. Coffee Lounge Warm Stone Tile (64x64 @2x)
+    this.makeCanvas('tile-lounge', 64, 64, (ctx) => {
+      ctx.fillStyle = '#d8cbb8'
+      ctx.fillRect(0, 0, 64, 64)
+      ctx.fillStyle = '#cbbba4'
       ctx.fillRect(0, 0, 32, 32)
-      ctx.fillStyle = '#254743'
-      ctx.fillRect(0, 0, 16, 16)
-      ctx.fillRect(16, 16, 16, 16)
-      ctx.fillStyle = '#2e5853'
-      ctx.fillRect(7, 7, 2, 2)
-      ctx.fillRect(23, 23, 2, 2)
+      ctx.fillRect(32, 32, 32, 32)
+      ctx.strokeStyle = 'rgba(120, 100, 80, 0.15)'
+      ctx.lineWidth = 1
+      ctx.strokeRect(0.5, 0.5, 63, 63)
     })
 
-    // 4. Coffee Lounge Warm Stone Checker Tile (32x32)
-    this.makeCanvas('tile-lounge', 32, 32, (ctx) => {
-      ctx.fillStyle = '#d6c7b2'
-      ctx.fillRect(0, 0, 32, 32)
-      ctx.fillStyle = '#c5b49b'
-      ctx.fillRect(0, 0, 16, 16)
-      ctx.fillRect(16, 16, 16, 16)
-      ctx.fillStyle = '#e5dac8'
-      ctx.fillRect(16, 1, 15, 1)
-      ctx.fillRect(0, 17, 15, 1)
+    // 5. Cozy Woven Area Rug (340x240 @2x -> 170x120)
+    this.makeCanvas('furniture-rug', 340, 240, (ctx) => {
+      this.rr(ctx, 8, 8, 324, 224, 24, 'rgba(15, 23, 42, 0.16)')
+      this.rr(ctx, 2, 2, 324, 224, 22, '#9a3412', '#7c2d12', 4)
+      this.rr(ctx, 14, 14, 300, 200, 16, '#ea580c')
+      this.rr(ctx, 26, 26, 276, 176, 12, '#ffedd5')
+      this.rr(ctx, 38, 38, 252, 152, 10, '#c2410c')
+
+      // Soft center diamond
+      ctx.save()
+      ctx.translate(164, 114)
+      ctx.rotate(Math.PI / 4)
+      this.rr(ctx, -28, -28, 56, 56, 8, '#fb923c')
+      this.rr(ctx, -14, -14, 28, 28, 5, '#ffedd5')
+      ctx.restore()
     })
 
-    // 5. Cozy Woven Area Rug (160x110)
-    this.makeCanvas('furniture-rug', 160, 110, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'
-      ctx.fillRect(4, 4, 156, 106)
-      ctx.fillStyle = '#7c2d12'
-      ctx.fillRect(0, 0, 156, 106)
-      ctx.fillStyle = '#c2410c'
-      ctx.fillRect(6, 6, 144, 94)
-      ctx.fillStyle = '#fed7aa'
-      ctx.fillRect(12, 12, 132, 82)
-      ctx.fillStyle = '#9a3412'
-      ctx.fillRect(18, 18, 120, 70)
-      // Geometric center diamond
-      ctx.fillStyle = '#fb923c'
-      ctx.fillRect(68, 43, 20, 20)
-      ctx.fillStyle = '#ffedd5'
-      ctx.fillRect(74, 49, 8, 8)
-    })
-
-    // 6. 2.5D Office Wall (32x32)
-    this.makeCanvas('tile-wall', 32, 32, (ctx) => {
+    // 6. 2.5D Office Wall (64x64 @2x -> 32x32)
+    this.makeCanvas('tile-wall', 64, 64, (ctx) => {
       ctx.fillStyle = '#0f172a'
-      ctx.fillRect(0, 0, 32, 32)
+      ctx.fillRect(0, 0, 64, 64)
       // Top bevel cap
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(0, 0, 32, 12)
-      ctx.fillStyle = '#475569'
-      ctx.fillRect(0, 0, 32, 3)
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 24)
+      topGrad.addColorStop(0, '#475569')
+      topGrad.addColorStop(1, '#334155')
+      ctx.fillStyle = topGrad
+      ctx.fillRect(0, 0, 64, 24)
       // Front trim
       ctx.fillStyle = '#1e293b'
-      ctx.fillRect(0, 12, 32, 18)
+      ctx.fillRect(0, 24, 64, 34)
       ctx.fillStyle = '#64748b'
-      ctx.fillRect(0, 28, 32, 2)
-      // Brick/panel seams
-      ctx.fillStyle = '#0f172a'
-      ctx.fillRect(15, 12, 2, 16)
+      ctx.fillRect(0, 56, 64, 4)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.5)'
+      ctx.fillRect(31, 24, 2, 32)
     })
 
-    // 7. Glass Partition Wall (32x32)
-    this.makeCanvas('tile-glass', 32, 32, (ctx) => {
+    // 7. Sleek Glass Partition (64x64 @2x -> 32x32)
+    this.makeCanvas('tile-glass', 64, 64, (ctx) => {
       ctx.fillStyle = 'rgba(45, 212, 191, 0.22)'
-      ctx.fillRect(0, 0, 32, 32)
-      // Top & bottom aluminum frame
+      ctx.fillRect(0, 0, 64, 64)
       ctx.fillStyle = '#475569'
-      ctx.fillRect(0, 0, 32, 4)
-      ctx.fillRect(0, 28, 32, 4)
+      ctx.fillRect(0, 0, 64, 8)
+      ctx.fillRect(0, 56, 64, 8)
       ctx.fillStyle = '#94a3b8'
-      ctx.fillRect(0, 1, 32, 1)
-      // Glass reflection streaks
-      ctx.fillStyle = 'rgba(204, 251, 241, 0.65)'
-      ctx.fillRect(6, 8, 2, 12)
-      ctx.fillRect(8, 12, 2, 10)
-      ctx.fillRect(20, 6, 2, 14)
+      ctx.fillRect(0, 2, 64, 2)
+      // Soft diagonal glare
+      ctx.strokeStyle = 'rgba(204, 251, 241, 0.55)'
+      ctx.lineWidth = 4
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(14, 44)
+      ctx.lineTo(26, 20)
+      ctx.moveTo(38, 46)
+      ctx.lineTo(50, 22)
+      ctx.stroke()
     })
   }
 
   private createFurnitureTextures() {
-    // 1. Detailed Office Desk with Dual Monitor, Keyboard, Mouse & Coffee Mug (68x52)
-    this.makeCanvas('furniture-desk', 68, 52, (ctx) => {
-      // Drop shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
-      ctx.fillRect(4, 12, 64, 40)
-      // Desk wooden legs
-      ctx.fillStyle = '#64748b'
-      ctx.fillRect(4, 42, 6, 8)
-      ctx.fillRect(54, 42, 6, 8)
-      // Desk top surface
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillRect(0, 8, 64, 36)
-      ctx.fillStyle = '#e2e8f0'
-      ctx.fillRect(0, 40, 64, 4)
-      ctx.strokeStyle = '#94a3b8'
-      ctx.lineWidth = 2
-      ctx.strokeRect(1, 9, 62, 34)
+    // 1. Modern Office Desk with Monitor, Keyboard & Mug (144x112 @2x -> 72x56)
+    this.makeCanvas('furniture-desk', 144, 112, (ctx) => {
+      // Soft shadow
+      this.rr(ctx, 8, 22, 130, 84, 12, 'rgba(15, 23, 42, 0.20)')
+      // Legs
+      this.rr(ctx, 10, 84, 12, 18, 4, '#475569')
+      this.rr(ctx, 114, 84, 12, 18, 4, '#475569')
+      // Desk surface
+      const deskGrad = ctx.createLinearGradient(0, 16, 0, 92)
+      deskGrad.addColorStop(0, '#ffffff')
+      deskGrad.addColorStop(1, '#e2e8f0')
+      this.rr(ctx, 4, 16, 128, 76, 10, deskGrad, '#94a3b8', 2.5)
       // Desk mat
-      ctx.fillStyle = '#1e293b'
-      ctx.fillRect(14, 26, 36, 13)
-      // Widescreen Monitor
-      ctx.fillStyle = '#0f172a'
-      ctx.fillRect(18, 4, 28, 18)
-      ctx.fillStyle = '#38bdf8'
-      ctx.fillRect(20, 6, 24, 13)
-      // Code lines on screen
-      ctx.fillStyle = '#bae6fd'
-      ctx.fillRect(22, 8, 10, 2)
-      ctx.fillStyle = '#34d399'
-      ctx.fillRect(22, 11, 14, 2)
-      ctx.fillStyle = '#f472b6'
-      ctx.fillRect(22, 14, 8, 2)
+      this.rr(ctx, 28, 52, 74, 28, 6, '#1e293b')
+      // Curved Widescreen Monitor
+      this.rr(ctx, 36, 6, 60, 38, 6, '#0f172a', '#334155', 2)
+      const screenGrad = ctx.createLinearGradient(40, 10, 92, 40)
+      screenGrad.addColorStop(0, '#0284c7')
+      screenGrad.addColorStop(1, '#38bdf8')
+      this.rr(ctx, 40, 10, 52, 28, 4, screenGrad)
+      // UI hints on screen
+      this.rr(ctx, 45, 14, 20, 4, 2, '#e0f2fe')
+      this.rr(ctx, 45, 21, 30, 4, 2, '#6ee7b7')
+      this.rr(ctx, 45, 28, 16, 4, 2, '#f9a8d4')
       // Monitor stand
-      ctx.fillStyle = '#475569'
-      ctx.fillRect(29, 22, 6, 4)
-      // Mechanical keyboard
-      ctx.fillStyle = '#cbd5e1'
-      ctx.fillRect(17, 29, 20, 7)
-      ctx.fillStyle = '#475569'
-      ctx.fillRect(18, 30, 18, 5)
-      // Mouse
-      ctx.fillStyle = '#f1f5f9'
-      ctx.fillRect(42, 30, 5, 7)
+      this.rr(ctx, 60, 44, 12, 8, 2, '#64748b')
+      // Keyboard & Mouse
+      this.rr(ctx, 34, 58, 42, 14, 4, '#cbd5e1', '#475569', 1.5)
+      this.rr(ctx, 84, 60, 11, 15, 5, '#f8fafc', '#94a3b8', 1.5)
       // Coffee mug
+      ctx.beginPath()
+      ctx.arc(114, 40, 8, 0, Math.PI * 2)
       ctx.fillStyle = '#f97316'
-      ctx.fillRect(53, 18, 6, 7)
+      ctx.fill()
+      ctx.strokeStyle = '#c2410c'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(114, 40, 5, 0, Math.PI * 2)
       ctx.fillStyle = '#451a03'
-      ctx.fillRect(54, 19, 4, 3)
+      ctx.fill()
     })
 
-    // 2. Large Mahogany Conference Table with Laptops & Speakerphone (150x78)
-    this.makeCanvas('furniture-conference-table', 150, 78, (ctx) => {
-      // Shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.28)'
-      ctx.fillRect(6, 6, 142, 70)
-      // Outer rim
-      ctx.fillStyle = '#5c3a21'
-      ctx.fillRect(0, 0, 144, 72)
-      ctx.fillStyle = '#7c4f2b'
-      ctx.fillRect(3, 3, 138, 66)
-      // Center inlay
-      ctx.fillStyle = '#4a2e18'
-      ctx.fillRect(14, 12, 116, 48)
-      // Conference speakerphone in center
+    // 2. Mahogany Conference Table (308x164 @2x -> 154x82)
+    this.makeCanvas('furniture-conference-table', 308, 164, (ctx) => {
+      this.rr(ctx, 10, 12, 290, 144, 24, 'rgba(15, 23, 42, 0.24)')
+      const woodGrad = ctx.createLinearGradient(0, 0, 0, 148)
+      woodGrad.addColorStop(0, '#85522d')
+      woodGrad.addColorStop(1, '#5c371d')
+      this.rr(ctx, 4, 4, 290, 144, 22, woodGrad, '#422612', 3)
+      this.rr(ctx, 28, 24, 242, 104, 14, '#4d2e18', 'rgba(255,255,255,0.08)', 2)
+      // Center speakerphone
+      ctx.beginPath()
+      ctx.arc(149, 76, 14, 0, Math.PI * 2)
       ctx.fillStyle = '#1e293b'
-      ctx.fillRect(66, 30, 12, 12)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(149, 76, 3.5, 0, Math.PI * 2)
       ctx.fillStyle = '#22c55e'
-      ctx.fillRect(71, 35, 2, 2)
-      // Notebooks & laptops on table
-      ctx.fillStyle = '#cbd5e1'
-      ctx.fillRect(24, 18, 16, 11)
-      ctx.fillStyle = '#38bdf8'
-      ctx.fillRect(26, 20, 12, 7)
-
-      ctx.fillStyle = '#fef08a'
-      ctx.fillRect(102, 42, 14, 10)
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(32, 46, 12, 9)
+      ctx.fill()
+      // Laptops & notebooks
+      this.rr(ctx, 50, 36, 34, 24, 4, '#cbd5e1', '#64748b', 1.5)
+      this.rr(ctx, 54, 40, 26, 15, 2, '#38bdf8')
+      this.rr(ctx, 206, 86, 30, 22, 3, '#fef08a', '#ca8a04', 1.5)
+      this.rr(ctx, 64, 92, 26, 20, 3, '#ffffff', '#94a3b8', 1.5)
     })
 
-    // 3. Ergonomic Swivel Office Chair (28x28)
-    this.makeCanvas('furniture-chair', 28, 28, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
+    // 3. Ergonomic Swivel Chair (60x60 @2x -> 30x30)
+    this.makeCanvas('furniture-chair', 60, 60, (ctx) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.20)'
       ctx.beginPath()
-      ctx.ellipse(14, 16, 10, 9, 0, 0, Math.PI * 2)
+      ctx.ellipse(30, 33, 21, 18, 0, 0, Math.PI * 2)
       ctx.fill()
-      // Seat cushion
-      ctx.fillStyle = '#2563eb'
-      ctx.fillRect(5, 7, 18, 15)
-      ctx.fillStyle = '#3b82f6'
-      ctx.fillRect(7, 9, 14, 11)
-      // Armrests
-      ctx.fillStyle = '#1e293b'
-      ctx.fillRect(3, 9, 3, 10)
-      ctx.fillRect(22, 9, 3, 10)
-      // Backrest
-      ctx.fillStyle = '#1e3a8a'
-      ctx.fillRect(5, 3, 18, 6)
+
+      this.rr(ctx, 10, 14, 40, 32, 12, '#2563eb', '#1e3a8a', 2)
+      this.rr(ctx, 14, 18, 32, 24, 9, '#3b82f6')
+      this.rr(ctx, 6, 18, 7, 20, 3.5, '#1e293b')
+      this.rr(ctx, 47, 18, 7, 20, 3.5, '#1e293b')
+      this.rr(ctx, 11, 6, 38, 13, 6, '#1e3a8a', '#0f172a', 1.8)
     })
 
-    // 4. Potted Monstera Plant (32x36)
-    this.makeCanvas('furniture-plant', 32, 36, (ctx) => {
-      // Shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
+    // 4. Lush Potted Plant (68x76 @2x -> 34x38)
+    this.makeCanvas('furniture-plant', 68, 76, (ctx) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.20)'
       ctx.beginPath()
-      ctx.ellipse(16, 31, 10, 4, 0, 0, Math.PI * 2)
+      ctx.ellipse(34, 64, 19, 8, 0, 0, Math.PI * 2)
       ctx.fill()
+
       // Terracotta pot
-      ctx.fillStyle = '#9a3412'
-      ctx.fillRect(9, 20, 14, 12)
-      ctx.fillStyle = '#c2410c'
-      ctx.fillRect(7, 17, 18, 5)
-      ctx.fillStyle = '#451a03'
-      ctx.fillRect(9, 19, 14, 2)
-      // Lush layered leaves
-      ctx.fillStyle = '#14532d'
-      ctx.fillRect(5, 6, 22, 14)
-      ctx.fillStyle = '#16a34a'
-      ctx.fillRect(6, 4, 10, 10)
-      ctx.fillRect(16, 5, 10, 9)
-      ctx.fillRect(10, 10, 12, 8)
-      ctx.fillStyle = '#4ade80'
-      ctx.fillRect(8, 5, 4, 4)
-      ctx.fillRect(18, 7, 4, 3)
-      ctx.fillRect(13, 12, 5, 3)
-    })
+      this.rr(ctx, 18, 38, 32, 26, 7, '#b45309', '#78350f', 2)
+      this.rr(ctx, 14, 34, 40, 10, 5, '#d97706', '#78350f', 2)
 
-    // 5. Water Cooler (30x44)
-    this.makeCanvas('furniture-cooler', 30, 44, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'
-      ctx.fillRect(5, 34, 24, 8)
-      // Body
-      ctx.fillStyle = '#e2e8f0'
-      ctx.fillRect(4, 18, 22, 22)
-      ctx.fillStyle = '#cbd5e1'
-      ctx.fillRect(22, 18, 4, 22)
-      // Jug
-      ctx.fillStyle = '#38bdf8'
-      ctx.fillRect(7, 3, 16, 15)
-      ctx.fillStyle = '#bae6fd'
-      ctx.fillRect(9, 5, 4, 11)
-      // Taps
-      ctx.fillStyle = '#ef4444'
-      ctx.fillRect(9, 25, 4, 5)
-      ctx.fillStyle = '#3b82f6'
-      ctx.fillRect(17, 25, 4, 5)
-    })
-
-    // 6. Whiteboard with Diagrams & Sticky Notes (92x40)
-    this.makeCanvas('furniture-whiteboard', 92, 40, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'
-      ctx.fillRect(3, 4, 88, 36)
-      ctx.fillStyle = '#475569'
-      ctx.fillRect(0, 0, 88, 36)
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillRect(3, 3, 82, 30)
-      // Diagrams
-      ctx.fillStyle = '#3b82f6'
-      ctx.fillRect(8, 8, 18, 12)
-      ctx.fillStyle = '#93c5fd'
-      ctx.fillRect(10, 10, 14, 8)
-      ctx.fillStyle = '#10b981'
-      ctx.fillRect(30, 12, 14, 2)
-      ctx.fillRect(46, 8, 18, 12)
-      // Sticky notes
-      ctx.fillStyle = '#fde047'
-      ctx.fillRect(68, 7, 10, 10)
-      ctx.fillStyle = '#f472b6'
-      ctx.fillRect(70, 19, 10, 10)
-      // Marker tray
-      ctx.fillStyle = '#94a3b8'
-      ctx.fillRect(14, 34, 60, 3)
-      ctx.fillStyle = '#ef4444'
-      ctx.fillRect(22, 32, 8, 2)
-      ctx.fillStyle = '#3b82f6'
-      ctx.fillRect(34, 32, 8, 2)
-    })
-
-    // 7. Plush Velvet Lounge Sofa (80x36)
-    this.makeCanvas('furniture-sofa', 80, 36, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'
-      ctx.fillRect(4, 6, 76, 30)
-      // Backrest & arms
-      ctx.fillStyle = '#5b21b6'
-      ctx.fillRect(0, 0, 76, 30)
-      // Cushions
-      ctx.fillStyle = '#7c3aed'
-      ctx.fillRect(8, 8, 29, 20)
-      ctx.fillRect(39, 8, 29, 20)
-      ctx.fillStyle = '#8b5cf6'
-      ctx.fillRect(10, 10, 25, 14)
-      ctx.fillRect(41, 10, 25, 14)
-      // Throw pillows
-      ctx.fillStyle = '#fbbf24'
-      ctx.fillRect(10, 10, 9, 9)
-      ctx.fillStyle = '#f472b6'
-      ctx.fillRect(57, 10, 9, 9)
-    })
-
-    // 8. Espresso Coffee Bar Counter (72x44)
-    this.makeCanvas('furniture-coffee-bar', 72, 44, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'
-      ctx.fillRect(4, 8, 68, 36)
-      // Wooden counter
-      ctx.fillStyle = '#78350f'
-      ctx.fillRect(0, 6, 68, 34)
-      ctx.fillStyle = '#92400e'
-      ctx.fillRect(2, 8, 64, 24)
-      // Espresso machine
-      ctx.fillStyle = '#334155'
-      ctx.fillRect(8, 4, 22, 18)
-      ctx.fillStyle = '#94a3b8'
-      ctx.fillRect(10, 6, 18, 6)
-      ctx.fillStyle = '#ef4444'
-      ctx.fillRect(24, 8, 2, 2)
-      // Pastry tray
-      ctx.fillStyle = '#f8fafc'
-      ctx.fillRect(40, 12, 18, 12)
-      ctx.fillStyle = '#f59e0b'
-      ctx.fillRect(43, 14, 5, 4)
-      ctx.fillRect(50, 15, 5, 4)
-    })
-
-    // 9. Wooden Bookshelf (64x36)
-    this.makeCanvas('furniture-bookshelf', 64, 36, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.24)'
-      ctx.fillRect(3, 5, 61, 31)
-      ctx.fillStyle = '#451a03'
-      ctx.fillRect(0, 0, 60, 32)
-      ctx.fillStyle = '#78350f'
-      ctx.fillRect(3, 3, 54, 12)
-      ctx.fillRect(3, 17, 54, 12)
-      // Colorful books
-      const bookColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#ec4899']
-      for (let i = 0; i < 9; i++) {
-        ctx.fillStyle = bookColors[i % bookColors.length]
-        ctx.fillRect(5 + i * 5, 4, 4, 10)
-        ctx.fillStyle = bookColors[(i + 2) % bookColors.length]
-        ctx.fillRect(5 + i * 5, 18, 4, 10)
+      // Smooth overlapping rounded leaves
+      const leaves = [
+        { x: 34, y: 24, rx: 18, ry: 14, c: '#15803d' },
+        { x: 22, y: 18, rx: 11, ry: 10, c: '#16a34a' },
+        { x: 46, y: 18, rx: 11, ry: 10, c: '#16a34a' },
+        { x: 34, y: 13, rx: 12, ry: 10, c: '#22c55e' },
+        { x: 25, y: 26, rx: 10, ry: 8, c: '#4ade80' },
+        { x: 42, y: 27, rx: 9, ry: 7, c: '#4ade80' },
+      ]
+      for (const l of leaves) {
+        ctx.beginPath()
+        ctx.ellipse(l.x, l.y, l.rx, l.ry, 0, 0, Math.PI * 2)
+        ctx.fillStyle = l.c
+        ctx.fill()
+        ctx.strokeStyle = '#14532d'
+        ctx.lineWidth = 1.5
+        ctx.stroke()
       }
     })
 
-    // 10. Retro Arcade Cabinet (2 animated frames: 40x52)
+    // 5. Water Cooler (64x92 @2x -> 32x46)
+    this.makeCanvas('furniture-cooler', 64, 92, (ctx) => {
+      this.rr(ctx, 10, 66, 46, 18, 6, 'rgba(15, 23, 42, 0.2)')
+      this.rr(ctx, 10, 36, 44, 46, 8, '#f1f5f9', '#94a3b8', 2)
+      // Jug
+      const jugGrad = ctx.createLinearGradient(14, 6, 48, 36)
+      jugGrad.addColorStop(0, '#7dd3fc')
+      jugGrad.addColorStop(1, '#0284c7')
+      this.rr(ctx, 14, 6, 36, 32, 10, jugGrad, '#0369a1', 2)
+      this.rr(ctx, 19, 11, 7, 20, 3, 'rgba(255,255,255,0.45)')
+      // Taps
+      this.rr(ctx, 18, 50, 9, 11, 3, '#ef4444')
+      this.rr(ctx, 36, 50, 9, 11, 3, '#3b82f6')
+    })
+
+    // 6. Whiteboard with Diagrams & Sticky Notes (188x84 @2x -> 94x42)
+    this.makeCanvas('furniture-whiteboard', 188, 84, (ctx) => {
+      this.rr(ctx, 6, 8, 178, 72, 8, 'rgba(15, 23, 42, 0.22)')
+      this.rr(ctx, 2, 2, 178, 72, 8, '#475569', '#334155', 2)
+      this.rr(ctx, 8, 8, 166, 60, 5, '#f8fafc')
+      // Flowchart boxes
+      this.rr(ctx, 18, 16, 36, 24, 5, '#dbeafe', '#3b82f6', 2)
+      this.rr(ctx, 62, 26, 26, 4, 2, '#10b981')
+      this.rr(ctx, 94, 16, 36, 24, 5, '#dcfce7', '#10b981', 2)
+      // Sticky notes
+      this.rr(ctx, 138, 14, 20, 20, 3, '#fde047')
+      this.rr(ctx, 144, 38, 20, 20, 3, '#f472b6')
+      // Tray
+      this.rr(ctx, 30, 68, 120, 7, 3, '#94a3b8')
+      this.rr(ctx, 44, 64, 16, 4, 2, '#ef4444')
+      this.rr(ctx, 68, 64, 16, 4, 2, '#3b82f6')
+    })
+
+    // 7. Plush Velvet Lounge Sofa (164x76 @2x -> 82x38)
+    this.makeCanvas('furniture-sofa', 164, 76, (ctx) => {
+      this.rr(ctx, 8, 12, 152, 60, 16, 'rgba(15, 23, 42, 0.22)')
+      this.rr(ctx, 2, 2, 154, 62, 14, '#5b21b6', '#3b0764', 2.5)
+      this.rr(ctx, 16, 16, 60, 42, 10, '#7c3aed', '#6d28d9', 1.8)
+      this.rr(ctx, 80, 16, 60, 42, 10, '#7c3aed', '#6d28d9', 1.8)
+      // Pillows
+      this.rr(ctx, 20, 20, 18, 18, 6, '#fbbf24', '#d97706', 1.5)
+      this.rr(ctx, 118, 20, 18, 18, 6, '#f472b6', '#db2777', 1.5)
+    })
+
+    // 8. Espresso Coffee Bar Counter (148x92 @2x -> 74x46)
+    this.makeCanvas('furniture-coffee-bar', 148, 92, (ctx) => {
+      this.rr(ctx, 8, 16, 136, 72, 12, 'rgba(15, 23, 42, 0.22)')
+      this.rr(ctx, 2, 12, 136, 68, 10, '#78350f', '#451a03', 2.5)
+      this.rr(ctx, 6, 16, 128, 50, 8, '#92400e')
+      // Espresso Machine
+      this.rr(ctx, 16, 6, 44, 38, 7, '#334155', '#0f172a', 2)
+      this.rr(ctx, 20, 12, 36, 12, 4, '#94a3b8')
+      ctx.beginPath()
+      ctx.arc(48, 18, 3, 0, Math.PI * 2)
+      ctx.fillStyle = '#ef4444'
+      ctx.fill()
+      // Pastry Plate
+      ctx.beginPath()
+      ctx.ellipse(102, 38, 22, 15, 0, 0, Math.PI * 2)
+      ctx.fillStyle = '#f8fafc'
+      ctx.fill()
+      ctx.strokeStyle = '#cbd5e1'
+      ctx.lineWidth = 2
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(95, 36, 6, 0, Math.PI * 2)
+      ctx.arc(109, 39, 6, 0, Math.PI * 2)
+      ctx.fillStyle = '#f59e0b'
+      ctx.fill()
+    })
+
+    // 9. Wooden Bookshelf (132x76 @2x -> 66x38)
+    this.makeCanvas('furniture-bookshelf', 132, 76, (ctx) => {
+      this.rr(ctx, 6, 10, 122, 62, 8, 'rgba(15, 23, 42, 0.22)')
+      this.rr(ctx, 2, 2, 122, 64, 8, '#5c2d16', '#3e1e0e', 2.5)
+      this.rr(ctx, 8, 8, 110, 24, 4, '#7c3f20')
+      this.rr(ctx, 8, 36, 110, 24, 4, '#7c3f20')
+      const bookColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#ec4899']
+      for (let i = 0; i < 9; i++) {
+        this.rr(ctx, 12 + i * 11, 10, 8, 20, 2, bookColors[i % bookColors.length])
+        this.rr(ctx, 12 + i * 11, 38, 8, 20, 2, bookColors[(i + 2) % bookColors.length])
+      }
+    })
+
+    // 10. Retro Arcade Cabinet (2 smooth animated frames: 84x108 @2x -> 42x54)
     for (let f = 0; f < 2; f++) {
-      this.makeCanvas(`furniture-arcade-${f}`, 40, 52, (ctx) => {
-        // Shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.32)'
-        ctx.fillRect(4, 10, 36, 42)
-        // Cabinet body
-        ctx.fillStyle = '#1e1b4b'
-        ctx.fillRect(2, 4, 36, 44)
-        ctx.fillStyle = '#312e81'
-        ctx.fillRect(4, 6, 32, 40)
-        // Top marquee header
-        ctx.fillStyle = f === 0 ? '#ec4899' : '#f43f5e'
-        ctx.fillRect(5, 6, 30, 8)
-        ctx.fillStyle = '#fef08a'
-        ctx.fillRect(9, 8, 22, 4)
+      this.makeCanvas(`furniture-arcade-${f}`, 84, 108, (ctx) => {
+        this.rr(ctx, 8, 18, 72, 84, 14, 'rgba(15, 23, 42, 0.30)')
+        this.rr(ctx, 6, 8, 72, 88, 12, '#1e1b4b', '#0f172a', 2.5)
+        this.rr(ctx, 10, 12, 64, 80, 10, '#312e81')
+        // Marquee
+        this.rr(ctx, 12, 12, 60, 16, 6, f === 0 ? '#ec4899' : '#f43f5e')
+        this.rr(ctx, 20, 16, 44, 8, 4, '#fef08a')
         // CRT Screen
-        ctx.fillStyle = '#090d16'
-        ctx.fillRect(6, 16, 28, 16)
-        ctx.fillStyle = f === 0 ? '#22c55e' : '#38bdf8'
-        ctx.fillRect(8, 18, 24, 12)
-        // Pixel snake/invader inside screen
-        ctx.fillStyle = '#fde047'
-        ctx.fillRect(11 + f * 3, 22, 6, 3)
+        this.rr(ctx, 14, 32, 56, 32, 6, '#090d16')
+        this.rr(ctx, 18, 36, 48, 24, 4, f === 0 ? '#10b981' : '#0ea5e9')
+        this.rr(ctx, 24 + f * 6, 44, 14, 6, 3, '#fde047')
+        ctx.beginPath()
+        ctx.arc(52, 48 - f * 4, 4, 0, Math.PI * 2)
         ctx.fillStyle = '#ef4444'
-        ctx.fillRect(24, 24 - f * 2, 3, 3)
-        // Joystick deck
-        ctx.fillStyle = '#0f172a'
-        ctx.fillRect(4, 33, 32, 9)
-        // Red joystick + arcade buttons
+        ctx.fill()
+        // Control Deck
+        this.rr(ctx, 10, 67, 64, 18, 5, '#0f172a')
+        ctx.beginPath()
+        ctx.arc(24, 76, 5, 0, Math.PI * 2)
         ctx.fillStyle = '#ef4444'
-        ctx.fillRect(10, 34, 4, 4)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(48, 77, 3.5, 0, Math.PI * 2)
         ctx.fillStyle = '#38bdf8'
-        ctx.fillRect(22, 36, 3, 3)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(58, 75, 3.5, 0, Math.PI * 2)
         ctx.fillStyle = '#facc15'
-        ctx.fillRect(27, 35, 3, 3)
+        ctx.fill()
       })
     }
 
-    // 11. Interactive Board Game Table (XO / Checkers) (56x48)
-    this.makeCanvas('furniture-gametable', 56, 48, (ctx) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.24)'
-      ctx.fillRect(4, 6, 52, 42)
-      ctx.fillStyle = '#78350f'
-      ctx.fillRect(2, 2, 50, 42)
-      ctx.fillStyle = '#b45309'
-      ctx.fillRect(5, 5, 44, 36)
-      // XO Game Board in center
-      ctx.fillStyle = '#fef3c7'
-      ctx.fillRect(13, 10, 28, 26)
-      ctx.fillStyle = '#451a03'
-      ctx.fillRect(22, 12, 2, 22)
-      ctx.fillRect(30, 12, 2, 22)
-      ctx.fillRect(15, 18, 24, 2)
-      ctx.fillRect(15, 26, 24, 2)
-      // Tiny X and O
-      ctx.fillStyle = '#ef4444'
-      ctx.fillRect(16, 13, 4, 4)
-      ctx.fillStyle = '#3b82f6'
-      ctx.fillRect(24, 20, 4, 4)
-      ctx.fillStyle = '#ef4444'
-      ctx.fillRect(33, 29, 4, 4)
+    // 11. Interactive XO Board Game Table (116x100 @2x -> 58x50)
+    this.makeCanvas('furniture-gametable', 116, 100, (ctx) => {
+      this.rr(ctx, 8, 12, 104, 84, 16, 'rgba(15, 23, 42, 0.24)')
+      this.rr(ctx, 4, 4, 102, 84, 14, '#78350f', '#451a03', 2.5)
+      this.rr(ctx, 10, 10, 90, 72, 10, '#b45309')
+      this.rr(ctx, 26, 18, 58, 54, 8, '#fef3c7', '#78350f', 2)
+      // Grid lines
+      ctx.strokeStyle = '#451a03'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.moveTo(45, 22)
+      ctx.lineTo(45, 68)
+      ctx.moveTo(65, 22)
+      ctx.lineTo(65, 68)
+      ctx.moveTo(30, 36)
+      ctx.lineTo(80, 36)
+      ctx.moveTo(30, 54)
+      ctx.lineTo(80, 54)
+      ctx.stroke()
+      // X and O
+      ctx.strokeStyle = '#ef4444'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(33, 24)
+      ctx.lineTo(41, 32)
+      ctx.moveTo(41, 24)
+      ctx.lineTo(33, 32)
+      ctx.stroke()
+
+      ctx.strokeStyle = '#3b82f6'
+      ctx.beginPath()
+      ctx.arc(55, 45, 5.5, 0, Math.PI * 2)
+      ctx.stroke()
     })
   }
 
@@ -465,15 +449,13 @@ export class BootScene extends Phaser.Scene {
 
     for (const av of AVATAR_STYLES) {
       for (const dir of directions) {
-        // 3 Idle frames (breathing + blinking)
         for (let f = 0; f < 3; f++) {
-          this.makeCanvas(`${av.id}-${dir}-idle-${f}`, 32, 40, (ctx) => {
+          this.makeCanvas(`${av.id}-${dir}-idle-${f}`, 64, 80, (ctx) => {
             drawCharacterToCanvas(ctx, av, dir, 'idle', f)
           })
         }
-        // 4 Walk frames (smooth stride + arm swing + bounce)
         for (let f = 0; f < 4; f++) {
-          this.makeCanvas(`${av.id}-${dir}-walk-${f}`, 32, 40, (ctx) => {
+          this.makeCanvas(`${av.id}-${dir}-walk-${f}`, 64, 80, (ctx) => {
             drawCharacterToCanvas(ctx, av, dir, 'walk', f)
           })
         }

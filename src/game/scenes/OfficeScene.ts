@@ -11,7 +11,7 @@ interface ZoneDef {
 interface InteractiveStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo'
+  gameType: 'snake' | 'xo' | 'reflex'
   x: number
   y: number
   radius: number
@@ -47,6 +47,9 @@ export class OfficeScene extends Phaser.Scene {
     right: Phaser.Input.Keyboard.Key
   }
   private interactKey!: Phaser.Input.Keyboard.Key
+  private zoomInKey!: Phaser.Input.Keyboard.Key
+  private zoomOutKey!: Phaser.Input.Keyboard.Key
+  private zoomResetKey!: Phaser.Input.Keyboard.Key
   private emoteKeys: { key: Phaser.Input.Keyboard.Key; emoji: string }[] = []
 
   private obstacles!: Phaser.Physics.Arcade.StaticGroup
@@ -64,6 +67,11 @@ export class OfficeScene extends Phaser.Scene {
   private currentDirection: Direction = 'down'
   private currentAnimKey = ''
   private inputEnabled = true
+
+  private targetZoom = 1.15
+  private readonly DEFAULT_ZOOM = 1.15
+  private readonly MIN_ZOOM = 0.55
+  private readonly MAX_ZOOM = 2.2
 
   private playerName: string = 'You'
   private playerAvatar: string = 'char1'
@@ -90,29 +98,27 @@ export class OfficeScene extends Phaser.Scene {
     // 2. Spawn Local Player
     this.createLocalPlayer(1120, 560)
 
-    // 3. Setup Input Controls (non-capturing so typing in chat works!)
+    // 3. Setup Input & Wheel Zoom Controls
     this.setupControls()
+    this.setupZoomControls()
 
     // 4. Setup Camera
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
     this.cameras.main.startFollow(this.playerContainer, true, 0.1, 0.1)
-    this.cameras.main.setZoom(1.25)
+    this.cameras.main.setZoom(this.targetZoom)
 
     // 5. Setup Event Listeners from React
     this.setupEventListeners()
 
-    // Notify React that the scene is ready and request player sync
+    // Notify React that the scene is ready, sync players & initial zoom
     EventBus.emit('scene-ready', this)
     EventBus.emit('request-players-sync')
+    EventBus.emit('camera-zoom-updated', this.targetZoom)
   }
 
   private buildMap(width: number, height: number) {
-    // Base Floor (Warm Honey Oak Planks)
-    for (let x = 0; x < width; x += 32) {
-      for (let y = 0; y < height; y += 32) {
-        this.add.image(x + 16, y + 16, 'tile-wood').setDepth(0)
-      }
-    }
+    // Seamless 2x supersampled Wood Plank Floor
+    this.add.tileSprite(0, 0, width, height, 'tile-wood').setOrigin(0, 0).setTileScale(0.5, 0.5).setDepth(0)
 
     // Define Zones
     this.zones = [
@@ -143,31 +149,31 @@ export class OfficeScene extends Phaser.Scene {
       },
     ]
 
-    // Render Zone Carpets & Labels
+    // Seamless Zone Carpets & Labels
     for (const zone of this.zones) {
       if (zone.name.includes('Boardroom')) {
-        for (let x = zone.rect.x; x < zone.rect.right; x += 32) {
-          for (let y = zone.rect.y; y < zone.rect.bottom; y += 32) {
-            this.add.image(x + 16, y + 16, 'tile-carpet').setDepth(1)
-          }
-        }
+        this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-carpet')
+          .setOrigin(0, 0)
+          .setTileScale(0.5, 0.5)
+          .setDepth(1)
       } else if (zone.name.includes('Quiet')) {
-        for (let x = zone.rect.x; x < zone.rect.right; x += 32) {
-          for (let y = zone.rect.y; y < zone.rect.bottom; y += 32) {
-            this.add.image(x + 16, y + 16, 'tile-quiet').setDepth(1)
-          }
-        }
+        this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-quiet')
+          .setOrigin(0, 0)
+          .setTileScale(0.5, 0.5)
+          .setDepth(1)
       } else if (zone.name.includes('Coffee')) {
-        for (let x = zone.rect.x; x < zone.rect.right; x += 32) {
-          for (let y = zone.rect.y; y < zone.rect.bottom; y += 32) {
-            this.add.image(x + 16, y + 16, 'tile-lounge').setDepth(1)
-          }
-        }
+        this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-lounge')
+          .setOrigin(0, 0)
+          .setTileScale(0.5, 0.5)
+          .setDepth(1)
       }
 
       const g = this.add.graphics().setDepth(2)
       g.lineStyle(2, zone.color, 0.45)
-      g.strokeRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height)
+      g.strokeRoundedRect(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 8)
 
       this.add
         .text(zone.rect.x + 12, zone.rect.y + 10, `📍 ${zone.name}`, {
@@ -181,9 +187,9 @@ export class OfficeScene extends Phaser.Scene {
         .setDepth(5)
     }
 
-    // Decorative rugs
-    this.add.image(1180, 230, 'furniture-rug').setDepth(3)
-    this.add.image(1170, 650, 'furniture-rug').setDepth(3)
+    // Decorative rugs (2x supersampled -> scale 0.5)
+    this.add.image(1180, 230, 'furniture-rug').setScale(0.5).setDepth(3)
+    this.add.image(1170, 650, 'furniture-rug').setScale(0.5).setDepth(3)
 
     // Outer Boundary Walls + Room Glass Partitions
     this.createOuterWalls(width, height)
@@ -205,6 +211,7 @@ export class OfficeScene extends Phaser.Scene {
 
   private createObstacle(x: number, y: number, texture: string) {
     const obj = this.obstacles.create(x, y, texture) as Phaser.Physics.Arcade.Image
+    obj.setScale(0.5)
     obj.setDepth(100 + Math.round(y / 10))
     obj.refreshBody()
     return obj
@@ -238,31 +245,28 @@ export class OfficeScene extends Phaser.Scene {
   private furnishBoardroom() {
     this.createObstacle(270, 210, 'furniture-conference-table')
 
-    // Chairs around table (walkable underneath/around)
-    this.add.image(210, 155, 'furniture-chair').setDepth(10)
-    this.add.image(270, 155, 'furniture-chair').setDepth(10)
-    this.add.image(330, 155, 'furniture-chair').setDepth(10)
+    this.add.image(210, 155, 'furniture-chair').setScale(0.5).setDepth(10)
+    this.add.image(270, 155, 'furniture-chair').setScale(0.5).setDepth(10)
+    this.add.image(330, 155, 'furniture-chair').setScale(0.5).setDepth(10)
 
-    this.add.image(210, 265, 'furniture-chair').setDepth(10)
-    this.add.image(270, 265, 'furniture-chair').setDepth(10)
-    this.add.image(330, 265, 'furniture-chair').setDepth(10)
+    this.add.image(210, 265, 'furniture-chair').setScale(0.5).setDepth(10)
+    this.add.image(270, 265, 'furniture-chair').setScale(0.5).setDepth(10)
+    this.add.image(330, 265, 'furniture-chair').setScale(0.5).setDepth(10)
 
     this.createObstacle(270, 74, 'furniture-whiteboard')
     this.addPlant(100, 100)
   }
 
   private furnishQuietArea() {
-    // Bookshelves along top wall
     this.createObstacle(680, 74, 'furniture-bookshelf')
     this.createObstacle(760, 74, 'furniture-bookshelf')
     this.createObstacle(840, 74, 'furniture-bookshelf')
 
-    // Quiet solo focus desks
     this.createObstacle(670, 210, 'furniture-desk')
-    this.add.image(670, 248, 'furniture-chair').setDepth(10)
+    this.add.image(670, 248, 'furniture-chair').setScale(0.5).setDepth(10)
 
     this.createObstacle(830, 210, 'furniture-desk')
-    this.add.image(830, 248, 'furniture-chair').setDepth(10)
+    this.add.image(830, 248, 'furniture-chair').setScale(0.5).setDepth(10)
   }
 
   private furnishOpenWorkspace() {
@@ -277,30 +281,26 @@ export class OfficeScene extends Phaser.Scene {
         const y = startY + row * rowSpacing
 
         this.createObstacle(x, y, 'furniture-desk')
-        this.add.image(x, y + 38, 'furniture-chair').setDepth(10)
+        this.add.image(x, y + 38, 'furniture-chair').setScale(0.5).setDepth(10)
 
         this.createObstacle(x + 84, y, 'furniture-desk')
-        this.add.image(x + 84, y + 38, 'furniture-chair').setDepth(10)
+        this.add.image(x + 84, y + 38, 'furniture-chair').setScale(0.5).setDepth(10)
       }
     }
   }
 
   private furnishLoungeAndGames() {
-    // Lounge Sofas
     this.createObstacle(1180, 185, 'furniture-sofa')
     this.createObstacle(1180, 275, 'furniture-sofa')
-
-    // Water cooler
     this.createObstacle(1305, 115, 'furniture-cooler')
-
-    // Coffee Bar Counter + Ambient Steam
     this.createObstacle(1095, 112, 'furniture-coffee-bar')
     this.createCoffeeSteam(1078, 92)
 
-    // 1. Animated Retro Arcade Machine (Snake & High Scores)
+    // 1. Animated Retro Arcade Machine
     const arcadeX = 1075
     const arcadeY = 365
     const arcadeSprite = this.physics.add.staticSprite(arcadeX, arcadeY, 'furniture-arcade-0')
+    arcadeSprite.setScale(0.5)
     arcadeSprite.setDepth(100 + Math.round(arcadeY / 10))
     arcadeSprite.play('arcade-glow')
     arcadeSprite.refreshBody()
@@ -315,18 +315,17 @@ export class OfficeScene extends Phaser.Scene {
       radius: 75,
     })
 
-    // 2. Interactive Board Game Table in Lobby (Multiplayer XO)
+    // 2. Interactive Board Game Table in Lobby
     const tableX = 1170
     const tableY = 650
     this.createObstacle(tableX, tableY, 'furniture-gametable')
 
-    // Chairs around game table
-    this.add.image(1122, 650, 'furniture-chair').setDepth(10)
-    this.add.image(1218, 650, 'furniture-chair').setDepth(10)
+    this.add.image(1122, 650, 'furniture-chair').setScale(0.5).setDepth(10)
+    this.add.image(1218, 650, 'furniture-chair').setScale(0.5).setDepth(10)
 
     this.registerStation({
       id: 'gametable-xo',
-      label: 'XO Game Table',
+      label: 'XO & Party Table',
       gameType: 'xo',
       x: tableX,
       y: tableY,
@@ -354,7 +353,6 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private registerStation(def: Omit<InteractiveStation, 'promptText'>) {
-    // Subtle glowing ring under interactive object
     const ring = this.add.circle(def.x, def.y + 8, 34, 0xfbbf24, 0.12).setDepth(4)
     this.tweens.add({
       targets: ring,
@@ -398,10 +396,11 @@ export class OfficeScene extends Phaser.Scene {
     this.playerContainer = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
     this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
+    this.player.setScale(0.54)
     this.player.play(`${this.playerAvatar}-idle-down`)
 
     this.playerNameText = this.add
-      .text(0, -28, this.playerName, {
+      .text(0, -29, this.playerName, {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
@@ -412,7 +411,7 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
 
     this.localEmoteBubble = this.add
-      .text(0, -48, '', {
+      .text(0, -50, '', {
         fontSize: '18px',
         backgroundColor: '#ffffffea',
         padding: { x: 6, y: 2 },
@@ -422,7 +421,6 @@ export class OfficeScene extends Phaser.Scene {
 
     this.playerContainer.add([this.player, this.playerNameText, this.localEmoteBubble])
 
-    // Physics on container wrapper
     this.physics.world.enable(this.playerContainer)
     const containerBody = this.playerContainer.body as Phaser.Physics.Arcade.Body
     containerBody.setSize(22, 16)
@@ -435,7 +433,6 @@ export class OfficeScene extends Phaser.Scene {
   private setupControls() {
     if (!this.input.keyboard) return
 
-    // Disable global key capture so typing in React inputs works seamlessly
     this.input.keyboard.disableGlobalCapture()
 
     this.cursors = {
@@ -455,6 +452,9 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     this.interactKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E, false)
+    this.zoomInKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.PLUS, false)
+    this.zoomOutKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.MINUS, false)
+    this.zoomResetKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ZERO, false)
 
     this.emoteKeys = [
       { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE, false), emoji: '👋' },
@@ -462,6 +462,19 @@ export class OfficeScene extends Phaser.Scene {
       { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE, false), emoji: '❤️' },
       { key: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR, false), emoji: '☕' },
     ]
+  }
+
+  private setZoomLevel(nextZoom: number) {
+    this.targetZoom = Phaser.Math.Clamp(Number(nextZoom.toFixed(2)), this.MIN_ZOOM, this.MAX_ZOOM)
+    EventBus.emit('camera-zoom-updated', this.targetZoom)
+  }
+
+  private setupZoomControls() {
+    this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _currentlyOver: any, _deltaX: number, deltaY: number) => {
+      if (this.isInputBlocked()) return
+      const step = deltaY > 0 ? -0.1 : 0.1
+      this.setZoomLevel(this.targetZoom + step)
+    })
   }
 
   private isInputBlocked(): boolean {
@@ -481,7 +494,6 @@ export class OfficeScene extends Phaser.Scene {
       duration: 180,
       ease: 'Back.easeOut',
     })
-    // Joyful hop on local character sprite
     this.tweens.add({
       targets: this.player,
       y: -8,
@@ -523,6 +535,14 @@ export class OfficeScene extends Phaser.Scene {
   private setupEventListeners() {
     EventBus.on('set-game-input-enabled', (enabled: boolean) => {
       this.inputEnabled = enabled
+    })
+
+    EventBus.on('set-camera-zoom', (nextZoom: number) => {
+      this.setZoomLevel(nextZoom)
+    })
+
+    EventBus.on('step-camera-zoom', (delta: number) => {
+      this.setZoomLevel(this.targetZoom + delta)
     })
 
     EventBus.on('trigger-local-emote', (emoji: string) => {
@@ -598,11 +618,12 @@ export class OfficeScene extends Phaser.Scene {
     const avatarKey = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
     const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
+    sprite.setScale(0.54)
     const initAnim = `${avatarKey}-idle-${dir}`
     sprite.play(initAnim)
 
     const nameText = this.add
-      .text(0, -28, data.name || 'Co-worker', {
+      .text(0, -29, data.name || 'Co-worker', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '11px',
         fontStyle: 'bold',
@@ -613,13 +634,13 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
 
     const statusIcon = this.add
-      .text(0, -42, '', {
+      .text(0, -43, '', {
         fontSize: '10px',
       })
       .setOrigin(0.5)
 
     const emoteBubble = this.add
-      .text(0, -56, '', {
+      .text(0, -58, '', {
         fontSize: '18px',
         backgroundColor: '#ffffffea',
         padding: { x: 6, y: 2 },
@@ -659,6 +680,11 @@ export class OfficeScene extends Phaser.Scene {
   update(time: number) {
     if (!this.playerContainer || !this.playerContainer.body) return
 
+    // Smooth camera zoom interpolation
+    if (Math.abs(this.cameras.main.zoom - this.targetZoom) > 0.002) {
+      this.cameras.main.zoom = Phaser.Math.Linear(this.cameras.main.zoom, this.targetZoom, 0.22)
+    }
+
     const body = this.playerContainer.body as Phaser.Physics.Arcade.Body
     const speed = 175
     body.setVelocity(0)
@@ -667,7 +693,6 @@ export class OfficeScene extends Phaser.Scene {
     let dir: Direction = this.currentDirection
 
     if (!this.isInputBlocked()) {
-      // Left - Right
       if (this.cursors.left.isDown || this.wasd.left.isDown) {
         body.setVelocityX(-speed)
         dir = 'left'
@@ -678,7 +703,6 @@ export class OfficeScene extends Phaser.Scene {
         isMoving = true
       }
 
-      // Up - Down
       if (this.cursors.up.isDown || this.wasd.up.isDown) {
         body.setVelocityY(-speed)
         dir = 'up'
@@ -689,7 +713,6 @@ export class OfficeScene extends Phaser.Scene {
         isMoving = true
       }
 
-      // Interact key [E] for Mini-Game Station
       if (Phaser.Input.Keyboard.JustDown(this.interactKey) && this.activeStationId) {
         const station = this.stations.find((s) => s.id === this.activeStationId)
         if (station) {
@@ -697,7 +720,15 @@ export class OfficeScene extends Phaser.Scene {
         }
       }
 
-      // Emote hotkeys 1-4
+      // Keyboard zoom shortcuts (+, -, 0)
+      if (Phaser.Input.Keyboard.JustDown(this.zoomInKey)) {
+        this.setZoomLevel(this.targetZoom + 0.15)
+      } else if (Phaser.Input.Keyboard.JustDown(this.zoomOutKey)) {
+        this.setZoomLevel(this.targetZoom - 0.15)
+      } else if (Phaser.Input.Keyboard.JustDown(this.zoomResetKey)) {
+        this.setZoomLevel(this.DEFAULT_ZOOM)
+      }
+
       for (const ek of this.emoteKeys) {
         if (Phaser.Input.Keyboard.JustDown(ek.key)) {
           this.showLocalEmote(ek.emoji)
@@ -707,25 +738,19 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     this.currentDirection = dir
-
-    // Normalize diagonal velocity
     body.velocity.normalize().scale(speed)
 
-    // Play smooth walk or idle animation
     const desiredAnim = `${this.playerAvatar}-${isMoving ? 'walk' : 'idle'}-${dir}`
     if (this.currentAnimKey !== desiredAnim) {
       this.currentAnimKey = desiredAnim
       this.player.play(desiredAnim, true)
     }
 
-    // 2.5D Y-Depth sorting for local player
     this.playerContainer.setDepth(100 + Math.round(this.playerContainer.y / 10))
 
-    // Zone & Interactive Station detection
     this.checkCurrentZone()
     this.checkNearbyStations()
 
-    // Smoothly interpolate & animate remote players
     for (const rp of this.remotePlayers.values()) {
       const dx = rp.targetX - rp.container.x
       const dy = rp.targetY - rp.container.y
@@ -749,7 +774,6 @@ export class OfficeScene extends Phaser.Scene {
       }
     }
 
-    // Emit movement to Socket / React (Throttled ~25 times per sec + 1.5s heartbeat)
     if (time > this.lastSentTime + 40) {
       const curX = Math.round(this.playerContainer.x)
       const curY = Math.round(this.playerContainer.y)
@@ -793,7 +817,10 @@ export class OfficeScene extends Phaser.Scene {
     const nextId = nearest ? nearest.id : null
     if (nextId !== this.activeStationId) {
       this.activeStationId = nextId
-      EventBus.emit('nearby-station-changed', nearest ? { id: nearest.id, label: nearest.label, gameType: nearest.gameType } : null)
+      EventBus.emit(
+        'nearby-station-changed',
+        nearest ? { id: nearest.id, label: nearest.label, gameType: nearest.gameType } : null
+      )
     }
   }
 

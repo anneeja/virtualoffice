@@ -84,7 +84,6 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
                         src={previews[av.id]}
                         alt={av.name}
                         className="w-9 h-11 object-contain"
-                        style={{ imageRendering: 'pixelated' }}
                       />
                     ) : (
                       <span className="text-xs font-bold text-white">{av.name[0]}</span>

@@ -9,7 +9,7 @@ import { ArcadeModal } from './components/ArcadeModal'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
-import { MapPin, Gamepad2 } from 'lucide-react'
+import { MapPin, Gamepad2, ZoomIn, ZoomOut } from 'lucide-react'
 
 interface NearbyStation {
   id: string
@@ -28,6 +28,7 @@ export function App() {
   const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo' | 'reflex'>('xo')
   const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
+  const [cameraZoom, setCameraZoom] = useState(1.15)
 
   // WebRTC Audio/Video Hook
   const {
@@ -120,13 +121,18 @@ export function App() {
     const handleNearbyStation = (station: NearbyStation | null) => {
       setNearbyStation(station)
     }
+    const handleZoomUpdated = (zoom: number) => {
+      setCameraZoom(zoom)
+    }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
     EventBus.on('nearby-station-changed', handleNearbyStation)
+    EventBus.on('camera-zoom-updated', handleZoomUpdated)
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
       EventBus.off('nearby-station-changed', handleNearbyStation)
+      EventBus.off('camera-zoom-updated', handleZoomUpdated)
     }
   }, [])
 
@@ -168,6 +174,31 @@ export function App() {
       {isJoined && (
         <>
           <GameCanvas userName={userName} userAvatar={userAvatar} />
+
+          {/* Top-Right Camera Zoom Controls */}
+          <div className="absolute top-4 right-4 z-30 flex items-center gap-1 bg-slate-900/90 backdrop-blur-xl px-2 py-1.5 rounded-2xl border border-white/10 shadow-xl">
+            <button
+              onClick={() => EventBus.emit('step-camera-zoom', -0.15)}
+              className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              title="Zoom Out (-)"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => EventBus.emit('set-camera-zoom', 1.15)}
+              className="px-2.5 h-8 rounded-xl hover:bg-slate-800 text-xs font-mono font-semibold text-slate-200 transition-colors cursor-pointer"
+              title="Reset Zoom (0)"
+            >
+              {Math.round(cameraZoom * 100)}%
+            </button>
+            <button
+              onClick={() => EventBus.emit('step-camera-zoom', 0.15)}
+              className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              title="Zoom In (+)"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+          </div>
 
           {/* Zone Entry Notification Toast */}
           {zoneNotice && (

@@ -8,8 +8,9 @@ export const createGameConfig = (parent: HTMLElement): Phaser.Types.Core.GameCon
     parent,
     width: '100%',
     height: '100%',
-    pixelArt: true,
-    roundPixels: true,
+    pixelArt: false,
+    roundPixels: false,
+    antialias: true,
     physics: {
       default: 'arcade',
       arcade: {

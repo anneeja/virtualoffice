@@ -24,9 +24,9 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     skin: '#fbd38d',
     skinShadow: '#e2ae64',
     hair: '#4a3222',
-    hairHighlight: '#6f4e37',
+    hairHighlight: '#7c583e',
     shirt: '#2563eb',
-    shirtShadow: '#1d4ed8',
+    shirtShadow: '#1e40af',
     pants: '#1e293b',
     shoes: '#0f172a',
     accessory: 'glasses',
@@ -39,10 +39,10 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     badgeColor: '#10b981',
     skin: '#fde0c8',
     skinShadow: '#e6be9a',
-    hair: '#1e1b2e',
-    hairHighlight: '#3b3556',
+    hair: '#221c35',
+    hairHighlight: '#473d68',
     shirt: '#10b981',
-    shirtShadow: '#059669',
+    shirtShadow: '#047857',
     pants: '#334155',
     shoes: '#f8fafc',
     accessory: 'clip',
@@ -58,7 +58,7 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     hair: '#d97706',
     hairHighlight: '#fbbf24',
     shirt: '#ea580c',
-    shirtShadow: '#c2410c',
+    shirtShadow: '#9a3412',
     pants: '#27272a',
     shoes: '#78350f',
     accessory: 'headphones',
@@ -72,9 +72,9 @@ export const AVATAR_STYLES: AvatarStyle[] = [
     skin: '#fbd38d',
     skinShadow: '#dca95e',
     hair: '#94a3b8',
-    hairHighlight: '#cbd5e1',
+    hairHighlight: '#e2e8f0',
     shirt: '#7c3aed',
-    shirtShadow: '#6d28d9',
+    shirtShadow: '#5b21b6',
     pants: '#18181b',
     shoes: '#a78bfa',
     accessory: 'badge',
@@ -84,8 +84,30 @@ export const AVATAR_STYLES: AvatarStyle[] = [
 
 export type Direction = 'down' | 'left' | 'right' | 'up'
 
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+  stroke?: string,
+  lineWidth = 1.5
+) {
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
+  ctx.fillStyle = fill
+  ctx.fill()
+  if (stroke) {
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = lineWidth
+    ctx.stroke()
+  }
+}
+
 /**
- * Draws a 16x20 pixel-art character onto a 32x40 HTMLCanvasElement (2x crisp pixel scale).
+ * Draws a smooth, high-detail chibi character onto a 64x80 HTMLCanvasElement.
  */
 export function drawCharacterToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -94,22 +116,14 @@ export function drawCharacterToCanvas(
   state: 'idle' | 'walk',
   frame: number
 ) {
-  ctx.clearRect(0, 0, 32, 40)
-  ctx.imageSmoothingEnabled = false
+  ctx.clearRect(0, 0, 64, 80)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
 
-  // Helper to draw a 2x2 pixel block on our 16x20 logical grid
-  const p = (gx: number, gy: number, color: string, w = 1, h = 1) => {
-    ctx.fillStyle = color
-    ctx.fillRect(gx * 2, gy * 2, w * 2, h * 2)
-  }
-
-  // Animation offsets
   const isWalking = state === 'walk'
-  const bobY = isWalking ? (frame % 2 === 0 ? -1 : 0) : frame === 1 ? 0 : 0
-  const breatheY = !isWalking && frame === 1 ? 1 : 0
+  const bobY = isWalking ? (frame % 2 === 0 ? -2.5 : 0.5) : frame === 1 ? 1.0 : 0
   const isBlinking = !isWalking && frame === 2
 
-  // Leg & arm offsets during walk cycle (4 frames: 0, 1, 2, 3)
   let leftLegY = 0
   let rightLegY = 0
   let leftArmY = 0
@@ -117,184 +131,287 @@ export function drawCharacterToCanvas(
 
   if (isWalking) {
     if (frame === 0) {
-      leftLegY = -1
-      rightLegY = 1
-      leftArmY = 1
-      rightArmY = -1
+      leftLegY = -3
+      rightLegY = 2.5
+      leftArmY = 3
+      rightArmY = -3
     } else if (frame === 2) {
-      leftLegY = 1
-      rightLegY = -1
-      leftArmY = -1
-      rightArmY = 1
+      leftLegY = 2.5
+      rightLegY = -3
+      leftArmY = -3
+      rightArmY = 3
     }
   }
 
   // 1. Soft elliptical ground shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
   ctx.beginPath()
-  ctx.ellipse(16, 37, isWalking && frame % 2 === 0 ? 9 : 10, 3.2, 0, 0, Math.PI * 2)
+  ctx.ellipse(32, 74, isWalking && frame % 2 === 0 ? 15 : 17, 5, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  const headY = 2 + bobY + (breatheY > 0 ? 0.5 : 0)
-  const torsoY = 10 + bobY + (breatheY > 0 ? 0.5 : 0)
+  const headY = 7 + bobY
+  const torsoY = 38 + bobY
+  const outline = 'rgba(15, 23, 42, 0.72)'
 
-  // Helper for rounded integer Y
-  const hy = Math.round(headY)
-  const ty = Math.round(torsoY)
-
-  // 2. Legs & Shoes (drawn below torso)
+  // 2. Legs & Rounded Shoes
   if (dir === 'down' || dir === 'up') {
     // Left leg
-    p(5, 15 + leftLegY, av.pants, 2, 2)
-    p(5, 17 + leftLegY, av.shoes, 2, 1)
+    roundRect(ctx, 21, 56 + leftLegY, 8, 13, 4, av.pants, outline, 1.4)
+    roundRect(ctx, 20, 65 + leftLegY, 10, 7, 3.5, av.shoes, outline, 1.4)
     // Right leg
-    p(9, 15 + rightLegY, av.pants, 2, 2)
-    p(9, 17 + rightLegY, av.shoes, 2, 1)
+    roundRect(ctx, 35, 56 + rightLegY, 8, 13, 4, av.pants, outline, 1.4)
+    roundRect(ctx, 34, 65 + rightLegY, 10, 7, 3.5, av.shoes, outline, 1.4)
   } else {
-    // Side view stride
-    const stride = isWalking ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : 0
-    p(6 + stride, 15, av.pants, 2, 2)
-    p(6 + stride, 17, av.shoes, 3, 1)
-    p(8 - stride, 15, av.pants, 2, 2)
-    p(8 - stride, 17, av.shoes, 3, 1)
+    const stride = isWalking ? (frame === 0 ? -4 : frame === 2 ? 4 : 0) : 0
+    roundRect(ctx, 25 + stride, 56, 8, 13, 4, av.pants, outline, 1.4)
+    roundRect(ctx, 24 + stride, 65, 11, 7, 3.5, av.shoes, outline, 1.4)
+    roundRect(ctx, 31 - stride, 56, 8, 13, 4, av.pants, outline, 1.4)
+    roundRect(ctx, 30 - stride, 65, 11, 7, 3.5, av.shoes, outline, 1.4)
   }
 
-  // 3. Arms & Hands
+  // 3. Arms & Hands (Front/Back view)
   if (dir === 'down' || dir === 'up') {
     // Left arm
-    p(3, ty + leftArmY, av.shirtShadow, 2, 4)
-    p(3, ty + 4 + leftArmY, av.skin, 2, 1)
+    roundRect(ctx, 13, torsoY + 2 + leftArmY, 7, 15, 3.5, av.shirtShadow, outline, 1.4)
+    ctx.beginPath()
+    ctx.arc(16.5, torsoY + 17 + leftArmY, 3.3, 0, Math.PI * 2)
+    ctx.fillStyle = av.skin
+    ctx.fill()
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+
     // Right arm
-    p(11, ty + rightArmY, av.shirtShadow, 2, 4)
-    p(11, ty + 4 + rightArmY, av.skin, 2, 1)
+    roundRect(ctx, 44, torsoY + 2 + rightArmY, 7, 15, 3.5, av.shirtShadow, outline, 1.4)
+    ctx.beginPath()
+    ctx.arc(47.5, torsoY + 17 + rightArmY, 3.3, 0, Math.PI * 2)
+    ctx.fillStyle = av.skin
+    ctx.fill()
+    ctx.stroke()
   }
 
-  // 4. Torso / Shirt
-  if (dir === 'down' || dir === 'up') {
-    p(5, ty, av.shirt, 6, 5)
-    // Shading on bottom hem
-    p(5, ty + 4, av.shirtShadow, 6, 1)
-    if (dir === 'down') {
-      // White undershirt / collar detail
-      p(7, ty, '#f8fafc', 2, 2)
-      if (av.accessory === 'badge') {
-        p(9, ty + 2, av.accessoryColor, 1, 1)
-      }
-      if (av.accessory === 'headphones') {
-        p(6, ty, av.accessoryColor, 4, 1)
-      }
-    }
-  } else {
-    // Side torso
-    p(5, ty, av.shirt, 6, 5)
-    p(5, ty + 4, av.shirtShadow, 6, 1)
-    // Swinging side arm
-    const armSwing = isWalking ? (frame === 0 ? -1 : frame === 2 ? 1 : 0) : 0
-    p(7 + armSwing, ty + 1, av.shirtShadow, 2, 3)
-    p(7 + armSwing, ty + 4, av.skin, 2, 1)
-  }
+  // 4. Torso / Jacket
+  const torsoGrad = ctx.createLinearGradient(0, torsoY, 0, torsoY + 22)
+  torsoGrad.addColorStop(0, av.shirt)
+  torsoGrad.addColorStop(1, av.shirtShadow)
 
-  // 5. Head & Face
-  // Dark subtle outline around head
-  p(4, hy - 1, '#1e1b2e', 8, 1)
-  p(3, hy, '#1e1b2e', 1, 7)
-  p(12, hy, '#1e1b2e', 1, 7)
-
-  // Face skin base
-  p(4, hy, av.skin, 8, 8)
-  p(4, hy + 7, av.skinShadow, 8, 1)
+  ctx.beginPath()
+  ctx.roundRect(19, torsoY, 26, 22, 8)
+  ctx.fillStyle = torsoGrad
+  ctx.fill()
+  ctx.strokeStyle = outline
+  ctx.lineWidth = 1.6
+  ctx.stroke()
 
   if (dir === 'down') {
-    // Hair top + bangs
-    p(4, hy - 1, av.hair, 8, 3)
-    p(5, hy, av.hairHighlight, 5, 1)
-    p(4, hy + 2, av.hair, 2, 2)
-    p(10, hy + 2, av.hair, 2, 2)
-    // Cute hair clip for Mina
-    if (av.accessory === 'clip') {
-      p(10, hy + 1, av.accessoryColor, 2, 1)
+    // Soft collar / tee
+    ctx.beginPath()
+    ctx.moveTo(27, torsoY + 1)
+    ctx.lineTo(37, torsoY + 1)
+    ctx.lineTo(32, torsoY + 8)
+    ctx.closePath()
+    ctx.fillStyle = '#f8fafc'
+    ctx.fill()
+
+    if (av.accessory === 'badge') {
+      ctx.beginPath()
+      ctx.arc(38, torsoY + 9, 2.5, 0, Math.PI * 2)
+      ctx.fillStyle = av.accessoryColor
+      ctx.fill()
     }
+    if (av.accessory === 'headphones') {
+      roundRect(ctx, 24, torsoY + 1, 16, 4.5, 2.5, av.accessoryColor, outline, 1)
+    }
+  } else if (dir === 'left' || dir === 'right') {
+    // Swinging side arm
+    const swing = isWalking ? (frame === 0 ? -4 : frame === 2 ? 4 : 0) : 0
+    roundRect(ctx, 28 + swing, torsoY + 4, 8, 14, 4, av.shirtShadow, outline, 1.4)
+    ctx.beginPath()
+    ctx.arc(32 + swing, torsoY + 18, 3.3, 0, Math.PI * 2)
+    ctx.fillStyle = av.skin
+    ctx.fill()
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+  }
+
+  // 5. Smooth Rounded Head
+  const headCenterX = 32
+  const headCenterY = headY + 17
+
+  // Head base circle/oval
+  ctx.beginPath()
+  ctx.ellipse(headCenterX, headCenterY, 15.5, 14.5, 0, 0, Math.PI * 2)
+  ctx.fillStyle = av.skin
+  ctx.fill()
+  ctx.strokeStyle = outline
+  ctx.lineWidth = 1.8
+  ctx.stroke()
+
+  // Subtle chin shading
+  ctx.beginPath()
+  ctx.arc(headCenterX, headCenterY + 1, 13.5, 0.25 * Math.PI, 0.75 * Math.PI)
+  ctx.strokeStyle = av.skinShadow
+  ctx.lineWidth = 2.2
+  ctx.stroke()
+
+  if (dir === 'down') {
+    // Rounded hair cap & side locks
+    ctx.beginPath()
+    ctx.ellipse(headCenterX, headCenterY - 5, 16, 11.5, 0, Math.PI * 0.9, Math.PI * 2.1)
+    ctx.quadraticCurveTo(44, headCenterY + 2, 41, headCenterY - 2)
+    ctx.quadraticCurveTo(32, headCenterY - 7, 23, headCenterY - 2)
+    ctx.quadraticCurveTo(20, headCenterY + 2, 16.5, headCenterY - 2)
+    ctx.closePath()
+    ctx.fillStyle = av.hair
+    ctx.fill()
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+
+    // Hair highlight shine
+    ctx.beginPath()
+    ctx.ellipse(27, headCenterY - 10, 6, 2.2, -0.2, 0, Math.PI * 2)
+    ctx.fillStyle = av.hairHighlight
+    ctx.fill()
+
+    // Hair clip
+    if (av.accessory === 'clip') {
+      roundRect(ctx, 39, headCenterY - 7, 6, 3, 1.5, av.accessoryColor)
+    }
+
+    // Soft rosy cheeks
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.35)'
+    ctx.beginPath()
+    ctx.ellipse(22, headCenterY + 4.5, 3.2, 1.8, 0, 0, Math.PI * 2)
+    ctx.ellipse(42, headCenterY + 4.5, 3.2, 1.8, 0, 0, Math.PI * 2)
+    ctx.fill()
+
     // Eyes
     if (isBlinking) {
-      p(5, hy + 5, '#1e293b', 2, 1)
-      p(9, hy + 5, '#1e293b', 2, 1)
+      ctx.strokeStyle = '#0f172a'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(23.5, headCenterY + 1.5)
+      ctx.lineTo(27.5, headCenterY + 1.5)
+      ctx.moveTo(36.5, headCenterY + 1.5)
+      ctx.lineTo(40.5, headCenterY + 1.5)
+      ctx.stroke()
     } else {
-      p(5, hy + 4, '#0f172a', 2, 2)
-      p(9, hy + 4, '#0f172a', 2, 2)
-      // Eye sparkle
-      p(5, hy + 4, '#ffffff', 1, 1)
-      p(9, hy + 4, '#ffffff', 1, 1)
-    }
-    // Cheeks blush
-    p(4, hy + 6, '#fda4af', 1, 1)
-    p(11, hy + 6, '#fda4af', 1, 1)
-
-    // Glasses
-    if (av.accessory === 'glasses') {
-      p(4, hy + 4, av.accessoryColor, 3, 2)
-      p(9, hy + 4, av.accessoryColor, 3, 2)
-      p(7, hy + 4, '#60a5fa', 2, 1)
-      if (!isBlinking) {
-        p(5, hy + 4, '#0f172a', 1, 2)
-        p(10, hy + 4, '#0f172a', 1, 2)
+      for (const ex of [25.5, 38.5]) {
+        ctx.beginPath()
+        ctx.ellipse(ex, headCenterY + 1, 2.2, 2.8, 0, 0, Math.PI * 2)
+        ctx.fillStyle = '#0f172a'
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(ex - 0.7, headCenterY + 0.1, 0.9, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffffff'
+        ctx.fill()
       }
     }
-    if (av.accessory === 'headphones') {
-      p(3, hy + 2, av.accessoryColor, 1, 4)
-      p(12, hy + 2, av.accessoryColor, 1, 4)
-    }
-  } else if (dir === 'left') {
-    // Hair covering right/back side
-    p(4, hy - 1, av.hair, 8, 3)
-    p(5, hy, av.hairHighlight, 5, 1)
-    p(8, hy + 2, av.hair, 4, 5)
-    // Eye on left
-    if (isBlinking) {
-      p(5, hy + 5, '#1e293b', 2, 1)
-    } else {
-      p(5, hy + 4, '#0f172a', 2, 2)
-      p(5, hy + 4, '#ffffff', 1, 1)
-    }
-    p(4, hy + 6, '#fda4af', 1, 1)
+
+    // Subtle smile
+    ctx.beginPath()
+    ctx.arc(headCenterX, headCenterY + 5, 2.5, 0.15 * Math.PI, 0.85 * Math.PI)
+    ctx.strokeStyle = '#9a5b42'
+    ctx.lineWidth = 1.4
+    ctx.stroke()
+
     if (av.accessory === 'glasses') {
-      p(4, hy + 4, av.accessoryColor, 3, 2)
-      if (!isBlinking) p(5, hy + 4, '#0f172a', 1, 2)
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.roundRect(21, headCenterY - 2.5, 9, 7, 2.5)
+      ctx.roundRect(34, headCenterY - 2.5, 9, 7, 2.5)
+      ctx.moveTo(30, headCenterY + 0.5)
+      ctx.lineTo(34, headCenterY + 0.5)
+      ctx.stroke()
     }
     if (av.accessory === 'headphones') {
-      p(9, hy + 2, av.accessoryColor, 2, 4)
+      roundRect(ctx, 13.5, headCenterY - 5, 4.5, 11, 2.2, av.accessoryColor, outline, 1.2)
+      roundRect(ctx, 46, headCenterY - 5, 4.5, 11, 2.2, av.accessoryColor, outline, 1.2)
     }
-  } else if (dir === 'right') {
-    // Hair covering left/back side
-    p(4, hy - 1, av.hair, 8, 3)
-    p(5, hy, av.hairHighlight, 5, 1)
-    p(4, hy + 2, av.hair, 4, 5)
-    // Eye on right
+  } else if (dir === 'left' || dir === 'right') {
+    const facingLeft = dir === 'left'
+
+    // Hair back & top
+    ctx.beginPath()
+    ctx.ellipse(headCenterX, headCenterY - 4, 16, 12, 0, Math.PI * 0.95, Math.PI * 2.05)
+    ctx.fillStyle = av.hair
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(facingLeft ? 40 : 24, headCenterY, 8, 12, 0, 0, Math.PI * 2)
+    ctx.fillStyle = av.hair
+    ctx.fill()
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 1.4
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.ellipse(headCenterX, headCenterY - 10, 6, 2.2, 0, 0, Math.PI * 2)
+    ctx.fillStyle = av.hairHighlight
+    ctx.fill()
+
+    // Side eye
+    const eyeX = facingLeft ? 23 : 41
     if (isBlinking) {
-      p(9, hy + 5, '#1e293b', 2, 1)
+      ctx.strokeStyle = '#0f172a'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(eyeX - 2, headCenterY + 1.5)
+      ctx.lineTo(eyeX + 2, headCenterY + 1.5)
+      ctx.stroke()
     } else {
-      p(9, hy + 4, '#0f172a', 2, 2)
-      p(10, hy + 4, '#ffffff', 1, 1)
+      ctx.beginPath()
+      ctx.ellipse(eyeX, headCenterY + 1, 2, 2.7, 0, 0, Math.PI * 2)
+      ctx.fillStyle = '#0f172a'
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(eyeX - 0.5, headCenterY + 0.2, 0.8, 0, Math.PI * 2)
+      ctx.fillStyle = '#ffffff'
+      ctx.fill()
     }
-    p(11, hy + 6, '#fda4af', 1, 1)
+
+    // Cheek
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.35)'
+    ctx.beginPath()
+    ctx.ellipse(facingLeft ? 21 : 43, headCenterY + 4.5, 2.5, 1.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+
     if (av.accessory === 'glasses') {
-      p(9, hy + 4, av.accessoryColor, 3, 2)
-      if (!isBlinking) p(10, hy + 4, '#0f172a', 1, 2)
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.roundRect(eyeX - 4.5, headCenterY - 2.5, 8.5, 7, 2.5)
+      ctx.stroke()
     }
     if (av.accessory === 'headphones') {
-      p(5, hy + 2, av.accessoryColor, 2, 4)
+      roundRect(ctx, facingLeft ? 34 : 23, headCenterY - 5, 7, 11, 3.5, av.accessoryColor, outline, 1.2)
     }
   } else if (dir === 'up') {
-    // Back of head: full hair
-    p(4, hy - 1, av.hair, 8, 8)
-    p(5, hy, av.hairHighlight, 6, 2)
-    p(4, hy + 6, av.hair, 8, 2)
+    // Full smooth hair back
+    ctx.beginPath()
+    ctx.ellipse(headCenterX, headCenterY - 1, 16, 15, 0, 0, Math.PI * 2)
+    ctx.fillStyle = av.hair
+    ctx.fill()
+    ctx.strokeStyle = outline
+    ctx.lineWidth = 1.6
+    ctx.stroke()
+
+    ctx.beginPath()
+    ctx.ellipse(headCenterX, headCenterY - 8, 8, 3, 0, 0, Math.PI * 2)
+    ctx.fillStyle = av.hairHighlight
+    ctx.fill()
+
     if (av.accessory === 'clip') {
-      p(9, hy + 3, av.accessoryColor, 2, 1)
+      roundRect(ctx, 36, headCenterY + 1, 6, 3, 1.5, av.accessoryColor)
     }
     if (av.accessory === 'headphones') {
-      p(3, hy + 2, av.accessoryColor, 1, 4)
-      p(12, hy + 2, av.accessoryColor, 1, 4)
-      p(4, hy - 1, av.accessoryColor, 8, 1)
+      ctx.strokeStyle = av.accessoryColor
+      ctx.lineWidth = 3.5
+      ctx.beginPath()
+      ctx.arc(headCenterX, headCenterY - 1, 16.5, Math.PI, Math.PI * 2)
+      ctx.stroke()
     }
   }
 }
@@ -306,8 +423,8 @@ export function getAvatarPreviewDataUrl(avatarId: string): string {
   if (typeof document === 'undefined') return ''
   const av = AVATAR_STYLES.find((a) => a.id === avatarId) || AVATAR_STYLES[0]
   const canvas = document.createElement('canvas')
-  canvas.width = 32
-  canvas.height = 40
+  canvas.width = 64
+  canvas.height = 80
   const ctx = canvas.getContext('2d')
   if (ctx) {
     drawCharacterToCanvas(ctx, av, 'down', 'idle', 0)
