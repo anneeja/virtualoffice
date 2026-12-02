@@ -754,6 +754,81 @@ function pxBox(
 }
 
 /**
+ * Draws a genuinely rounded pixel-art silhouette given per-row horizontal insets.
+ * Automatically preserves continuous 1px dark outlines across curved steps.
+ */
+function pxSilhouette(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  insets: number[],
+  fill: string,
+  outline = INK,
+  shade?: string,
+  openBottom = false
+) {
+  const h = insets.length
+  for (let r = 0; r < h; r++) {
+    const ins = insets[r]
+    const span = w - ins * 2
+    if (span <= 0) continue
+
+    if (r === 0 || (!openBottom && r === h - 1)) {
+      px(ctx, x + ins, y + r, span, 1, outline)
+      continue
+    }
+
+    const prev = insets[r - 1]
+    const next = r < h - 1 ? insets[r + 1] : ins
+    const exposedAdj = openBottom && r === h - 1 ? prev : Math.max(prev, next)
+    const borderW = Math.max(1, exposedAdj - ins)
+    const innerStart = ins + borderW
+    const innerW = w - innerStart * 2
+
+    px(ctx, x + ins, y + r, borderW, 1, outline)
+    px(ctx, x + w - ins - borderW, y + r, borderW, 1, outline)
+    if (innerW > 0) {
+      const color = shade && !openBottom && r === h - 2 ? shade : fill
+      px(ctx, x + innerStart, y + r, innerW, 1, color)
+    }
+  }
+}
+
+/**
+ * Draws a pointed triangular chibi pixel ear (used by cats, shibas, foxes, corgis).
+ */
+function pxPointedEar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  fill: string,
+  innerColor?: string,
+  mirror = false,
+  outline = INK
+) {
+  // 5-wide at base, tapering cleanly to a 2px slanted tip
+  const tipX = mirror ? x + 2 : x + 1
+  const midX = mirror ? x + 1 : x
+  px(ctx, tipX, y, 2, 1, outline)
+  px(ctx, midX, y + 1, 1, 1, outline)
+  px(ctx, midX + 1, y + 1, 2, 1, fill)
+  px(ctx, midX + 3, y + 1, 1, 1, outline)
+  px(ctx, x, y + 2, 1, 3, outline)
+  px(ctx, x + 1, y + 2, 3, 3, fill)
+  px(ctx, x + 4, y + 2, 1, 3, outline)
+  if (innerColor) {
+    px(ctx, mirror ? x + 2 : x + 1, y + 2, 2, 2, innerColor)
+  }
+}
+
+const HUMAN_HEAD_INSETS = [5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 3, 5]
+const HUMAN_HAIR_DOME_INSETS = [6, 4, 2, 1, 1, 0, 0]
+const HUMAN_HAIR_BACK_INSETS = [6, 4, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 6]
+const PET_HEAD_INSETS = [5, 3, 2, 1, 1, 0, 0, 0, 0, 1, 1, 2, 3, 5]
+const PET_BODY_INSETS = [2, 1, 0, 0, 0, 0, 0, 0, 1, 2]
+
+/**
  * Draws glossy Codex-Pet style chibi pixel eyes (2x3 or 3x3 blocks with white catchlight).
  */
 function drawPixelEyes(
@@ -872,80 +947,98 @@ export function drawCharacterToCanvas(
     px(ctx, 15 + sw, ty + 7, 2, 2, av.skin)
   }
 
-  // Oversized 2-head Codex-style Pixel Chibi Head (18x16!)
-  pxBox(ctx, 7, hy + 2, 18, 15, av.skin, INK, av.skinShadow)
+  // Oversized 2-head Codex-style Rounded Pixel Chibi Head (18x15 mochi curve)
+  pxSilhouette(ctx, 7, hy + 1, 18, HUMAN_HEAD_INSETS, av.skin, INK, av.skinShadow)
 
   if (dir === 'down') {
-    // Rosy pixel cheeks + cute tiny smile
-    px(ctx, 9, hy + 12, 2, 1, '#fb7185')
-    px(ctx, 21, hy + 12, 2, 1, '#fb7185')
-    px(ctx, 15, hy + 13, 2, 1, '#9a4a3a')
+    // Rosy pixel cheeks + cute tiny smile (kept cleanly inside curved jawline)
+    px(ctx, 9, hy + 11, 2, 1, '#fb7185')
+    px(ctx, 21, hy + 11, 2, 1, '#fb7185')
+    px(ctx, 15, hy + 12, 2, 1, '#9a4a3a')
 
     // Expressive Codex pixel eyes
-    drawPixelEyes(ctx, 10, 19, hy + 9, av, isBlinking)
+    drawPixelEyes(ctx, 10, 19, hy + 8, av, isBlinking)
 
-    // Hair Crown & Pixel Bangs
-    pxBox(ctx, 6, hy, 20, 7, av.hair, INK)
-    px(ctx, 9, hy + 2, 10, 1, av.hairHighlight)
+    // Rounded Hair Crown (open bottom so bangs blend naturally onto forehead)
+    pxSilhouette(ctx, 6, hy, 20, HUMAN_HAIR_DOME_INSETS, av.hair, INK, undefined, true)
+    px(ctx, 10, hy + 2, 10, 1, av.hairHighlight)
+
+    // Tapered side hair locks curving along temples without widening head into a brick
+    px(ctx, 6, hy + 7, 1, 3, INK)
+    px(ctx, 7, hy + 7, 1, 3, av.hair)
+    px(ctx, 25, hy + 7, 1, 3, INK)
+    px(ctx, 24, hy + 7, 1, 3, av.hair)
+
     if (av.hairStyle === 'spiky' || av.hairStyle === 'messy') {
       px(ctx, 8, hy + 6, 3, 3, av.hair)
       px(ctx, 13, hy + 5, 3, 4, av.hair)
       px(ctx, 18, hy + 6, 3, 3, av.hair)
-      px(ctx, 15, hy - 2, 2, 2, av.hair) // cowlick
+      px(ctx, 14, hy - 2, 1, 2, INK)
+      px(ctx, 15, hy - 2, 2, 2, av.hair)
+      px(ctx, 17, hy - 1, 1, 1, INK)
     } else if (av.hairStyle === 'cool') {
-      px(ctx, 8, hy + 6, 4, 4, av.hair)
+      px(ctx, 8, hy + 6, 4, 3, av.hair)
       px(ctx, 14, hy + 6, 3, 3, av.hair)
-      px(ctx, 20, hy + 6, 3, 5, av.hair)
+      px(ctx, 20, hy + 6, 3, 4, av.hair)
     } else {
-      // Bob / Long / Twintails side locks
-      px(ctx, 7, hy + 6, 2, 8, av.hair)
-      px(ctx, 23, hy + 6, 2, 8, av.hair)
+      // Bob / Long / Twintails curved side locks & parted bangs
+      px(ctx, 6, hy + 9, 1, 4, INK)
+      px(ctx, 7, hy + 9, 2, 4, av.hair)
+      px(ctx, 25, hy + 9, 1, 4, INK)
+      px(ctx, 23, hy + 9, 2, 4, av.hair)
       px(ctx, 10, hy + 6, 3, 2, av.hair)
       px(ctx, 19, hy + 6, 3, 2, av.hair)
     }
 
     // Accessories
     if (av.id === 'char7') {
-      // Cat ears & maid frills
-      pxBox(ctx, 8, hy - 3, 4, 4, av.hair, INK)
-      px(ctx, 9, hy - 2, 2, 2, '#f472b6')
-      pxBox(ctx, 20, hy - 3, 4, 4, av.hair, INK)
-      px(ctx, 21, hy - 2, 2, 2, '#f472b6')
-      px(ctx, 11, hy, 10, 2, '#ffffff')
+      // Pointed cat ears & maid frills fitted along curved dome
+      pxPointedEar(ctx, 7, hy - 2, av.hair, '#f472b6', false)
+      pxPointedEar(ctx, 20, hy - 2, av.hair, '#f472b6', true)
+      px(ctx, 12, hy + 1, 8, 2, '#ffffff')
     }
     if (av.accessory === 'glasses') {
-      px(ctx, 9, hy + 8, 5, 4, 'rgba(147, 197, 253, 0.35)')
-      px(ctx, 18, hy + 8, 5, 4, 'rgba(147, 197, 253, 0.35)')
-      px(ctx, 9, hy + 8, 5, 1, av.accessoryColor)
-      px(ctx, 18, hy + 8, 5, 1, av.accessoryColor)
-      px(ctx, 14, hy + 9, 4, 1, av.accessoryColor)
+      px(ctx, 9, hy + 7, 5, 4, 'rgba(147, 197, 253, 0.35)')
+      px(ctx, 18, hy + 7, 5, 4, 'rgba(147, 197, 253, 0.35)')
+      px(ctx, 9, hy + 7, 5, 1, av.accessoryColor)
+      px(ctx, 18, hy + 7, 5, 1, av.accessoryColor)
+      px(ctx, 14, hy + 8, 4, 1, av.accessoryColor)
     } else if (av.accessory === 'clip') {
       px(ctx, 20, hy + 4, 3, 2, av.accessoryColor)
     } else if (av.accessory === 'star') {
-      px(ctx, 21, hy + 3, 3, 3, av.accessoryColor)
+      px(ctx, 20, hy + 3, 3, 2, av.accessoryColor)
     } else if (av.accessory === 'headphones') {
-      pxBox(ctx, 5, hy + 6, 3, 6, av.accessoryColor, INK)
-      pxBox(ctx, 24, hy + 6, 3, 6, av.accessoryColor, INK)
+      pxSilhouette(ctx, 5, hy + 6, 3, [1, 0, 0, 0, 0, 1], av.accessoryColor, INK)
+      pxSilhouette(ctx, 24, hy + 6, 3, [1, 0, 0, 0, 0, 1], av.accessoryColor, INK)
     }
   } else if (dir === 'left' || dir === 'right') {
     const facingLeft = dir === 'left'
-    px(ctx, facingLeft ? 9 : 21, hy + 12, 2, 1, '#fb7185')
-    drawPixelEyes(ctx, 10, 19, hy + 9, av, isBlinking, facingLeft ? 'left' : 'right')
+    px(ctx, facingLeft ? 9 : 21, hy + 11, 2, 1, '#fb7185')
+    drawPixelEyes(ctx, 10, 19, hy + 8, av, isBlinking, facingLeft ? 'left' : 'right')
 
-    pxBox(ctx, 6, hy, 20, 7, av.hair, INK)
-    pxBox(ctx, facingLeft ? 18 : 7, hy + 5, 8, 11, av.hair, INK)
+    pxSilhouette(ctx, 6, hy, 20, HUMAN_HAIR_DOME_INSETS, av.hair, INK, undefined, true)
     px(ctx, 11, hy + 2, 8, 1, av.hairHighlight)
+
+    // Rounded back-of-head hair following jawline curve
+    const bx = facingLeft ? 19 : 7
+    px(ctx, bx, hy + 6, 6, 4, av.hair)
+    px(ctx, facingLeft ? 25 : 6, hy + 7, 1, 3, INK)
+    px(ctx, facingLeft ? 20 : 7, hy + 10, 4, 3, av.hair)
+    px(ctx, facingLeft ? 24 : 7, hy + 10, 1, 3, INK)
+    px(ctx, facingLeft ? 20 : 8, hy + 13, 3, 1, av.hairShadow)
+    px(ctx, facingLeft ? 20 : 8, hy + 14, 3, 1, INK)
+
     if (av.accessory === 'headphones') {
-      pxBox(ctx, facingLeft ? 16 : 12, hy + 6, 4, 6, av.accessoryColor, INK)
+      pxSilhouette(ctx, facingLeft ? 16 : 12, hy + 6, 4, [1, 0, 0, 0, 0, 1], av.accessoryColor, INK)
     }
   } else {
-    pxBox(ctx, 6, hy, 20, 17, av.hair, INK, av.hairShadow)
+    pxSilhouette(ctx, 6, hy, 20, HUMAN_HAIR_BACK_INSETS, av.hair, INK, av.hairShadow)
     px(ctx, 10, hy + 3, 12, 2, av.hairHighlight)
     if (av.hairStyle === 'long') {
-      pxBox(ctx, 7, hy + 14, 18, 10, av.hairShadow, INK)
+      pxSilhouette(ctx, 7, hy + 12, 18, [0, 0, 0, 0, 0, 0, 1, 1, 2, 3], av.hairShadow, INK)
     } else if (av.hairStyle === 'twintails') {
-      pxBox(ctx, 4, hy + 8, 4, 13, av.hair, INK)
-      pxBox(ctx, 24, hy + 8, 4, 13, av.hair, INK)
+      pxSilhouette(ctx, 4, hy + 7, 4, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], av.hair, INK, av.hairShadow)
+      pxSilhouette(ctx, 24, hy + 7, 4, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], av.hair, INK, av.hairShadow)
     }
   }
 }
@@ -973,29 +1066,43 @@ function drawPixelPet(
 
   const y = 14 + hop
 
-  // 1. Sage Slime (bouncy pixel slime + gold halo)
+  // 1. Sage Slime (teardrop rounded pixel slime + gold halo)
   if (variant === 'slime') {
     const sq = isWalking && frame % 2 === 1 ? 1 : 0
-    px(ctx, 11, y - 3, 10, 2, '#fde047')
-    pxBox(ctx, 6 - sq, y + 3 + sq, 20 + sq * 2, 18 - sq, av.skin, INK, av.skinShadow)
-    px(ctx, 9, y + 6 + sq, 4, 2, '#e0f2fe')
+    const slimeInsets =
+      sq === 0
+        ? [6, 4, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 4]
+        : [7, 5, 3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 2, 4]
+    px(ctx, 12, y - 2, 8, 2, '#fde047')
+    px(ctx, 13, y - 2, 6, 1, '#fef9c3')
+    pxSilhouette(ctx, 6 - sq, y + 4 + sq, 20 + sq * 2, slimeInsets, av.skin, INK, av.skinShadow)
+    px(ctx, 10, y + 7 + sq, 3, 2, '#e0f2fe')
     if (dir !== 'up') {
       const sx = dir === 'left' ? -2 : dir === 'right' ? 2 : 0
-      drawPixelEyes(ctx, 10 + sx, 19 + sx, y + 10 + sq, av, isBlinking)
-      px(ctx, 15 + sx, y + 14 + sq, 2, 1, INK)
+      drawPixelEyes(ctx, 10 + sx, 19 + sx, y + 11 + sq, av, isBlinking)
+      px(ctx, 15 + sx, y + 15 + sq, 2, 1, INK)
     }
     return
   }
 
-  // 2. Dev Ghost (floating pixel ghost + wavy bottom + star)
+  // 2. Dev Ghost (rounded dome floating ghost + wavy scallops + star)
   if (variant === 'ghost') {
-    pxBox(ctx, 7, y - 2, 18, 21, '#f5f3ff', INK, '#ddd6fe')
-    px(ctx, 8, y + 18, 3, 2, '#ddd6fe')
-    px(ctx, 14, y + 18, 4, 2, '#ddd6fe')
-    px(ctx, 21, y + 18, 3, 2, '#ddd6fe')
+    const ghostInsets = [5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    pxSilhouette(ctx, 7, y - 2, 18, ghostInsets, '#f5f3ff', INK, undefined, true)
+    // Outlined wavy bottom scallops
+    px(ctx, 7, y + 16, 1, 2, INK)
+    px(ctx, 8, y + 16, 3, 2, '#ddd6fe')
+    px(ctx, 8, y + 18, 3, 1, INK)
+    px(ctx, 11, y + 16, 3, 1, INK)
+    px(ctx, 14, y + 16, 4, 2, '#ddd6fe')
+    px(ctx, 14, y + 18, 4, 1, INK)
+    px(ctx, 18, y + 16, 3, 1, INK)
+    px(ctx, 21, y + 16, 3, 2, '#ddd6fe')
+    px(ctx, 21, y + 18, 3, 1, INK)
+    px(ctx, 24, y + 16, 1, 2, INK)
     px(ctx, 25, y - 2 + tailWag, 2, 2, '#fde047')
     if (dir !== 'up') {
-      const sx = dir === 'left' ? -2 : dir === 'right' ? 2 : 0
+      const sx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0
       drawPixelEyes(ctx, 10 + sx, 19 + sx, y + 6, av, isBlinking)
       px(ctx, 9 + sx, y + 10, 2, 1, '#f472b6')
       px(ctx, 21 + sx, y + 10, 2, 1, '#f472b6')
@@ -1004,20 +1111,20 @@ function drawPixelPet(
     return
   }
 
-  // 3. Codex Bot (Tasky mini helper robot with glowing visor)
+  // 3. Codex Bot (rounded mini CRT helper robot with glowing visor)
   if (variant === 'bot') {
     px(ctx, 15, y - 6, 2, 4, INK)
-    px(ctx, 14, y - 8, 4, 3, '#22d3ee')
-    pxBox(ctx, 7, y - 3, 18, 15, '#f8fafc', INK, '#cbd5e1')
-    pxBox(ctx, 5, y + 2, 3, 5, '#22d3ee', INK)
-    pxBox(ctx, 24, y + 2, 3, 5, '#22d3ee', INK)
+    pxSilhouette(ctx, 14, y - 9, 4, [1, 0, 0, 1], '#22d3ee', INK)
+    pxSilhouette(ctx, 7, y - 3, 18, [3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3], '#f8fafc', INK, '#cbd5e1')
+    pxSilhouette(ctx, 5, y + 2, 3, [1, 0, 0, 0, 1], '#22d3ee', INK)
+    pxSilhouette(ctx, 24, y + 2, 3, [1, 0, 0, 0, 1], '#22d3ee', INK)
     pxBox(ctx, 10, y + 12, 12, 9, '#e2e8f0', INK, '#94a3b8')
     px(ctx, 13, y + 14, 6, 3, '#22d3ee')
     pxBox(ctx, 7, y + 13 + step, 3, 5, '#cbd5e1', INK)
     pxBox(ctx, 22, y + 13 - step, 3, 5, '#cbd5e1', INK)
     if (dir !== 'up') {
       const sx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0
-      px(ctx, 9 + sx, y - 1, 14, 10, '#0f172a')
+      px(ctx, 10 + sx, y, 12, 8, '#0f172a')
       if (isBlinking) {
         px(ctx, 11 + sx, y + 3, 3, 1, '#22d3ee')
         px(ctx, 18 + sx, y + 3, 3, 1, '#22d3ee')
@@ -1025,17 +1132,17 @@ function drawPixelPet(
         px(ctx, 11 + sx, y + 2, 3, 4, '#22d3ee')
         px(ctx, 18 + sx, y + 2, 3, 4, '#22d3ee')
       }
-      px(ctx, 14 + sx, y + 7, 4, 1, '#22d3ee')
+      px(ctx, 14 + sx, y + 6, 4, 1, '#22d3ee')
     }
     return
   }
 
-  // 4. Animal & Creature Codex Pets (32x40 pixel-art chibi)
+  // 4. Animal & Creature Codex Pets (32x40 rounded mochi pixel-art chibi)
   // Tail & optional dragon wings behind body
   if (dir !== 'up') {
     if (variant === 'dragon') {
-      pxBox(ctx, 3, y + 9 + tailWag, 5, 6, '#fbbf24', INK)
-      pxBox(ctx, 24, y + 9 + tailWag, 5, 6, '#fbbf24', INK)
+      pxSilhouette(ctx, 3, y + 9 + tailWag, 5, [1, 0, 0, 0, 1, 2], '#fbbf24', INK)
+      pxSilhouette(ctx, 24, y + 9 + tailWag, 5, [1, 0, 0, 0, 1, 2], '#fbbf24', INK)
     }
     if (variant !== 'penguin' && variant !== 'frog' && variant !== 'capybara') {
       const tx = dir === 'left' ? 23 : 4
@@ -1045,13 +1152,13 @@ function drawPixelPet(
           : variant === 'redpanda'
             ? '#9a3412'
             : av.skin
-      pxBox(ctx, tx, y + 13 + tailWag, 5, 5, tColor, INK)
+      pxSilhouette(ctx, tx, y + 13 + tailWag, 5, [1, 0, 0, 0, 1], tColor, INK)
       if (variant === 'dragon') px(ctx, tx + 1, y + 12 + tailWag, 3, 2, '#f97316')
     }
   }
 
-  // Body & Feet
-  pxBox(ctx, 9, y + 10, 14, 10, av.skin, INK, av.skinShadow)
+  // Rounded Body & Feet
+  pxSilhouette(ctx, 9, y + 10, 14, PET_BODY_INSETS, av.skin, INK, av.skinShadow)
   if (variant !== 'kitten' && variant !== 'duck' && variant !== 'capybara') {
     const bellyColor = variant === 'dragon' || variant === 'dino' ? '#fde68a' : variant === 'frog' ? '#bef264' : '#fffbeb'
     px(ctx, 12, y + 12, 8, 6, bellyColor)
@@ -1069,7 +1176,7 @@ function drawPixelPet(
     pxBox(ctx, 20, y + 10, 3, 8, '#22c55e', INK)
   }
 
-  // Collar / Scarf / Bell
+  // Collar / Scarf / Bell (fitted cleanly to curved PET_BODY_INSETS)
   if (
     variant === 'shiba' ||
     variant === 'calico' ||
@@ -1079,70 +1186,80 @@ function drawPixelPet(
     variant === 'penguin' ||
     variant === 'redpanda'
   ) {
-    px(ctx, 10, y + 10, 12, 2, av.accent)
+    px(ctx, 11, y + 11, 10, 1, av.accent)
+    px(ctx, 10, y + 12, 12, 1, av.accent)
     if (variant === 'calico' || variant === 'kitten') {
-      px(ctx, 15, y + 12, 2, 2, '#facc15')
+      px(ctx, 15, y + 13, 2, 2, '#facc15')
     }
   }
 
-  // Ears / Horns / Gills / Hat
+  // Ears / Horns / Gills / Hat (positioned seamlessly on curved shoulders of rounded head)
   const hy = y - 3
   if (variant === 'bunny') {
-    pxBox(ctx, 9, hy - 9, 5, 10, av.skin, INK)
+    pxSilhouette(ctx, 9, hy - 9, 5, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], av.skin, INK, undefined, true)
     px(ctx, 11, hy - 7, 2, 6, '#fbcfe8')
-    pxBox(ctx, 18, hy - 9, 5, 10, av.skin, INK)
+    pxSilhouette(ctx, 18, hy - 9, 5, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], av.skin, INK, undefined, true)
     px(ctx, 19, hy - 7, 2, 6, '#fbcfe8')
   } else if (variant === 'otter' || variant === 'panda' || variant === 'capybara') {
     const ec = variant === 'panda' ? '#18181b' : av.skin
-    pxBox(ctx, 7, hy - 2, 5, 5, ec, INK)
-    pxBox(ctx, 20, hy - 2, 5, 5, ec, INK)
+    pxSilhouette(ctx, 7, hy - 1, 5, [1, 0, 0, 0, 1], ec, INK)
+    pxSilhouette(ctx, 20, hy - 1, 5, [1, 0, 0, 0, 1], ec, INK)
   } else if (variant === 'axolotl') {
-    pxBox(ctx, 4, hy + 2, 4, 8, '#f43f5e', INK)
-    pxBox(ctx, 24, hy + 2, 4, 8, '#f43f5e', INK)
+    pxSilhouette(ctx, 4, hy + 2, 4, [1, 0, 0, 0, 0, 0, 0, 1], '#f43f5e', INK)
+    pxSilhouette(ctx, 24, hy + 2, 4, [1, 0, 0, 0, 0, 0, 0, 1], '#f43f5e', INK)
   } else if (variant === 'frog') {
-    pxBox(ctx, 8, hy - 3, 6, 5, av.skin, INK)
-    pxBox(ctx, 18, hy - 3, 6, 5, av.skin, INK)
+    pxSilhouette(ctx, 8, hy - 2, 6, [1, 0, 0, 0, 1], av.skin, INK)
+    pxSilhouette(ctx, 18, hy - 2, 6, [1, 0, 0, 0, 1], av.skin, INK)
   } else if (variant === 'duck') {
-    pxBox(ctx, 11, hy - 3, 10, 4, '#3b82f6', INK)
+    pxSilhouette(ctx, 11, hy - 3, 10, [2, 1, 0, 0, 0], '#3b82f6', INK, undefined, true)
   } else if (variant === 'dino') {
-    pxBox(ctx, 14, hy - 4, 4, 4, '#fde047', INK)
+    pxSilhouette(ctx, 14, hy - 4, 4, [1, 0, 0, 0, 0], '#fde047', INK, undefined, true)
   } else if (variant === 'dragon' || variant === 'unicorn') {
-    if (variant === 'unicorn') pxBox(ctx, 14, hy - 6, 4, 6, '#fde047', INK)
-    pxBox(ctx, 8, hy - 3, 4, 4, variant === 'unicorn' ? av.skin : '#fbbf24', INK)
-    pxBox(ctx, 20, hy - 3, 4, 4, variant === 'unicorn' ? av.skin : '#fbbf24', INK)
+    if (variant === 'unicorn') pxPointedEar(ctx, 14, hy - 5, '#fde047', undefined, false)
+    pxPointedEar(ctx, 8, hy - 3, variant === 'unicorn' ? av.skin : '#fbbf24', undefined, false)
+    pxPointedEar(ctx, 19, hy - 3, variant === 'unicorn' ? av.skin : '#fbbf24', undefined, true)
   } else {
     // Pointed cat / shiba / fox / corgi / redpanda pixel ears
     const lc = variant === 'calico' ? '#ea580c' : av.skin
     const rc = variant === 'calico' ? '#1e293b' : av.skin
-    pxBox(ctx, 7, hy - 4, 5, 6, lc, INK)
-    px(ctx, 9, hy - 2, 2, 3, variant === 'fox' ? '#fb7185' : '#fbcfe8')
-    pxBox(ctx, 20, hy - 4, 5, 6, rc, INK)
-    px(ctx, 21, hy - 2, 2, 3, variant === 'fox' ? '#fb7185' : '#fbcfe8')
+    const innerEar = variant === 'fox' ? '#fb7185' : '#fbcfe8'
+    pxPointedEar(ctx, 7, hy - 3, lc, innerEar, false)
+    pxPointedEar(ctx, 20, hy - 3, rc, innerEar, true)
   }
 
-  // Main Big Codex Chibi Head (18x14)
-  pxBox(ctx, 7, hy, 18, 14, av.skin, INK, av.skinShadow)
+  // Main Big Rounded Mochi Chibi Head (18x14)
+  pxSilhouette(ctx, 7, hy, 18, PET_HEAD_INSETS, av.skin, INK, av.skinShadow)
 
   // Head Top Props (Yuzu on Capybara, Leaf on Frog, Pastel Mane on Unicorn)
   if (variant === 'capybara') {
-    pxBox(ctx, 13, hy - 5, 6, 5, '#f97316', INK)
+    pxSilhouette(ctx, 13, hy - 5, 6, [1, 0, 0, 0, 1], '#f97316', INK)
     px(ctx, 15, hy - 6, 3, 2, '#22c55e')
   } else if (variant === 'frog') {
-    px(ctx, 13, hy - 1, 6, 2, '#22c55e')
+    px(ctx, 13, hy + 1, 6, 1, '#22c55e')
   } else if (variant === 'unicorn') {
-    px(ctx, 11, hy + 1, 5, 2, '#f472b6')
-    px(ctx, 16, hy + 1, 5, 2, '#38bdf8')
+    px(ctx, 12, hy + 1, 4, 1, '#f472b6')
+    px(ctx, 16, hy + 1, 4, 1, '#38bdf8')
+    px(ctx, 11, hy + 2, 5, 1, '#f472b6')
+    px(ctx, 16, hy + 2, 5, 1, '#38bdf8')
   }
 
-  // Face Markings
+  // Face Markings (shaped strictly inside curved PET_HEAD_INSETS)
   if ((variant === 'shiba' || variant === 'corgi' || variant === 'redpanda') && dir !== 'up') {
-    px(ctx, 9, hy + 8, 14, 5, '#fffbeb')
+    px(ctx, 9, hy + 8, 14, 1, '#fffbeb')
+    px(ctx, 10, hy + 9, 12, 2, '#fffbeb')
+    px(ctx, 11, hy + 11, 10, 1, '#fffbeb')
   } else if (variant === 'calico') {
-    px(ctx, 8, hy + 1, 5, 5, '#ea580c')
+    px(ctx, 10, hy + 2, 4, 2, '#ea580c')
+    px(ctx, 9, hy + 4, 4, 2, '#ea580c')
   } else if (variant === 'otter' && dir !== 'up') {
-    px(ctx, 10, hy + 6, 12, 7, '#fef3c7')
+    px(ctx, 10, hy + 6, 12, 5, '#fef3c7')
+    px(ctx, 11, hy + 11, 10, 1, '#fef3c7')
   } else if (variant === 'penguin' && dir !== 'up') {
-    px(ctx, 9, hy + 3, 14, 10, '#ffffff')
+    px(ctx, 10, hy + 3, 5, 2, '#ffffff')
+    px(ctx, 17, hy + 3, 5, 2, '#ffffff')
+    px(ctx, 9, hy + 5, 14, 5, '#ffffff')
+    px(ctx, 10, hy + 10, 12, 1, '#ffffff')
+    px(ctx, 11, hy + 11, 10, 1, '#ffffff')
   } else if (variant === 'panda' && dir !== 'up') {
     px(ctx, 9, hy + 4, 4, 5, '#18181b')
     px(ctx, 19, hy + 4, 4, 5, '#18181b')
@@ -1150,13 +1267,13 @@ function drawPixelPet(
 
   if (dir === 'up') {
     const tc = variant === 'fox' ? '#f43f5e' : variant === 'corgi' || variant === 'bunny' ? '#ffffff' : av.skinShadow
-    pxBox(ctx, 13, y + 14 + tailWag, 6, 5, tc, INK)
+    pxSilhouette(ctx, 13, y + 14 + tailWag, 6, [1, 0, 0, 0, 1], tc, INK)
     return
   }
 
-  const sx = dir === 'left' ? -2 : dir === 'right' ? 2 : 0
+  const sx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0
   if (variant === 'frog') {
-    drawPixelEyes(ctx, 9 + sx, 20 + sx, hy - 2, av, isBlinking)
+    drawPixelEyes(ctx, 9 + (sx > 0 ? 1 : 0), 20 + (sx < 0 ? -1 : 0), hy - 1, av, isBlinking)
   } else if (variant === 'capybara') {
     px(ctx, 10 + sx, hy + 6, 3, 1, INK)
     px(ctx, 19 + sx, hy + 6, 3, 1, INK)
@@ -1165,10 +1282,10 @@ function drawPixelPet(
   }
 
   // Rosy Blush + Nose/Beak + Smile
-  px(ctx, 9 + sx, hy + 9, 2, 1, '#fb7185')
-  px(ctx, 21 + sx, hy + 9, 2, 1, '#fb7185')
+  px(ctx, 10 + sx, hy + 9, 2, 1, '#fb7185')
+  px(ctx, 20 + sx, hy + 9, 2, 1, '#fb7185')
   if (variant === 'penguin' || variant === 'duck') {
-    pxBox(ctx, 13 + sx, hy + 8, 6, 4, '#f97316', INK)
+    pxSilhouette(ctx, 13 + sx, hy + 8, 6, [1, 0, 0, 1], '#f97316', INK)
   } else {
     px(ctx, 15 + sx, hy + 8, 2, 1, variant === 'kitten' || variant === 'bunny' ? '#f472b6' : INK)
     px(ctx, 14 + sx, hy + 10, 4, 1, INK)
