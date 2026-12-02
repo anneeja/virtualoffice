@@ -1,7 +1,12 @@
 import type Phaser from 'phaser'
 import { AVATAR_STYLES, drawCharacterToCanvas, type Direction } from './pixelArt'
 import { EventBus } from './EventBus'
-import { loadCorsImage, computeSheetTrimBox } from './codexPetImporter'
+import {
+  loadCorsImage,
+  computeSheetTrimBox,
+  detectSpritesheetGrid,
+  steppedDrawCell,
+} from './codexPetImporter'
 
 const DIRECTIONS: Direction[] = ['down', 'left', 'right', 'up']
 const loadingCustomKeys = new Set<string>()
@@ -56,39 +61,45 @@ function registerDirectionAnims(scene: Phaser.Scene, prefix: string) {
 function slicePackedAtlasToScene(scene: Phaser.Scene, img: HTMLImageElement, prefix: string) {
   const w = img.naturalWidth || img.width
   const h = img.naturalHeight || img.height
-  const isPacked = w === 256 && h === 240
-  const cols = isPacked ? 4 : w >= 512 && h >= 512 ? 8 : 1
-  const rows = isPacked ? 3 : cols === 8 ? (h / (w / 8) > 10 ? 11 : 9) : 1
+  const isPackedHD = w === 512 && h === 480
+
+  const { cols, rows } = isPackedHD ? { cols: 4, rows: 3 } : detectSpritesheetGrid(img)
   const cellW = w / cols
   const cellH = h / rows
 
   const idleRow = 0
   const rightRow = rows >= 2 ? 1 : 0
   const leftRow = rows >= 3 ? 2 : rightRow
-  const sampledRows = Array.from(new Set([idleRow, rightRow, leftRow]))
-  const trim = computeSheetTrimBox(img, cellW, cellH, sampledRows, Math.min(4, cols))
+  const flipLeft = rows < 3
 
-  const writeFrame = (key: string, srcRow: number, srcCol: number) => {
+  const sampledRows = Array.from(new Set([idleRow, rightRow, leftRow]))
+  const trim = isPackedHD
+    ? { x: 0, y: 0, w: cellW, h: cellH }
+    : computeSheetTrimBox(img, cellW, cellH, sampledRows, Math.min(4, cols))
+
+  const writeFrame = (key: string, srcRow: number, srcCol: number, flipX = false) => {
     if (scene.textures.exists(key)) return
-    const tex = scene.textures.createCanvas(key, 64, 80)
+    const tex = scene.textures.createCanvas(key, 128, 160)
     if (!tex) return
     const ctx = tex.context
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    const scale = Math.min(62 / trim.w, 76 / trim.h)
-    const dw = trim.w * scale
-    const dh = trim.h * scale
-    ctx.drawImage(
-      img,
-      srcCol * cellW + trim.x,
-      srcRow * cellH + trim.y,
-      trim.w,
-      trim.h,
-      (64 - dw) / 2,
-      80 - dh - 2,
-      dw,
-      dh
-    )
+    if (isPackedHD) {
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(img, srcCol * 128, srcRow * 160, 128, 160, 0, 0, 128, 160)
+    } else {
+      steppedDrawCell(
+        ctx,
+        img,
+        srcCol * cellW + trim.x,
+        srcRow * cellH + trim.y,
+        trim.w,
+        trim.h,
+        0,
+        0,
+        128,
+        160,
+        flipX
+      )
+    }
     tex.refresh()
   }
 
@@ -96,13 +107,13 @@ function slicePackedAtlasToScene(scene: Phaser.Scene, img: HTMLImageElement, pre
     writeFrame(`${prefix}-down-idle-${f}`, idleRow, f % cols)
     writeFrame(`${prefix}-up-idle-${f}`, idleRow, f % cols)
     writeFrame(`${prefix}-right-idle-${f}`, rightRow, f % cols)
-    writeFrame(`${prefix}-left-idle-${f}`, leftRow, f % cols)
+    writeFrame(`${prefix}-left-idle-${f}`, leftRow, f % cols, flipLeft)
   }
   for (let f = 0; f < 4; f++) {
     writeFrame(`${prefix}-down-walk-${f}`, rightRow, f % cols)
-    writeFrame(`${prefix}-up-walk-${f}`, leftRow, f % cols)
+    writeFrame(`${prefix}-up-walk-${f}`, leftRow, f % cols, flipLeft)
     writeFrame(`${prefix}-right-walk-${f}`, rightRow, f % cols)
-    writeFrame(`${prefix}-left-walk-${f}`, leftRow, f % cols)
+    writeFrame(`${prefix}-left-walk-${f}`, leftRow, f % cols, flipLeft)
   }
 
   registerDirectionAnims(scene, prefix)

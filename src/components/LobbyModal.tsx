@@ -5,6 +5,7 @@ import {
   packCodexSpritesheet,
   loadImageFile,
   loadCorsImage,
+  type CodexLayoutMode,
   type PackedCodexSheet,
 } from '../game/codexPetImporter'
 import { isCustomCodexAvatar } from '../game/avatarLoader'
@@ -49,9 +50,11 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
   const [avatarFilter, setAvatarFilter] = useState<'all' | 'pet' | 'manga'>('all')
   const [customPet, setCustomPet] = useState<PackedCodexSheet | null>(() => readSavedCustomPet())
   const [showImporter, setShowImporter] = useState(false)
+  const [layoutMode, setLayoutMode] = useState<CodexLayoutMode>('auto')
   const [petUrlInput, setPetUrlInput] = useState('')
   const [importError, setImportError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const lastImportedImgRef = useRef<{ img: HTMLImageElement; label: string } | null>(null)
 
   const previews = useMemo(() => {
     const map: Record<string, string> = {}
@@ -70,11 +73,11 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
     [avatarFilter]
   )
 
-  const saveCustomPet = (packed: PackedCodexSheet) => {
+  const saveCustomPet = (packed: PackedCodexSheet, closeImporter = true) => {
     setCustomPet(packed)
     setSelectedAvatar(packed.avatarToken)
     setImportError(null)
-    setShowImporter(false)
+    if (closeImporter) setShowImporter(false)
     try {
       window.localStorage.setItem(CUSTOM_PET_STORAGE_KEY, JSON.stringify(packed))
     } catch {
@@ -89,9 +92,10 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
     try {
       const img = await loadImageFile(file)
       const label = file.name.replace(/\.[^/.]+$/, '') || 'Custom Codex Pet'
-      saveCustomPet(packCodexSpritesheet(img, label))
+      lastImportedImgRef.current = { img, label }
+      saveCustomPet(packCodexSpritesheet(img, label, layoutMode))
     } catch {
-      setImportError('ไม่สามารถอ่านไฟล์รูปได้ (รองรับ .webp / .png จาก codexpets.app)')
+      setImportError('ไม่สามารถอ่านไฟล์รูปได้ (รองรับ .webp / .png / .jpg)')
     }
   }
 
@@ -100,11 +104,20 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
     if (!trimmed) return
     try {
       const img = await loadCorsImage(trimmed)
-      saveCustomPet(packCodexSpritesheet(img, 'Imported Codex Pet'))
+      lastImportedImgRef.current = { img, label: 'Imported Codex Pet' }
+      saveCustomPet(packCodexSpritesheet(img, 'Imported Codex Pet', layoutMode))
       setPetUrlInput('')
     } catch {
       // Fallback: save direct URL if browser allows direct image display or warn user
       setImportError('เว็บต้นทางบล็อกการดึงข้ามโดเมน แนะนำดาวน์โหลดไฟล์ .webp/.png แล้วกด Upload แทนครับ')
+    }
+  }
+
+  const handleChangeLayoutMode = (mode: CodexLayoutMode) => {
+    setLayoutMode(mode)
+    if (lastImportedImgRef.current) {
+      const { img, label } = lastImportedImgRef.current
+      saveCustomPet(packCodexSpritesheet(img, label, mode), false)
     }
   }
 
@@ -208,12 +221,14 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
                     <img
                       src={customPet.previewDataUrl}
                       alt={customPet.name}
-                      className="w-10 h-11 object-contain [image-rendering:pixelated]"
+                      className="w-10 h-11 object-contain"
                     />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-white truncate">{customPet.name}</div>
-                    <div className="text-[10px] text-emerald-300">✨ Imported Codex Pet</div>
+                    <div className="text-[10px] text-emerald-300">
+                      ✨ Imported{customPet.detectedGrid ? ` (${customPet.detectedGrid})` : ''}
+                    </div>
                   </div>
                 </button>
               )}
@@ -278,10 +293,34 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
                     <input
                       ref={fileRef}
                       type="file"
-                      accept="image/webp,image/png,image/gif"
+                      accept="image/webp,image/png,image/jpeg,image/gif"
                       onChange={handleUploadCodexFile}
                       className="hidden"
                     />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-slate-400 mr-1">Layout:</span>
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto' },
+                        { id: 'codex8x9', label: 'Codex 8×9' },
+                        { id: 'codex8x11', label: 'Codex 8×11' },
+                        { id: 'single', label: 'ภาพเดี่ยว 1×1' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleChangeLayoutMode(m.id)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer transition-colors ${
+                          layoutMode === m.id
+                            ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+                            : 'bg-slate-900 text-slate-400 border-white/10 hover:text-slate-200'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input

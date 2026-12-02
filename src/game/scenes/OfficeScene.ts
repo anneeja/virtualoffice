@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { EventBus } from '../EventBus'
-import { ensureAvatarLoaded, isCustomCodexAvatar } from '../avatarLoader'
+import { ensureAvatarLoaded } from '../avatarLoader'
 import type { Direction } from '../pixelArt'
 import {
   DECOR_CATALOG,
@@ -572,7 +572,7 @@ export class OfficeScene extends Phaser.Scene {
 
     this.playerAvatar = ensureAvatarLoaded(this, this.playerAvatar)
     this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
-    this.player.setScale(isCustomCodexAvatar(this.requestedPlayerAvatar) ? 0.6 : 0.54)
+    this.player.setScale(this.playerAvatar.startsWith('codex_') ? 0.32 : 0.54)
     this.player.play(`${this.playerAvatar}-idle-down`)
 
     this.playerNameText = this.add
@@ -938,7 +938,7 @@ export class OfficeScene extends Phaser.Scene {
       if (data.avatar) {
         this.requestedPlayerAvatar = data.avatar
         this.playerAvatar = ensureAvatarLoaded(this, data.avatar)
-        this.player.setScale(isCustomCodexAvatar(this.requestedPlayerAvatar) ? 0.6 : 0.54)
+        this.player.setScale(this.playerAvatar.startsWith('codex_') ? 0.32 : 0.54)
         this.currentAnimKey = ''
         this.player.play(`${this.playerAvatar}-idle-${this.currentDirection}`)
       }
@@ -947,14 +947,14 @@ export class OfficeScene extends Phaser.Scene {
     this.onBus('custom-avatar-ready', (data: { requestedId: string; texturePrefix: string }) => {
       if (this.requestedPlayerAvatar === data.requestedId) {
         this.playerAvatar = data.texturePrefix
-        this.player.setScale(0.6)
+        this.player.setScale(0.32)
         this.currentAnimKey = ''
         this.player.play(`${this.playerAvatar}-idle-${this.currentDirection}`)
       }
       for (const rp of this.remotePlayers.values()) {
         if (rp.requestedAvatarId === data.requestedId) {
           rp.avatarKey = data.texturePrefix
-          rp.sprite.setScale(0.6)
+          rp.sprite.setScale(0.32)
           rp.isPlayingAnim = ''
           rp.sprite.play(`${rp.avatarKey}-idle-${rp.direction}`)
         }
@@ -1019,7 +1019,7 @@ export class OfficeScene extends Phaser.Scene {
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
     const avatarKey = ensureAvatarLoaded(this, requestedAvatar)
     const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
-    sprite.setScale(isCustomCodexAvatar(requestedAvatar) ? 0.6 : 0.54)
+    sprite.setScale(avatarKey.startsWith('codex_') ? 0.32 : 0.54)
     sprite.setInteractive({ useHandCursor: true })
     sprite.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.decorTool || pointer.rightButtonDown()) return
