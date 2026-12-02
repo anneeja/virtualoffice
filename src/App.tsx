@@ -469,6 +469,7 @@ export function App() {
             isArcadeOpen={isArcadeOpen}
             isDecorateOpen={isDecorateOpen}
             isKaraokeOpen={isKaraokeOpen}
+            isKaraokePlaying={Boolean(karaokeState.currentTrack)}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}

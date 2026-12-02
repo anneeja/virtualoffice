@@ -245,7 +245,7 @@ export default function KaraokeModal({
             <form onSubmit={handlePlaySubmit} className="space-y-2.5 bg-slate-800/40 border border-slate-800 rounded-xl p-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
-                  type="url"
+                  type="text"
                   value={urlInput}
                   onChange={(e) => {
                     setUrlInput(e.target.value)
