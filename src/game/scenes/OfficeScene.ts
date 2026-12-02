@@ -121,6 +121,7 @@ export class OfficeScene extends Phaser.Scene {
   private runToTargetId: string | null = null
   private currentZone: string = 'Lobby'
   private remotePlayers = new Map<string, RemotePlayer>()
+  private boundBusEvents: Array<{ event: string; fn: (...args: any[]) => void }> = []
 
   private lastSentTime = 0
   private lastHeartbeatTime = 0
@@ -810,32 +811,51 @@ export class OfficeScene extends Phaser.Scene {
     }, 2500)
   }
 
+  private onBus(event: string, fn: (...args: any[]) => void) {
+    this.boundBusEvents.push({ event, fn })
+    EventBus.on(event, fn)
+  }
+
+  private cleanupBusEvents() {
+    for (const { event, fn } of this.boundBusEvents) {
+      EventBus.off(event, fn)
+    }
+    this.boundBusEvents = []
+    if (this.festiveTimer) {
+      this.festiveTimer.destroy()
+      this.festiveTimer = null
+    }
+  }
+
   private setupEventListeners() {
-    EventBus.on('set-game-input-enabled', (enabled: boolean) => {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanupBusEvents())
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanupBusEvents())
+
+    this.onBus('set-game-input-enabled', (enabled: boolean) => {
       this.inputEnabled = enabled
     })
 
-    EventBus.on('set-camera-zoom', (nextZoom: number) => {
+    this.onBus('set-camera-zoom', (nextZoom: number) => {
       this.setZoomLevel(nextZoom)
     })
 
-    EventBus.on('step-camera-zoom', (delta: number) => {
+    this.onBus('step-camera-zoom', (delta: number) => {
       this.setZoomLevel(this.targetZoom + delta)
     })
 
-    EventBus.on('office-theme-sync', (themeId: OfficeThemeId) => {
+    this.onBus('office-theme-sync', (themeId: OfficeThemeId) => {
       if (themeId) this.applyOfficeTheme(themeId)
     })
 
-    EventBus.on('custom-furniture-sync', (items: PlacedFurnitureData[]) => {
+    this.onBus('custom-furniture-sync', (items: PlacedFurnitureData[]) => {
       this.syncPlacedFurniture(items || [])
     })
 
-    EventBus.on('desks-sync', (desks: Record<string, DeskCustomizationData>) => {
+    this.onBus('desks-sync', (desks: Record<string, DeskCustomizationData>) => {
       this.syncDesks(desks || {})
     })
 
-    EventBus.on('set-decorate-tool', (tool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null) => {
+    this.onBus('set-decorate-tool', (tool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null) => {
       this.decorTool = tool
       // Clear erase tint on previous items
       for (const item of this.customItems.values()) {
@@ -864,7 +884,7 @@ export class OfficeScene extends Phaser.Scene {
       }
     })
 
-    EventBus.on('set-follow-player', (targetId: string | null) => {
+    this.onBus('set-follow-player', (targetId: string | null) => {
       this.followTargetId = targetId
       this.runToTargetId = null
       EventBus.emit(
@@ -873,7 +893,7 @@ export class OfficeScene extends Phaser.Scene {
       )
     })
 
-    EventBus.on('set-run-to-player', (targetId: string | null) => {
+    this.onBus('set-run-to-player', (targetId: string | null) => {
       this.runToTargetId = targetId
       this.followTargetId = null
       EventBus.emit(
@@ -882,22 +902,22 @@ export class OfficeScene extends Phaser.Scene {
       )
     })
 
-    EventBus.on('local-whisper-sync', (whisperId: string | null) => {
+    this.onBus('local-whisper-sync', (whisperId: string | null) => {
       this.localWhisperRing?.setVisible(Boolean(whisperId))
     })
 
-    EventBus.on('trigger-local-emote', (emoji: string) => {
+    this.onBus('trigger-local-emote', (emoji: string) => {
       this.showLocalEmote(emoji)
     })
 
-    EventBus.on('remote-player-emote', (data: { id: string; emoji: string }) => {
+    this.onBus('remote-player-emote', (data: { id: string; emoji: string }) => {
       const rp = this.remotePlayers.get(data.id)
       if (rp) {
         this.showRemoteEmote(rp, data.emoji)
       }
     })
 
-    EventBus.on('update-local-profile', (data: { name?: string; avatar?: string }) => {
+    this.onBus('update-local-profile', (data: { name?: string; avatar?: string }) => {
       if (data.name) {
         this.playerName = data.name
         this.playerNameText.setText(data.name)
@@ -909,7 +929,7 @@ export class OfficeScene extends Phaser.Scene {
       }
     })
 
-    EventBus.on('remote-players-sync', (players: Record<string, any>, myId: string) => {
+    this.onBus('remote-players-sync', (players: Record<string, any>, myId: string) => {
       for (const [id, remoteP] of this.remotePlayers.entries()) {
         if (!players[id] || id === myId) {
           remoteP.container.destroy()
@@ -931,7 +951,7 @@ export class OfficeScene extends Phaser.Scene {
       }
     })
 
-    EventBus.on('remote-player-moved', (data: { id: string; x: number; y: number; direction: Direction; avatar?: string; name?: string }) => {
+    this.onBus('remote-player-moved', (data: { id: string; x: number; y: number; direction: Direction; avatar?: string; name?: string }) => {
       const rp = this.remotePlayers.get(data.id)
       if (rp) {
         if (typeof data.x === 'number' && !isNaN(data.x)) rp.targetX = data.x
@@ -942,7 +962,7 @@ export class OfficeScene extends Phaser.Scene {
       }
     })
 
-    EventBus.on('remote-player-left', (id: string) => {
+    this.onBus('remote-player-left', (id: string) => {
       if (this.followTargetId === id || this.runToTargetId === id) {
         this.followTargetId = null
         this.runToTargetId = null
@@ -963,8 +983,9 @@ export class OfficeScene extends Phaser.Scene {
 
     const whisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(Boolean(data.whisperId))
 
-    const avatarKey = data.avatar || 'char2'
+    const rawAvatar = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
+    const avatarKey = this.textures.exists(`${rawAvatar}-${dir}-idle-0`) ? rawAvatar : 'char1'
     const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
     sprite.setScale(0.54)
     sprite.setInteractive({ useHandCursor: true })

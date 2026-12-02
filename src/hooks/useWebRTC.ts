@@ -62,16 +62,13 @@ export const useWebRTC = (isJoined: boolean) => {
     }
   }, [])
 
-  // Initialize PeerJS
+  // Initialize PeerJS (routes via Vite /peerjs proxy in dev and same origin in prod)
   useEffect(() => {
     if (!isJoined || !localStream) return
 
-    const isDevPort = window.location.port === '3000'
     const peerHost = window.location.hostname
-    const peerPort = isDevPort
-      ? 3001
-      : Number(window.location.port) || (window.location.protocol === 'https:' ? 443 : 80)
     const isSecure = window.location.protocol === 'https:'
+    const peerPort = Number(window.location.port) || (isSecure ? 443 : 80)
 
     const peer = new Peer({
       host: peerHost,

@@ -3,6 +3,7 @@ import http from 'http'
 import { Server as SocketIOServer } from 'socket.io'
 import cors from 'cors'
 import { ExpressPeerServer } from 'peer'
+import { WebSocketServer } from 'ws'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
@@ -17,11 +18,23 @@ app.use(express.json())
 
 const server = http.createServer(app)
 
-// Integrated PeerJS server for WebRTC Signaling
+// Integrated PeerJS server for WebRTC Signaling (isolated noServer upgrade so Socket.io WS isn't aborted)
 const peerServer = ExpressPeerServer(server, {
   path: '/',
   allow_discovery: true,
   proxied: true,
+  createWebSocketServer: (options) => {
+    const wss = new WebSocketServer({ ...options, server: undefined, port: undefined, noServer: true })
+    server.on('upgrade', (req, socket, head) => {
+      const reqPath = (req.url || '').split('?')[0]
+      if (reqPath.startsWith('/peerjs')) {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req)
+        })
+      }
+    })
+    return wss
+  },
 })
 app.use('/peerjs', peerServer)
 
@@ -39,6 +52,7 @@ if (fs.existsSync(distPath)) {
 
 // Socket.io for Realtime Player Movement & Office State
 const io = new SocketIOServer(server, {
+  destroyUpgrade: false,
   cors: {
     origin: '*',
     methods: ['GET', 'POST'],

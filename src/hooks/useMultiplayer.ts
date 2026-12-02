@@ -114,21 +114,23 @@ export const useMultiplayer = (
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
+  const peerIdRef = useRef<string | null>(peerId)
+
+  useEffect(() => {
+    peerIdRef.current = peerId
+  }, [peerId])
 
   // Initialize Socket.io connection
   useEffect(() => {
     if (!isJoined) return
 
-    const isDevPort = window.location.port === '3000'
-    const serverUrl = isDevPort
-      ? `${window.location.protocol}//${window.location.hostname}:3001`
-      : window.location.origin
+    const serverUrl = window.location.origin
 
     console.log('[Multiplayer] Connecting to server URL:', serverUrl)
 
     const newSocket = io(serverUrl, {
-      transports: ['websocket', 'polling'],
-      reconnectionAttempts: 10,
+      transports: ['polling', 'websocket'],
+      reconnectionAttempts: 20,
       reconnectionDelay: 1000,
     })
 
@@ -144,7 +146,7 @@ export const useMultiplayer = (
         roomId: 'main-office',
         name: userName,
         avatar: userAvatar,
-        peerId,
+        peerId: peerIdRef.current,
       })
     })
 
@@ -171,20 +173,37 @@ export const useMultiplayer = (
       })
     })
 
-    newSocket.on('player-moved', (data: { id: string; x: number; y: number; direction: string; zone: string }) => {
+    newSocket.on('player-moved', (data: { id: string; x: number; y: number; direction: string; zone: string; name?: string; avatar?: string }) => {
       setPlayers((prev) => {
-        if (!prev[data.id]) return prev
-        const updated = {
+        const existing = prev[data.id]
+        if (!existing) {
+          if (!data.name) return prev
+          return {
+            ...prev,
+            [data.id]: {
+              id: data.id,
+              name: data.name,
+              avatar: data.avatar || 'char1',
+              x: data.x,
+              y: data.y,
+              direction: data.direction as any,
+              zone: data.zone,
+              isMuted: false,
+              isVideoOff: false,
+              isScreenSharing: false,
+            },
+          }
+        }
+        return {
           ...prev,
           [data.id]: {
-            ...prev[data.id],
+            ...existing,
             x: data.x,
             y: data.y,
             direction: data.direction as any,
             zone: data.zone,
           },
         }
-        return updated
       })
       EventBus.emit('remote-player-moved', data)
     })
