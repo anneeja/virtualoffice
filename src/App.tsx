@@ -8,6 +8,7 @@ import { LobbyModal } from './components/LobbyModal'
 import { ArcadeModal } from './components/ArcadeModal'
 import { DecoratePanel } from './components/DecoratePanel'
 import KaraokeModal from './components/KaraokeModal'
+import { MapGameHUD } from './components/MapGameHUD'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
@@ -80,6 +81,9 @@ export function App() {
     whisperNotice,
     karaokeState,
     karaokeClockOffsetMs,
+    mapGameState,
+    mapGameNotice,
+    mapGameClockOffsetMs,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -109,6 +113,8 @@ export function App() {
     removeKaraokeQueue,
     stopKaraoke,
     syncKaraoke,
+    startMapGame,
+    stopMapGame,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
   const currentTrackRef = useRef(karaokeState.currentTrack)
@@ -368,8 +374,17 @@ export function App() {
             </button>
           </div>
 
-          {/* Top-Left Active Whisper Huddle & Auto-Follow Status Badges */}
+          {/* Top-Left Live Map Games HUD, Whisper Huddle & Auto-Follow Status Badges */}
           <div className="absolute top-4 left-4 z-30 flex flex-col gap-2">
+            <MapGameHUD
+              mapGameState={mapGameState}
+              mapGameClockOffsetMs={mapGameClockOffsetMs}
+              mapGameNotice={mapGameNotice}
+              myId={myId}
+              players={players}
+              onStartGame={startMapGame}
+              onStopGame={stopMapGame}
+            />
             {myWhisperId && (
               <div className="flex items-center gap-2.5 bg-purple-950/90 backdrop-blur-xl px-3.5 py-2 rounded-2xl border border-purple-400/40 shadow-xl text-xs">
                 <span className="font-bold text-purple-200">

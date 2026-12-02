@@ -70,6 +70,48 @@ export interface KaraokeState {
   serverNow?: number
 }
 
+export interface MapStar {
+  id: string
+  x: number
+  y: number
+  kind: 'gold' | 'bonus'
+}
+
+export interface MapGamePlayerScore {
+  id: string
+  name: string
+  avatar: string
+  score: number
+}
+
+export interface MapGameState {
+  mode: 'idle' | 'star-rush' | 'tag'
+  phase: 'idle' | 'playing' | 'finished'
+  startedAt: number
+  endsAt: number
+  serverNow: number
+  stars: MapStar[]
+  scores: Record<string, MapGamePlayerScore>
+  itPlayerId: string | null
+  itImmuneUntil: number
+  winnerName: string | null
+  winnerSummary: string | null
+}
+
+export interface MapGameEvent {
+  type: 'star-collected' | 'tagged'
+  playerId?: string
+  playerName?: string
+  byId?: string
+  byName?: string
+  targetId?: string
+  targetName?: string
+  x: number
+  y: number
+  points?: number
+  kind?: 'gold' | 'bonus'
+}
+
 export interface OfficeSnapshot {
   officeTheme: OfficeThemeId
   customFurniture: PlacedFurnitureData[]
@@ -163,6 +205,21 @@ export const useMultiplayer = (
   const [whisperNotice, setWhisperNotice] = useState<string | null>(null)
   const [karaokeState, setKaraokeState] = useState<KaraokeState>({ currentTrack: null, queue: [] })
   const [karaokeClockOffsetMs, setKaraokeClockOffsetMs] = useState(0)
+  const [mapGameState, setMapGameState] = useState<MapGameState>({
+    mode: 'idle',
+    phase: 'idle',
+    startedAt: 0,
+    endsAt: 0,
+    serverNow: 0,
+    stars: [],
+    scores: {},
+    itPlayerId: null,
+    itImmuneUntil: 0,
+    winnerName: null,
+    winnerSummary: null,
+  })
+  const [mapGameNotice, setMapGameNotice] = useState<string | null>(null)
+  const [mapGameClockOffsetMs, setMapGameClockOffsetMs] = useState(0)
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
@@ -357,6 +414,23 @@ export const useMultiplayer = (
       setKaraokeState(state || { currentTrack: null, queue: [] })
     })
 
+    newSocket.on('mapgame-state', (state: MapGameState) => {
+      if (typeof state?.serverNow === 'number') {
+        setMapGameClockOffsetMs(state.serverNow - Date.now())
+      }
+      setMapGameState(state)
+      EventBus.emit('mapgame-sync', state)
+    })
+
+    newSocket.on('mapgame-event', (evt: MapGameEvent) => {
+      EventBus.emit('mapgame-fx', evt)
+    })
+
+    newSocket.on('mapgame-notice', (msg: string) => {
+      setMapGameNotice(msg)
+      setTimeout(() => setMapGameNotice(null), 3500)
+    })
+
     newSocket.on('player-zone-changed', (data: { id: string; name: string; zone: string }) => {
       if (data.id === newSocket.id) {
         setZoneNotice(`Entered: ${data.zone}`)
@@ -439,11 +513,16 @@ export const useMultiplayer = (
       socketRef.current?.emit('remove-furniture', itemId)
     }
 
+    const handleMapGameCollect = () => {
+      socketRef.current?.emit('mapgame-collect')
+    }
+
     EventBus.on('player-moved', handlePlayerMoved)
     EventBus.on('zone-changed', handleZoneChanged)
     EventBus.on('send-emote', handleSendEmote)
     EventBus.on('place-furniture-request', handlePlaceFurniture)
     EventBus.on('remove-furniture-request', handleRemoveFurniture)
+    EventBus.on('mapgame-collect-request', handleMapGameCollect)
 
     return () => {
       EventBus.off('player-moved', handlePlayerMoved)
@@ -451,6 +530,7 @@ export const useMultiplayer = (
       EventBus.off('send-emote', handleSendEmote)
       EventBus.off('place-furniture-request', handlePlaceFurniture)
       EventBus.off('remove-furniture-request', handleRemoveFurniture)
+      EventBus.off('mapgame-collect-request', handleMapGameCollect)
     }
   }, [])
 
@@ -611,6 +691,14 @@ export const useMultiplayer = (
     socketRef.current?.emit('karaoke-request-state')
   }, [])
 
+  const startMapGame = useCallback((mode: 'star-rush' | 'tag') => {
+    socketRef.current?.emit('mapgame-start', mode)
+  }, [])
+
+  const stopMapGame = useCallback(() => {
+    socketRef.current?.emit('mapgame-stop')
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -631,6 +719,9 @@ export const useMultiplayer = (
     whisperNotice,
     karaokeState,
     karaokeClockOffsetMs,
+    mapGameState,
+    mapGameNotice,
+    mapGameClockOffsetMs,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -660,5 +751,7 @@ export const useMultiplayer = (
     removeKaraokeQueue,
     stopKaraoke,
     syncKaraoke,
+    startMapGame,
+    stopMapGame,
   }
 }

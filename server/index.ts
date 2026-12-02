@@ -136,6 +136,34 @@ export interface KaraokeState {
   serverNow?: number
 }
 
+export interface MapStar {
+  id: string
+  x: number
+  y: number
+  kind: 'gold' | 'bonus'
+}
+
+export interface MapGamePlayerScore {
+  id: string
+  name: string
+  avatar: string
+  score: number
+}
+
+export interface MapGameState {
+  mode: 'idle' | 'star-rush' | 'tag'
+  phase: 'idle' | 'playing' | 'finished'
+  startedAt: number
+  endsAt: number
+  serverNow: number
+  stars: MapStar[]
+  scores: Record<string, MapGamePlayerScore>
+  itPlayerId: string | null
+  itImmuneUntil: number
+  winnerName: string | null
+  winnerSummary: string | null
+}
+
 // In-memory state: roomId -> { [socketId]: PlayerData }
 const rooms: Record<string, Record<string, PlayerData>> = {}
 const xoStates: Record<string, XOState> = {}
@@ -147,7 +175,210 @@ const placedFurniture: Record<string, PlacedFurnitureItem[]> = {}
 const deskCustomizations: Record<string, Record<string, DeskCustomization>> = {}
 const whisperGroups: Record<string, Record<string, string[]>> = {}
 const karaokeStates: Record<string, KaraokeState> = {}
+const mapGameStates: Record<string, MapGameState> = {}
+const mapGameTimers: Record<string, { endTimer?: NodeJS.Timeout; resetTimer?: NodeJS.Timeout }> = {}
 const roomHasSavedState: Record<string, boolean> = {}
+
+const MAP_GAME_DURATION_MS = 45_000
+const WALKABLE_MAP_SPOTS: Array<{ x: number; y: number }> = [
+  { x: 140, y: 220 },
+  { x: 400, y: 220 },
+  { x: 270, y: 320 },
+  { x: 200, y: 130 },
+  { x: 620, y: 150 },
+  { x: 750, y: 150 },
+  { x: 750, y: 295 },
+  { x: 890, y: 295 },
+  { x: 1040, y: 215 },
+  { x: 1295, y: 230 },
+  { x: 1180, y: 365 },
+  { x: 1260, y: 355 },
+  { x: 1475, y: 430 },
+  { x: 1640, y: 430 },
+  { x: 1455, y: 180 },
+  { x: 1665, y: 180 },
+  { x: 140, y: 395 },
+  { x: 385, y: 395 },
+  { x: 630, y: 395 },
+  { x: 870, y: 395 },
+  { x: 140, y: 575 },
+  { x: 385, y: 575 },
+  { x: 675, y: 575 },
+  { x: 960, y: 575 },
+  { x: 140, y: 780 },
+  { x: 385, y: 780 },
+  { x: 675, y: 780 },
+  { x: 960, y: 780 },
+  { x: 1055, y: 540 },
+  { x: 1285, y: 540 },
+  { x: 1055, y: 760 },
+  { x: 1285, y: 760 },
+  { x: 1460, y: 610 },
+  { x: 1640, y: 610 },
+  { x: 1460, y: 780 },
+  { x: 1640, y: 780 },
+]
+
+function createInitialMapGameState(): MapGameState {
+  return {
+    mode: 'idle',
+    phase: 'idle',
+    startedAt: 0,
+    endsAt: 0,
+    serverNow: Date.now(),
+    stars: [],
+    scores: {},
+    itPlayerId: null,
+    itImmuneUntil: 0,
+    winnerName: null,
+    winnerSummary: null,
+  }
+}
+
+function clearMapGameTimers(roomId: string) {
+  const meta = mapGameTimers[roomId]
+  if (!meta) return
+  if (meta.endTimer) clearTimeout(meta.endTimer)
+  if (meta.resetTimer) clearTimeout(meta.resetTimer)
+  mapGameTimers[roomId] = {}
+}
+
+function emitMapGameState(roomId: string) {
+  const st = mapGameStates[roomId]
+  if (!st) return
+  st.serverNow = Date.now()
+  io.to(roomId).emit('mapgame-state', st)
+}
+
+function spawnMapStar(roomId: string, existingStars: MapStar[], forceKind?: 'gold' | 'bonus'): MapStar {
+  const decor = placedFurniture[roomId] || []
+  const available = WALKABLE_MAP_SPOTS.filter((spot) => {
+    const nearStar = existingStars.some((s) => Math.hypot(s.x - spot.x, s.y - spot.y) < 75)
+    if (nearStar) return false
+    const nearDecor = decor.some((d) => Math.hypot(d.x - spot.x, d.y - spot.y) < 52)
+    return !nearDecor
+  })
+  const pool = available.length > 0 ? available : WALKABLE_MAP_SPOTS
+  const pick = pool[Math.floor(Math.random() * pool.length)]
+  const kind: 'gold' | 'bonus' = forceKind || (Math.random() < 0.2 ? 'bonus' : 'gold')
+  return {
+    id: `star_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    x: pick.x,
+    y: pick.y,
+    kind,
+  }
+}
+
+function finishMapGame(roomId: string) {
+  const st = mapGameStates[roomId]
+  if (!st || st.phase !== 'playing') return
+  clearMapGameTimers(roomId)
+
+  st.phase = 'finished'
+  st.stars = []
+
+  if (st.mode === 'star-rush') {
+    const ranked = Object.values(st.scores).sort((a, b) => b.score - a.score)
+    const top = ranked[0]
+    st.winnerName = top ? top.name : null
+    st.winnerSummary = top ? `🏆 ${top.name} เก็บได้ ${top.score} คะแนน!` : 'หมดเวลา Star Rush!'
+  } else if (st.mode === 'tag') {
+    const roomPlayers = rooms[roomId] || {}
+    const survivors = Object.values(roomPlayers).filter((p) => p.id !== st.itPlayerId)
+    const itName = (st.itPlayerId && roomPlayers[st.itPlayerId]?.name) || 'ยักษ์'
+    if (survivors.length > 0) {
+      st.winnerName = survivors.map((s) => s.name).join(', ')
+      st.winnerSummary = `🎉 ทีมผู้รอด (${st.winnerName}) ชนะ! (${itName} เป็นยักษ์ตอนหมดเวลา)`
+    } else {
+      st.winnerName = null
+      st.winnerSummary = 'จบเกม Tag!'
+    }
+  }
+
+  emitMapGameState(roomId)
+
+  mapGameTimers[roomId] = {
+    resetTimer: setTimeout(() => {
+      if (mapGameStates[roomId]?.phase === 'finished') {
+        mapGameStates[roomId] = createInitialMapGameState()
+        emitMapGameState(roomId)
+      }
+    }, 8000),
+  }
+}
+
+function handleMapGameProximity(roomId: string, moverId: string, maxStarDist = 38) {
+  const st = mapGameStates[roomId]
+  const roomPlayers = rooms[roomId]
+  if (!st || st.phase !== 'playing' || !roomPlayers) return
+  const mover = roomPlayers[moverId]
+  if (!mover) return
+
+  if (!st.scores[moverId]) {
+    st.scores[moverId] = { id: mover.id, name: mover.name, avatar: mover.avatar, score: 0 }
+  }
+
+  if (st.mode === 'star-rush') {
+    const idx = st.stars.findIndex((s) => Math.hypot(s.x - mover.x, s.y - mover.y) <= maxStarDist)
+    if (idx !== -1) {
+      const [star] = st.stars.splice(idx, 1)
+      const points = star.kind === 'bonus' ? 3 : 1
+      st.scores[moverId].score += points
+      st.stars.push(spawnMapStar(roomId, st.stars))
+      io.to(roomId).emit('mapgame-event', {
+        type: 'star-collected',
+        playerId: moverId,
+        playerName: mover.name,
+        x: star.x,
+        y: star.y,
+        points,
+        kind: star.kind,
+      })
+      emitMapGameState(roomId)
+    }
+    return
+  }
+
+  if (st.mode === 'tag' && st.itPlayerId) {
+    const now = Date.now()
+    if (now < st.itImmuneUntil) return
+
+    const itPlayer = roomPlayers[st.itPlayerId]
+    if (!itPlayer) return
+
+    let caught: PlayerData | null = null
+    if (moverId === st.itPlayerId) {
+      caught =
+        Object.values(roomPlayers).find(
+          (p) => p.id !== moverId && Math.hypot(p.x - mover.x, p.y - mover.y) <= 40
+        ) || null
+    } else if (Math.hypot(itPlayer.x - mover.x, itPlayer.y - mover.y) <= 40) {
+      caught = mover
+    }
+
+    if (caught) {
+      const prevItId = st.itPlayerId
+      const prevIt = roomPlayers[prevItId]
+      if (!st.scores[prevItId] && prevIt) {
+        st.scores[prevItId] = { id: prevIt.id, name: prevIt.name, avatar: prevIt.avatar, score: 0 }
+      }
+      if (st.scores[prevItId]) st.scores[prevItId].score += 1
+
+      st.itPlayerId = caught.id
+      st.itImmuneUntil = now + 2200
+      io.to(roomId).emit('mapgame-event', {
+        type: 'tagged',
+        byId: prevItId,
+        byName: prevIt?.name || 'ยักษ์',
+        targetId: caught.id,
+        targetName: caught.name,
+        x: caught.x,
+        y: caught.y,
+      })
+      emitMapGameState(roomId)
+    }
+  }
+}
 
 const VALID_THEMES = [
   'warm-oak',
@@ -399,6 +630,7 @@ io.on('connection', (socket) => {
     if (!deskCustomizations[roomId]) deskCustomizations[roomId] = {}
     if (!whisperGroups[roomId]) whisperGroups[roomId] = {}
     if (!karaokeStates[roomId]) karaokeStates[roomId] = { currentTrack: null, queue: [] }
+    if (!mapGameStates[roomId]) mapGameStates[roomId] = createInitialMapGameState()
 
     // If server booted fresh (e.g. Render deploy) and has no saved state yet, restore from joining client's snapshot
     let didRestoreSnapshot = false
@@ -470,6 +702,17 @@ io.on('connection', (socket) => {
       socket.to(roomId).emit('desks-sync', deskCustomizations[roomId])
     }
     socket.emit('karaoke-state', { ...karaokeStates[roomId], serverNow: Date.now() })
+    if (mapGameStates[roomId].phase === 'playing') {
+      mapGameStates[roomId].scores[socket.id] = {
+        id: newPlayer.id,
+        name: newPlayer.name,
+        avatar: newPlayer.avatar,
+        score: 0,
+      }
+      emitMapGameState(roomId)
+    } else {
+      socket.emit('mapgame-state', { ...mapGameStates[roomId], serverNow: Date.now() })
+    }
 
     // Notify other players in the room
     socket.to(roomId).emit('player-joined', newPlayer)
@@ -506,7 +749,67 @@ io.on('connection', (socket) => {
           zone: data.zone,
         })
       }
+
+      handleMapGameProximity(currentRoom, socket.id)
     }
+  })
+
+  // Live On-Map Character Mini-Games (Star Rush & Tag!)
+  socket.on('mapgame-start', (mode: 'star-rush' | 'tag') => {
+    const roomPlayers = rooms[currentRoom]
+    if (!roomPlayers || !roomPlayers[socket.id]) return
+    const playerIds = Object.keys(roomPlayers)
+
+    if (mode === 'tag' && playerIds.length < 2) {
+      socket.emit('mapgame-notice', '🏃 Tag! ต้องมีเพื่อนในออฟฟิศอย่างน้อย 2 คน (หรือเล่น ⭐ Star Rush คนเดียวได้เลย!)')
+      return
+    }
+
+    clearMapGameTimers(currentRoom)
+    const now = Date.now()
+    const scores: Record<string, MapGamePlayerScore> = {}
+    for (const p of Object.values(roomPlayers)) {
+      scores[p.id] = { id: p.id, name: p.name, avatar: p.avatar, score: 0 }
+    }
+
+    const stars: MapStar[] = []
+    if (mode === 'star-rush') {
+      for (let i = 0; i < 8; i++) stars.push(spawnMapStar(currentRoom, stars, 'gold'))
+      for (let i = 0; i < 2; i++) stars.push(spawnMapStar(currentRoom, stars, 'bonus'))
+    }
+
+    const itPlayerId =
+      mode === 'tag' ? playerIds[Math.floor(Math.random() * playerIds.length)] : null
+
+    mapGameStates[currentRoom] = {
+      mode,
+      phase: 'playing',
+      startedAt: now,
+      endsAt: now + MAP_GAME_DURATION_MS,
+      serverNow: now,
+      stars,
+      scores,
+      itPlayerId,
+      itImmuneUntil: now + 2500,
+      winnerName: null,
+      winnerSummary: null,
+    }
+
+    emitMapGameState(currentRoom)
+    mapGameTimers[currentRoom] = {
+      endTimer: setTimeout(() => finishMapGame(currentRoom), MAP_GAME_DURATION_MS),
+    }
+  })
+
+  socket.on('mapgame-stop', () => {
+    if (!rooms[currentRoom]?.[socket.id]) return
+    clearMapGameTimers(currentRoom)
+    mapGameStates[currentRoom] = createInitialMapGameState()
+    emitMapGameState(currentRoom)
+  })
+
+  socket.on('mapgame-collect', () => {
+    handleMapGameProximity(currentRoom, socket.id, 52)
   })
 
   // Emotes
@@ -1052,6 +1355,20 @@ io.on('connection', (socket) => {
       console.log(`[Socket] ${p.name} disconnected`)
       delete rooms[currentRoom][socket.id]
       socket.to(currentRoom).emit('player-left', socket.id)
+
+      const mgState = mapGameStates[currentRoom]
+      if (mgState && mgState.phase === 'playing') {
+        const remainingIds = Object.keys(rooms[currentRoom])
+        if (mgState.mode === 'tag') {
+          if (remainingIds.length < 2) {
+            finishMapGame(currentRoom)
+          } else if (mgState.itPlayerId === socket.id) {
+            mgState.itPlayerId = remainingIds[Math.floor(Math.random() * remainingIds.length)]
+            mgState.itImmuneUntil = Date.now() + 2000
+            emitMapGameState(currentRoom)
+          }
+        }
+      }
     }
   })
 })

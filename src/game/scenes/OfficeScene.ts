@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { EventBus } from '../EventBus'
 import { ensureAvatarLoaded } from '../avatarLoader'
 import type { Direction } from '../pixelArt'
+import type { MapGameState, MapGameEvent } from '../../hooks/useMultiplayer'
 import {
   DECOR_CATALOG,
   type OfficeThemeId,
@@ -67,6 +68,8 @@ interface RemotePlayer {
   statusIcon: Phaser.GameObjects.Text
   emoteBubble: Phaser.GameObjects.Text
   whisperRing: Phaser.GameObjects.Arc
+  itRing: Phaser.GameObjects.Arc
+  itBadge: Phaser.GameObjects.Text
   avatarKey: string
   requestedAvatarId: string
   direction: Direction
@@ -82,7 +85,13 @@ export class OfficeScene extends Phaser.Scene {
   private playerNameText!: Phaser.GameObjects.Text
   private localEmoteBubble!: Phaser.GameObjects.Text
   private localWhisperRing!: Phaser.GameObjects.Arc
+  private localItRing!: Phaser.GameObjects.Arc
+  private localItBadge!: Phaser.GameObjects.Text
   private localEmoteTimeout?: number
+  private myPlayerId: string = ''
+  private mapGameState: MapGameState | null = null
+  private mapStarObjects = new Map<string, Phaser.GameObjects.Container>()
+  private lastCollectEmitTime = 0
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys
   private wasd!: {
@@ -573,6 +582,15 @@ export class OfficeScene extends Phaser.Scene {
     this.playerContainer = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
     this.localWhisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(false)
+    this.localItRing = this.add.circle(0, 14, 27, 0xef4444, 0.26).setStrokeStyle(2.5, 0xf87171, 0.95).setVisible(false)
+    this.tweens.add({
+      targets: this.localItRing,
+      scale: 1.16,
+      alpha: 0.65,
+      duration: 450,
+      yoyo: true,
+      repeat: -1,
+    })
 
     this.playerAvatar = ensureAvatarLoaded(this, this.playerAvatar)
     this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
@@ -599,7 +617,26 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false)
 
-    this.playerContainer.add([this.localWhisperRing, this.player, this.playerNameText, this.localEmoteBubble])
+    this.localItBadge = this.add
+      .text(0, -47, '👹 IT!', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#dc2626ee',
+        padding: { x: 5, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setVisible(false)
+
+    this.playerContainer.add([
+      this.localWhisperRing,
+      this.localItRing,
+      this.player,
+      this.playerNameText,
+      this.localItBadge,
+      this.localEmoteBubble,
+    ])
 
     this.physics.world.enable(this.playerContainer)
     const containerBody = this.playerContainer.body as Phaser.Physics.Arcade.Body
@@ -966,6 +1003,7 @@ export class OfficeScene extends Phaser.Scene {
     })
 
     this.onBus('remote-players-sync', (players: Record<string, any>, myId: string) => {
+      if (myId) this.myPlayerId = myId
       for (const [id, remoteP] of this.remotePlayers.entries()) {
         if (!players[id] || id === myId) {
           remoteP.container.destroy()
@@ -984,6 +1022,10 @@ export class OfficeScene extends Phaser.Scene {
         } else {
           this.addRemotePlayer(id, pData)
         }
+      }
+
+      if (this.mapGameState) {
+        this.syncMapGameVisuals(this.mapGameState)
       }
     })
 
@@ -1010,6 +1052,137 @@ export class OfficeScene extends Phaser.Scene {
         this.remotePlayers.delete(id)
       }
     })
+
+    this.onBus('mapgame-sync', (state: MapGameState) => {
+      this.mapGameState = state
+      this.syncMapGameVisuals(state)
+    })
+
+    this.onBus('mapgame-fx', (evt: MapGameEvent) => {
+      this.handleMapGameFx(evt)
+    })
+  }
+
+  private syncMapGameVisuals(state: MapGameState) {
+    const activeIds = new Set(state.phase === 'playing' ? state.stars.map((s) => s.id) : [])
+    for (const [id, container] of this.mapStarObjects.entries()) {
+      if (!activeIds.has(id)) {
+        container.destroy()
+        this.mapStarObjects.delete(id)
+      }
+    }
+
+    if (state.phase === 'playing' && state.mode === 'star-rush') {
+      for (const star of state.stars) {
+        if (!this.mapStarObjects.has(star.id)) {
+          const isBonus = star.kind === 'bonus'
+          const glow = this.add
+            .circle(0, 0, isBonus ? 18 : 14, isBonus ? 0x22d3ee : 0xfacc15, isBonus ? 0.34 : 0.25)
+            .setStrokeStyle(2, isBonus ? 0xf472b6 : 0xfef08a, 0.9)
+          const icon = this.add
+            .text(0, 0, isBonus ? '🌟' : '⭐', {
+              fontSize: isBonus ? '22px' : '18px',
+            })
+            .setOrigin(0.5)
+          const box = this.add.container(star.x, star.y, [glow, icon]).setDepth(180)
+          this.tweens.add({
+            targets: box,
+            y: star.y - 5,
+            scale: 1.08,
+            duration: 550,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+          })
+          this.mapStarObjects.set(star.id, box)
+        }
+      }
+    }
+
+    const isTag = state.phase === 'playing' && state.mode === 'tag'
+    const isLocalIt = isTag && Boolean(this.myPlayerId && state.itPlayerId === this.myPlayerId)
+    this.localItRing?.setVisible(isLocalIt)
+    this.localItBadge?.setVisible(isLocalIt)
+
+    for (const [id, rp] of this.remotePlayers.entries()) {
+      const isIt = isTag && state.itPlayerId === id
+      rp.itRing.setVisible(isIt)
+      rp.itBadge.setVisible(isIt)
+    }
+  }
+
+  private playMapGameTone(freq: number, freqEnd: number) {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      if (!AudioCtx) return
+      const ctx = new AudioCtx()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(freq, ctx.currentTime)
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + 0.14)
+      gain.gain.setValueAtTime(0.08, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.17)
+      osc.onended = () => {
+        ctx.close().catch(() => {})
+      }
+    } catch {
+      // Audio playback blocked before interaction or unsupported
+    }
+  }
+
+  private handleMapGameFx(evt: MapGameEvent) {
+    if (evt.type === 'star-collected') {
+      const pts = evt.points || 1
+      const label = pts > 1 ? `+${pts} 🌟` : '+1 ⭐'
+      const txt = this.add
+        .text(evt.x, evt.y - 10, label, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: pts > 1 ? '15px' : '13px',
+          fontStyle: 'bold',
+          color: pts > 1 ? '#67e8f9' : '#fde047',
+          backgroundColor: '#0f172acc',
+          padding: { x: 6, y: 2 },
+        })
+        .setOrigin(0.5)
+        .setDepth(650)
+      this.tweens.add({
+        targets: txt,
+        y: evt.y - 42,
+        alpha: 0,
+        duration: 750,
+        ease: 'Cubic.easeOut',
+        onComplete: () => txt.destroy(),
+      })
+      if (evt.playerId === this.myPlayerId) {
+        this.playMapGameTone(pts > 1 ? 660 : 520, pts > 1 ? 1040 : 780)
+      }
+    } else if (evt.type === 'tagged') {
+      const txt = this.add
+        .text(evt.x, evt.y - 26, `👉 แปะ! ${evt.targetName || ''}`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#fecaca',
+          backgroundColor: '#dc2626ee',
+          padding: { x: 7, y: 3 },
+        })
+        .setOrigin(0.5)
+        .setDepth(650)
+      this.tweens.add({
+        targets: txt,
+        y: evt.y - 58,
+        alpha: 0,
+        duration: 1000,
+        ease: 'Cubic.easeOut',
+        onComplete: () => txt.destroy(),
+      })
+      this.playMapGameTone(440, 260)
+    }
   }
 
   private addRemotePlayer(id: string, data: any) {
@@ -1018,6 +1191,19 @@ export class OfficeScene extends Phaser.Scene {
     const container = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
     const whisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(Boolean(data.whisperId))
+    const isItNow =
+      this.mapGameState?.phase === 'playing' &&
+      this.mapGameState.mode === 'tag' &&
+      this.mapGameState.itPlayerId === id
+    const itRing = this.add.circle(0, 14, 27, 0xef4444, 0.26).setStrokeStyle(2.5, 0xf87171, 0.95).setVisible(isItNow)
+    this.tweens.add({
+      targets: itRing,
+      scale: 1.16,
+      alpha: 0.65,
+      duration: 450,
+      yoyo: true,
+      repeat: -1,
+    })
 
     const requestedAvatar = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
@@ -1058,7 +1244,19 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false)
 
-    container.add([whisperRing, sprite, nameText, statusIcon, emoteBubble])
+    const itBadge = this.add
+      .text(0, -56, '👹 IT!', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#dc2626ee',
+        padding: { x: 5, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setVisible(isItNow)
+
+    container.add([whisperRing, itRing, sprite, nameText, statusIcon, itBadge, emoteBubble])
 
     const rp: RemotePlayer = {
       container,
@@ -1067,6 +1265,8 @@ export class OfficeScene extends Phaser.Scene {
       statusIcon,
       emoteBubble,
       whisperRing,
+      itRing,
+      itBadge,
       avatarKey,
       requestedAvatarId: requestedAvatar,
       direction: dir,
@@ -1099,7 +1299,8 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     const body = this.playerContainer.body as Phaser.Physics.Arcade.Body
-    let activeSpeed = 175
+    const isSprinting = !this.isInputBlocked() && this.cursors.shift?.isDown
+    let activeSpeed = isSprinting ? 265 : 175
     body.setVelocity(0)
 
     let isMoving = false
@@ -1208,6 +1409,20 @@ export class OfficeScene extends Phaser.Scene {
     this.checkCurrentZone()
     this.checkNearbyStations()
     this.checkNearbyDesks()
+
+    if (
+      this.mapGameState?.phase === 'playing' &&
+      this.mapGameState.mode === 'star-rush' &&
+      time > this.lastCollectEmitTime + 140
+    ) {
+      for (const star of this.mapGameState.stars) {
+        if (Phaser.Math.Distance.Between(this.playerContainer.x, this.playerContainer.y, star.x, star.y) <= 40) {
+          this.lastCollectEmitTime = time
+          EventBus.emit('mapgame-collect-request')
+          break
+        }
+      }
+    }
 
     for (const rp of this.remotePlayers.values()) {
       const dx = rp.targetX - rp.container.x
