@@ -95,6 +95,7 @@ export function App() {
     resetReflex,
     changeOfficeTheme,
     clearCustomFurniture,
+    restoreOfficeSnapshot,
     customizeDesk,
     unclaimDesk,
     inviteWhisper,
@@ -616,8 +617,11 @@ export function App() {
             activeDecorTool={activeDecorTool}
             onSelectDecorTool={setActiveDecorTool}
             placedCount={customFurniture.length}
+            customFurniture={customFurniture}
             onClearFurniture={clearCustomFurniture}
+            onRestoreSnapshot={restoreOfficeSnapshot}
             myId={myId}
+            userName={userName}
             nearbyDesk={nearbyDesk}
             deskCustomizations={deskCustomizations}
             onCustomizeDesk={customizeDesk}

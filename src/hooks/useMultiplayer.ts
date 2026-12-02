@@ -70,6 +70,49 @@ export interface KaraokeState {
   serverNow?: number
 }
 
+export interface OfficeSnapshot {
+  officeTheme: OfficeThemeId
+  customFurniture: PlacedFurnitureData[]
+  deskCustomizations: Record<string, DeskCustomizationData>
+  snakeLeaderboard?: LeaderboardEntry[]
+  updatedAt?: number
+}
+
+const SNAPSHOT_STORAGE_KEY = 'virtualoffice:snapshot:main-office'
+
+function readStoredSnapshot(): OfficeSnapshot | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(SNAPSHOT_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as OfficeSnapshot
+    if (!parsed || typeof parsed !== 'object') return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeStoredSnapshot(patch: Partial<OfficeSnapshot>) {
+  if (typeof window === 'undefined') return
+  try {
+    const prev = readStoredSnapshot() || {
+      officeTheme: 'warm-oak' as OfficeThemeId,
+      customFurniture: [],
+      deskCustomizations: {},
+      snakeLeaderboard: [],
+    }
+    const next: OfficeSnapshot = {
+      ...prev,
+      ...patch,
+      updatedAt: Date.now(),
+    }
+    window.localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export interface ChatMessage {
   id: string
   senderId: string
@@ -107,9 +150,15 @@ export const useMultiplayer = (
     players: {},
     winnerName: null,
   })
-  const [officeTheme, setOfficeTheme] = useState<OfficeThemeId>('warm-oak')
-  const [customFurniture, setCustomFurniture] = useState<PlacedFurnitureData[]>([])
-  const [deskCustomizations, setDeskCustomizations] = useState<Record<string, DeskCustomizationData>>({})
+  const [officeTheme, setOfficeTheme] = useState<OfficeThemeId>(
+    () => readStoredSnapshot()?.officeTheme || 'warm-oak'
+  )
+  const [customFurniture, setCustomFurniture] = useState<PlacedFurnitureData[]>(
+    () => readStoredSnapshot()?.customFurniture || []
+  )
+  const [deskCustomizations, setDeskCustomizations] = useState<Record<string, DeskCustomizationData>>(
+    () => readStoredSnapshot()?.deskCustomizations || {}
+  )
   const [whisperInvite, setWhisperInvite] = useState<WhisperInvite | null>(null)
   const [whisperNotice, setWhisperNotice] = useState<string | null>(null)
   const [karaokeState, setKaraokeState] = useState<KaraokeState>({ currentTrack: null, queue: [] })
@@ -152,6 +201,7 @@ export const useMultiplayer = (
         peerId: peerIdRef.current,
         isMuted: true,
         isVideoOff: true,
+        savedSnapshot: readStoredSnapshot(),
       })
     })
 
@@ -246,6 +296,7 @@ export const useMultiplayer = (
 
     newSocket.on('arcade-leaderboard', (board: LeaderboardEntry[]) => {
       setSnakeLeaderboard(board)
+      writeStoredSnapshot({ snakeLeaderboard: board })
     })
 
     newSocket.on('reflex-state', (state: ReflexState) => {
@@ -254,16 +305,19 @@ export const useMultiplayer = (
 
     newSocket.on('office-theme-sync', (themeId: OfficeThemeId) => {
       setOfficeTheme(themeId)
+      writeStoredSnapshot({ officeTheme: themeId })
       EventBus.emit('office-theme-sync', themeId)
     })
 
     newSocket.on('custom-furniture-sync', (items: PlacedFurnitureData[]) => {
       setCustomFurniture(items)
+      writeStoredSnapshot({ customFurniture: items })
       EventBus.emit('custom-furniture-sync', items)
     })
 
     newSocket.on('desks-sync', (desks: Record<string, DeskCustomizationData>) => {
       setDeskCustomizations(desks)
+      writeStoredSnapshot({ deskCustomizations: desks })
       EventBus.emit('desks-sync', desks)
     })
 
@@ -352,6 +406,7 @@ export const useMultiplayer = (
       setCustomFurniture((prev) => {
         if (prev.length >= 80) return prev
         const next = [...prev, optimisticItem]
+        writeStoredSnapshot({ customFurniture: next })
         EventBus.emit('custom-furniture-sync', next)
         return next
       })
@@ -361,6 +416,7 @@ export const useMultiplayer = (
     const handleRemoveFurniture = (itemId: string) => {
       setCustomFurniture((prev) => {
         const next = prev.filter((item) => item.id !== itemId)
+        writeStoredSnapshot({ customFurniture: next })
         EventBus.emit('custom-furniture-sync', next)
         return next
       })
@@ -449,14 +505,33 @@ export const useMultiplayer = (
 
   const changeOfficeTheme = useCallback((themeId: OfficeThemeId) => {
     setOfficeTheme(themeId)
+    writeStoredSnapshot({ officeTheme: themeId })
     EventBus.emit('office-theme-sync', themeId)
     socketRef.current?.emit('change-office-theme', themeId)
   }, [])
 
   const clearCustomFurniture = useCallback(() => {
     setCustomFurniture([])
+    writeStoredSnapshot({ customFurniture: [] })
     EventBus.emit('custom-furniture-sync', [])
     socketRef.current?.emit('clear-furniture')
+  }, [])
+
+  const restoreOfficeSnapshot = useCallback((snapshot: OfficeSnapshot) => {
+    if (snapshot.officeTheme) {
+      setOfficeTheme(snapshot.officeTheme)
+      EventBus.emit('office-theme-sync', snapshot.officeTheme)
+    }
+    if (Array.isArray(snapshot.customFurniture)) {
+      setCustomFurniture(snapshot.customFurniture)
+      EventBus.emit('custom-furniture-sync', snapshot.customFurniture)
+    }
+    if (snapshot.deskCustomizations) {
+      setDeskCustomizations(snapshot.deskCustomizations)
+      EventBus.emit('desks-sync', snapshot.deskCustomizations)
+    }
+    writeStoredSnapshot(snapshot)
+    socketRef.current?.emit('restore-office-state', snapshot)
   }, [])
 
   const customizeDesk = useCallback((deskId: string, color: DeskColorId, accessory: DeskAccessoryId) => {
@@ -555,6 +630,7 @@ export const useMultiplayer = (
     resetReflex,
     changeOfficeTheme,
     clearCustomFurniture,
+    restoreOfficeSnapshot,
     customizeDesk,
     unclaimDesk,
     inviteWhisper,

@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import os from 'os'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -146,6 +147,137 @@ const placedFurniture: Record<string, PlacedFurnitureItem[]> = {}
 const deskCustomizations: Record<string, Record<string, DeskCustomization>> = {}
 const whisperGroups: Record<string, Record<string, string[]>> = {}
 const karaokeStates: Record<string, KaraokeState> = {}
+const roomHasSavedState: Record<string, boolean> = {}
+
+const VALID_THEMES = [
+  'warm-oak',
+  'cyber-neon',
+  'sakura-cafe',
+  'forest-zen',
+  'christmas-wonderland',
+  'newyear-gala',
+]
+
+export interface RoomSnapshotPayload {
+  officeTheme?: string
+  customFurniture?: PlacedFurnitureItem[]
+  deskCustomizations?: Record<string, DeskCustomization>
+  snakeLeaderboard?: LeaderboardEntry[]
+}
+
+const STATE_FILE_PATH =
+  process.env.OFFICE_STATE_PATH ||
+  (process.env.NODE_ENV === 'production'
+    ? path.join(__dirname, '../.data/office-state.json')
+    : path.join(os.tmpdir(), 'virtualoffice-dev-state.json'))
+
+interface PersistedFileSchema {
+  rooms: Record<
+    string,
+    {
+      officeTheme?: string
+      placedFurniture?: PlacedFurnitureItem[]
+      deskCustomizations?: Record<string, DeskCustomization>
+      snakeLeaderboard?: LeaderboardEntry[]
+    }
+  >
+}
+
+function loadPersistedState() {
+  try {
+    if (!fs.existsSync(STATE_FILE_PATH)) return
+    const raw = fs.readFileSync(STATE_FILE_PATH, 'utf8')
+    const parsed = JSON.parse(raw) as PersistedFileSchema
+    if (!parsed?.rooms) return
+
+    for (const [rId, data] of Object.entries(parsed.rooms)) {
+      if (data.officeTheme && VALID_THEMES.includes(data.officeTheme)) {
+        officeThemes[rId] = data.officeTheme
+      }
+      if (Array.isArray(data.placedFurniture)) {
+        placedFurniture[rId] = data.placedFurniture.slice(0, 80)
+      }
+      if (data.deskCustomizations && typeof data.deskCustomizations === 'object') {
+        deskCustomizations[rId] = data.deskCustomizations
+      }
+      if (Array.isArray(data.snakeLeaderboard)) {
+        snakeLeaderboards[rId] = data.snakeLeaderboard.slice(0, 10)
+      }
+      roomHasSavedState[rId] = true
+    }
+    console.log(`[State] Loaded persisted office state from ${STATE_FILE_PATH}`)
+  } catch (err) {
+    console.warn('[State] Failed to load persisted office state:', err)
+  }
+}
+
+let saveTimer: NodeJS.Timeout | null = null
+function scheduleSaveState() {
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    try {
+      const roomIds = new Set([
+        ...Object.keys(officeThemes),
+        ...Object.keys(placedFurniture),
+        ...Object.keys(deskCustomizations),
+        ...Object.keys(snakeLeaderboards),
+      ])
+      const payload: PersistedFileSchema = { rooms: {} }
+      for (const rId of roomIds) {
+        payload.rooms[rId] = {
+          officeTheme: officeThemes[rId] || 'warm-oak',
+          placedFurniture: placedFurniture[rId] || [],
+          deskCustomizations: deskCustomizations[rId] || {},
+          snakeLeaderboard: snakeLeaderboards[rId] || [],
+        }
+      }
+      fs.mkdirSync(path.dirname(STATE_FILE_PATH), { recursive: true })
+      fs.writeFileSync(STATE_FILE_PATH, JSON.stringify(payload, null, 2), 'utf8')
+    } catch (err) {
+      console.warn('[State] Failed to save office state:', err)
+    }
+  }, 150)
+}
+
+function applyRoomSnapshot(roomId: string, snap: RoomSnapshotPayload) {
+  if (snap.officeTheme && VALID_THEMES.includes(snap.officeTheme)) {
+    officeThemes[roomId] = snap.officeTheme
+  }
+  if (Array.isArray(snap.customFurniture)) {
+    placedFurniture[roomId] = snap.customFurniture
+      .filter((i) => i && typeof i.type === 'string' && typeof i.x === 'number' && typeof i.y === 'number')
+      .slice(0, 80)
+      .map((i) => ({
+        id: typeof i.id === 'string' && i.id ? i.id : `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: i.type,
+        x: Math.round(i.x),
+        y: Math.round(i.y),
+        placedBy: i.placedBy || 'Teammate',
+      }))
+  }
+  if (snap.deskCustomizations && typeof snap.deskCustomizations === 'object') {
+    const cleaned: Record<string, DeskCustomization> = {}
+    for (const [dId, d] of Object.entries(snap.deskCustomizations)) {
+      if (d && d.ownerName) {
+        cleaned[dId] = {
+          deskId: dId,
+          ownerId: d.ownerId || '',
+          ownerName: d.ownerName,
+          color: d.color || 'white',
+          accessory: d.accessory || 'dual',
+        }
+      }
+    }
+    deskCustomizations[roomId] = cleaned
+  }
+  if (Array.isArray(snap.snakeLeaderboard) && (!snakeLeaderboards[roomId] || snakeLeaderboards[roomId].length === 0)) {
+    snakeLeaderboards[roomId] = snap.snakeLeaderboard.slice(0, 10)
+  }
+  roomHasSavedState[roomId] = true
+  scheduleSaveState()
+}
+
+loadPersistedState()
 
 function leaveWhisperGroup(roomId: string, socketId: string, dissolveIfSingle = true) {
   const roomPlayers = rooms[roomId]
@@ -244,6 +376,7 @@ io.on('connection', (socket) => {
       peerId,
       isMuted = true,
       isVideoOff = true,
+      savedSnapshot,
     }: {
       roomId: string
       name: string
@@ -251,6 +384,7 @@ io.on('connection', (socket) => {
       peerId?: string
       isMuted?: boolean
       isVideoOff?: boolean
+      savedSnapshot?: RoomSnapshotPayload | null
     }) => {
     currentRoom = roomId
     socket.join(roomId)
@@ -266,13 +400,43 @@ io.on('connection', (socket) => {
     if (!whisperGroups[roomId]) whisperGroups[roomId] = {}
     if (!karaokeStates[roomId]) karaokeStates[roomId] = { currentTrack: null, queue: [] }
 
+    // If server booted fresh (e.g. Render deploy) and has no saved state yet, restore from joining client's snapshot
+    let didRestoreSnapshot = false
+    if (!roomHasSavedState[roomId] && savedSnapshot) {
+      const hasAnyData =
+        (savedSnapshot.officeTheme && savedSnapshot.officeTheme !== 'warm-oak') ||
+        (Array.isArray(savedSnapshot.customFurniture) && savedSnapshot.customFurniture.length > 0) ||
+        (savedSnapshot.deskCustomizations && Object.keys(savedSnapshot.deskCustomizations).length > 0) ||
+        (Array.isArray(savedSnapshot.snakeLeaderboard) && savedSnapshot.snakeLeaderboard.length > 0)
+      if (hasAnyData) {
+        applyRoomSnapshot(roomId, savedSnapshot)
+        didRestoreSnapshot = true
+        console.log(`[State] Restored room ${roomId} snapshot from ${name || socket.id}`)
+      }
+    }
+
+    const finalName = name || `User-${socket.id.slice(0, 4)}`
+
+    // Re-link personal desk ownership by name across refreshes / deploys
+    let didRelinkDesk = false
+    for (const desk of Object.values(deskCustomizations[roomId])) {
+      const ownerOnline = desk.ownerId ? Boolean(rooms[roomId]?.[desk.ownerId]) : false
+      if (!ownerOnline && desk.ownerName?.toLowerCase() === finalName.toLowerCase()) {
+        desk.ownerId = socket.id
+        didRelinkDesk = true
+      }
+    }
+    if (didRelinkDesk) {
+      scheduleSaveState()
+    }
+
     // Default spawn point in office lobby
     const spawnX = 1090 + Math.floor(Math.random() * 70)
     const spawnY = 530 + Math.floor(Math.random() * 50)
 
     const newPlayer: PlayerData = {
       id: socket.id,
-      name: name || `User-${socket.id.slice(0, 4)}`,
+      name: finalName,
       avatar: avatar || 'char1',
       x: spawnX,
       y: spawnY,
@@ -296,6 +460,15 @@ io.on('connection', (socket) => {
     socket.emit('office-theme-sync', officeThemes[roomId])
     socket.emit('custom-furniture-sync', placedFurniture[roomId])
     socket.emit('desks-sync', deskCustomizations[roomId])
+
+    if (didRestoreSnapshot) {
+      socket.to(roomId).emit('office-theme-sync', officeThemes[roomId])
+      socket.to(roomId).emit('custom-furniture-sync', placedFurniture[roomId])
+      socket.to(roomId).emit('desks-sync', deskCustomizations[roomId])
+      socket.to(roomId).emit('arcade-leaderboard', snakeLeaderboards[roomId])
+    } else if (didRelinkDesk) {
+      socket.to(roomId).emit('desks-sync', deskCustomizations[roomId])
+    }
     socket.emit('karaoke-state', { ...karaokeStates[roomId], serverNow: Date.now() })
 
     // Notify other players in the room
@@ -421,6 +594,7 @@ io.on('connection', (socket) => {
     }
     list.sort((a, b) => b.score - a.score)
     snakeLeaderboards[currentRoom] = list.slice(0, 5)
+    scheduleSaveState()
     io.to(currentRoom).emit('arcade-leaderboard', snakeLeaderboards[currentRoom])
   })
 
@@ -522,16 +696,10 @@ io.on('connection', (socket) => {
 
   // Office Theme & Decoration Handlers
   socket.on('change-office-theme', (themeId: string) => {
-    const valid = [
-      'warm-oak',
-      'cyber-neon',
-      'sakura-cafe',
-      'forest-zen',
-      'christmas-wonderland',
-      'newyear-gala',
-    ]
-    if (!valid.includes(themeId)) return
+    if (!VALID_THEMES.includes(themeId)) return
     officeThemes[currentRoom] = themeId
+    roomHasSavedState[currentRoom] = true
+    scheduleSaveState()
     io.to(currentRoom).emit('office-theme-sync', themeId)
   })
 
@@ -556,6 +724,8 @@ io.on('connection', (socket) => {
       placedBy: player.name,
     }
     placedFurniture[currentRoom].push(item)
+    roomHasSavedState[currentRoom] = true
+    scheduleSaveState()
     io.to(currentRoom).emit('custom-furniture-sync', placedFurniture[currentRoom])
   })
 
@@ -563,12 +733,34 @@ io.on('connection', (socket) => {
     const list = placedFurniture[currentRoom]
     if (!list) return
     placedFurniture[currentRoom] = list.filter((i) => i.id !== itemId)
+    roomHasSavedState[currentRoom] = true
+    scheduleSaveState()
     io.to(currentRoom).emit('custom-furniture-sync', placedFurniture[currentRoom])
   })
 
   socket.on('clear-furniture', () => {
     placedFurniture[currentRoom] = []
+    roomHasSavedState[currentRoom] = true
+    scheduleSaveState()
     io.to(currentRoom).emit('custom-furniture-sync', [])
+  })
+
+  socket.on('restore-office-state', (snapshot: RoomSnapshotPayload) => {
+    if (!snapshot || typeof snapshot !== 'object') return
+    applyRoomSnapshot(currentRoom, snapshot)
+    const joiner = rooms[currentRoom]?.[socket.id]
+    if (joiner) {
+      for (const desk of Object.values(deskCustomizations[currentRoom] || {})) {
+        const ownerOnline = desk.ownerId ? Boolean(rooms[currentRoom]?.[desk.ownerId]) : false
+        if (!ownerOnline && desk.ownerName?.toLowerCase() === joiner.name.toLowerCase()) {
+          desk.ownerId = socket.id
+        }
+      }
+      scheduleSaveState()
+    }
+    io.to(currentRoom).emit('office-theme-sync', officeThemes[currentRoom] || 'warm-oak')
+    io.to(currentRoom).emit('custom-furniture-sync', placedFurniture[currentRoom] || [])
+    io.to(currentRoom).emit('desks-sync', deskCustomizations[currentRoom] || {})
   })
 
   // Personal Desk Claiming & Styling
@@ -597,6 +789,8 @@ io.on('connection', (socket) => {
       color: data.color || 'white',
       accessory: data.accessory || 'dual',
     }
+    roomHasSavedState[currentRoom] = true
+    scheduleSaveState()
     io.to(currentRoom).emit('desks-sync', map)
   })
 
@@ -605,6 +799,8 @@ io.on('connection', (socket) => {
     if (!map || !map[deskId]) return
     if (map[deskId].ownerId === socket.id || !rooms[currentRoom]?.[map[deskId].ownerId]) {
       delete map[deskId]
+      roomHasSavedState[currentRoom] = true
+      scheduleSaveState()
       io.to(currentRoom).emit('desks-sync', map)
     }
   })

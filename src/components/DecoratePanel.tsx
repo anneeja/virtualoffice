@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { X, Palette, Armchair, Laptop, Trash2, Eraser, Check, Sparkles } from 'lucide-react'
+import { useState, useRef, type ChangeEvent } from 'react'
+import { X, Palette, Armchair, Laptop, Trash2, Eraser, Check, Sparkles, Download, Upload } from 'lucide-react'
 import {
   OFFICE_THEMES,
   DECOR_CATALOG,
@@ -12,7 +12,8 @@ import {
   type DeskColorId,
   type DeskAccessoryId,
 } from '../game/themes'
-import type { DeskCustomizationData } from '../game/scenes/OfficeScene'
+import type { DeskCustomizationData, PlacedFurnitureData } from '../game/scenes/OfficeScene'
+import type { OfficeSnapshot } from '../hooks/useMultiplayer'
 
 interface DecoratePanelProps {
   isOpen: boolean
@@ -24,8 +25,11 @@ interface DecoratePanelProps {
   activeDecorTool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null
   onSelectDecorTool: (tool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null) => void
   placedCount: number
+  customFurniture: PlacedFurnitureData[]
   onClearFurniture: () => void
+  onRestoreSnapshot: (snapshot: OfficeSnapshot) => void
   myId: string
+  userName?: string
   nearbyDesk: { deskId: string; ownerId: string | null; ownerName: string | null } | null
   deskCustomizations: Record<string, DeskCustomizationData>
   onCustomizeDesk: (deskId: string, color: DeskColorId, accessory: DeskAccessoryId) => void
@@ -42,15 +46,23 @@ export const DecoratePanel = ({
   activeDecorTool,
   onSelectDecorTool,
   placedCount,
+  customFurniture,
   onClearFurniture,
+  onRestoreSnapshot,
   myId,
+  userName,
   nearbyDesk,
   deskCustomizations,
   onCustomizeDesk,
   onUnclaimDesk,
 }: DecoratePanelProps) => {
-  // Find if user already claimed a desk
-  const myOwnedDesk = Object.values(deskCustomizations).find((d) => d.ownerId === myId) || null
+  // Find if user already claimed a desk (by socket id or matching name across reconnects)
+  const myOwnedDesk =
+    Object.values(deskCustomizations).find(
+      (d) =>
+        d.ownerId === myId ||
+        (userName && d.ownerName?.toLowerCase() === userName.toLowerCase())
+    ) || null
   const targetDeskId = myOwnedDesk?.deskId || (nearbyDesk && (!nearbyDesk.ownerId || nearbyDesk.ownerId === myId) ? nearbyDesk.deskId : null)
 
   const [selectedColor, setSelectedColor] = useState<DeskColorId>(
@@ -60,8 +72,45 @@ export const DecoratePanel = ({
     myOwnedDesk?.accessory || 'dual'
   )
   const [decorCategory, setDecorCategory] = useState<DecorCategory | 'all'>('festive')
+  const [backupMsg, setBackupMsg] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!isOpen) return null
+
+  const handleExportBackup = () => {
+    const payload: OfficeSnapshot = {
+      officeTheme: currentTheme,
+      customFurniture,
+      deskCustomizations,
+      updatedAt: Date.now(),
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `virtualoffice-layout-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    setBackupMsg('Exported layout backup!')
+    setTimeout(() => setBackupMsg(null), 2500)
+  }
+
+  const handleImportBackup = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text) as OfficeSnapshot
+      if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON')
+      onRestoreSnapshot(parsed)
+      setBackupMsg('Restored layout for everyone!')
+      setTimeout(() => setBackupMsg(null), 3000)
+    } catch {
+      setBackupMsg('ไฟล์ Backup ไม่ถูกต้อง')
+      setTimeout(() => setBackupMsg(null), 3000)
+    }
+  }
 
   const effectiveColor = myOwnedDesk?.color ?? selectedColor
   const effectiveAcc = myOwnedDesk?.accessory ?? selectedAcc
@@ -156,6 +205,39 @@ export const DecoratePanel = ({
                 </button>
               )
             })}
+
+            {/* Auto-Save Status + JSON Backup / Restore */}
+            <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
+              <div className="flex items-center justify-between text-[10px] text-emerald-300">
+                <span className="font-semibold">💾 Auto-saved (Server + Browser)</span>
+                {backupMsg && <span className="text-amber-300">{backupMsg}</span>}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="flex-1 py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1 py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Import JSON
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  onChange={handleImportBackup}
+                  className="hidden"
+                />
+              </div>
+            </div>
           </div>
         )}
 

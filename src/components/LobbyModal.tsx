@@ -6,9 +6,26 @@ interface LobbyModalProps {
   onJoin: (name: string, avatar: string) => void
 }
 
+const PROFILE_STORAGE_KEY = 'virtualoffice:profile'
+
+function readSavedProfile(): { name: string; avatar: string } {
+  if (typeof window === 'undefined') return { name: '', avatar: 'pet-kitten' }
+  try {
+    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY)
+    if (!raw) return { name: '', avatar: 'pet-kitten' }
+    const parsed = JSON.parse(raw) as { name?: string; avatar?: string }
+    const validAvatar = AVATAR_STYLES.some((a) => a.id === parsed?.avatar)
+      ? parsed.avatar!
+      : 'pet-kitten'
+    return { name: parsed?.name || '', avatar: validAvatar }
+  } catch {
+    return { name: '', avatar: 'pet-kitten' }
+  }
+}
+
 export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
-  const [name, setName] = useState('')
-  const [selectedAvatar, setSelectedAvatar] = useState('pet-kitten')
+  const [name, setName] = useState(() => readSavedProfile().name)
+  const [selectedAvatar, setSelectedAvatar] = useState(() => readSavedProfile().avatar)
   const [avatarFilter, setAvatarFilter] = useState<'all' | 'pet' | 'manga'>('all')
 
   const previews = useMemo(() => {
@@ -31,6 +48,14 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault()
     const finalName = name.trim() || 'Alex'
+    try {
+      window.localStorage.setItem(
+        PROFILE_STORAGE_KEY,
+        JSON.stringify({ name: finalName, avatar: selectedAvatar })
+      )
+    } catch {
+      // Ignore storage quota errors
+    }
     onJoin(finalName, selectedAvatar)
   }
 
