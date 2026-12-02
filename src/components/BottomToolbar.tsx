@@ -11,6 +11,8 @@ import {
   Gamepad2,
   Paintbrush,
   Mic2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 
 interface BottomToolbarProps {
@@ -26,6 +28,7 @@ interface BottomToolbarProps {
   isKaraokeOpen: boolean
   isKaraokePlaying?: boolean
   isDancing?: boolean
+  isBgmEnabled?: boolean
   unreadCount: number
   onToggleMute: () => void
   onToggleVideo: () => void
@@ -37,6 +40,7 @@ interface BottomToolbarProps {
   onToggleParticipants: () => void
   onSendEmote: (emoji: string) => void
   onToggleDance?: () => void
+  onToggleBgm?: () => void
 }
 
 const EMOTES = [
@@ -59,6 +63,7 @@ export const BottomToolbar = ({
   isKaraokeOpen,
   isKaraokePlaying = false,
   isDancing = false,
+  isBgmEnabled = true,
   unreadCount,
   onToggleMute,
   onToggleVideo,
@@ -70,6 +75,7 @@ export const BottomToolbar = ({
   onToggleParticipants,
   onSendEmote,
   onToggleDance,
+  onToggleBgm,
 }: BottomToolbarProps) => {
   return (
     <footer className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 sm:gap-2.5 bg-slate-900/90 backdrop-blur-xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border border-white/10 shadow-2xl max-w-[97vw] overflow-x-auto">
@@ -148,6 +154,22 @@ export const BottomToolbar = ({
           </button>
         ))}
       </div>
+
+      {/* Background Music Toggle Button */}
+      {onToggleBgm && (
+        <button
+          onClick={onToggleBgm}
+          className={`flex items-center gap-1.5 px-2.5 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
+            isBgmEnabled
+              ? 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40'
+              : 'bg-slate-800 hover:bg-slate-700 text-slate-400 border border-white/10'
+          }`}
+          title={isBgmEnabled ? 'ปิดเพลงพื้นหลัง (BGM Off)' : 'เปิดเพลงพื้นหลัง (BGM On)'}
+        >
+          {isBgmEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          <span className="hidden lg:inline">{isBgmEnabled ? 'BGM' : 'Muted'}</span>
+        </button>
+      )}
 
       {/* Dance Toggle Button (Key Z) */}
       {onToggleDance && (

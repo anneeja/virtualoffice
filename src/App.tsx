@@ -12,6 +12,7 @@ import { MapGameHUD } from './components/MapGameHUD'
 import { MobileControls } from './components/MobileControls'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
+import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { EventBus } from './game/EventBus'
 import type { DecorItemType } from './game/themes'
 import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X, Mic2 } from 'lucide-react'
@@ -123,6 +124,8 @@ export function App() {
     toggleLocalKart,
     toggleLocalDance,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
+
+  const { isBgmEnabled, toggleBgm } = useBackgroundMusic(isJoined, Boolean(karaokeState.currentTrack))
 
   const currentTrackRef = useRef(karaokeState.currentTrack)
   const dismissedTrackIdRef = useRef<string | null>(null)
@@ -625,6 +628,7 @@ export function App() {
             isKaraokeOpen={isKaraokeOpen}
             isKaraokePlaying={Boolean(karaokeState.currentTrack)}
             isDancing={isDancing}
+            isBgmEnabled={isBgmEnabled}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
@@ -653,6 +657,7 @@ export function App() {
             onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
             onSendEmote={sendEmote}
             onToggleDance={toggleLocalDance}
+            onToggleBgm={toggleBgm}
           />
 
           {/* 5. Chat Sidebar / Drawer */}
