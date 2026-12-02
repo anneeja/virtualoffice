@@ -235,7 +235,23 @@ io.on('connection', (socket) => {
   console.log(`[Socket] Client connected: ${socket.id}`)
   let currentRoom = 'main-office'
 
-  socket.on('join-room', ({ roomId = 'main-office', name, avatar, peerId }: { roomId: string; name: string; avatar: string; peerId?: string }) => {
+  socket.on(
+    'join-room',
+    ({
+      roomId = 'main-office',
+      name,
+      avatar,
+      peerId,
+      isMuted = true,
+      isVideoOff = true,
+    }: {
+      roomId: string
+      name: string
+      avatar: string
+      peerId?: string
+      isMuted?: boolean
+      isVideoOff?: boolean
+    }) => {
     currentRoom = roomId
     socket.join(roomId)
 
@@ -263,8 +279,8 @@ io.on('connection', (socket) => {
       direction: 'down',
       zone: 'Lobby',
       peerId,
-      isMuted: false,
-      isVideoOff: false,
+      isMuted: Boolean(isMuted),
+      isVideoOff: Boolean(isVideoOff),
       isScreenSharing: false,
       activeGame: null,
       whisperId: null,

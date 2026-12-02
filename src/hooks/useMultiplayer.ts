@@ -150,6 +150,8 @@ export const useMultiplayer = (
         name: userName,
         avatar: userAvatar,
         peerId: peerIdRef.current,
+        isMuted: true,
+        isVideoOff: true,
       })
     })
 
@@ -191,8 +193,8 @@ export const useMultiplayer = (
               y: data.y,
               direction: data.direction as any,
               zone: data.zone,
-              isMuted: false,
-              isVideoOff: false,
+              isMuted: true,
+              isVideoOff: true,
               isScreenSharing: false,
             },
           }

@@ -16,8 +16,8 @@ export interface PeerStreamData {
 export const useWebRTC = (isJoined: boolean) => {
   const [peerId, setPeerId] = useState<string | null>(null)
   const [localStream, setLocalStream] = useState<MediaStream | null>(null)
-  const [isMuted, setIsMuted] = useState(false)
-  const [isVideoOff, setIsVideoOff] = useState(false)
+  const [isMuted, setIsMuted] = useState(true)
+  const [isVideoOff, setIsVideoOff] = useState(true)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
   const [remoteStreams, setRemoteStreams] = useState<Record<string, PeerStreamData>>({})
 
@@ -25,10 +25,26 @@ export const useWebRTC = (isJoined: boolean) => {
   const callsRef = useRef<Map<string, MediaConnection>>(new Map())
   const audioContextRef = useRef<AudioContext | null>(null)
   const gainNodesRef = useRef<Map<string, GainNode>>(new Map())
+  const isMutedRef = useRef(true)
+  const isVideoOffRef = useRef(true)
 
-  // Initialize Local Media Stream
+  useEffect(() => {
+    isMutedRef.current = isMuted
+    isVideoOffRef.current = isVideoOff
+  }, [isMuted, isVideoOff])
+
+  // Initialize Local Media Stream (defaulting mic & camera to disabled)
   useEffect(() => {
     let stream: MediaStream | null = null
+
+    const applyInitialMuteState = (targetStream: MediaStream) => {
+      targetStream.getAudioTracks().forEach((track) => {
+        track.enabled = !isMutedRef.current
+      })
+      targetStream.getVideoTracks().forEach((track) => {
+        track.enabled = !isVideoOffRef.current
+      })
+    }
 
     const startMedia = async () => {
       try {
@@ -36,6 +52,7 @@ export const useWebRTC = (isJoined: boolean) => {
           video: { width: { ideal: 320 }, height: { ideal: 240 } },
           audio: true,
         })
+        applyInitialMuteState(stream)
         setLocalStream(stream)
       } catch (err) {
         console.warn('Microphone or Camera access denied or not available. Using fallback dummy stream.', err)
@@ -49,6 +66,7 @@ export const useWebRTC = (isJoined: boolean) => {
           ctx.fillRect(0, 0, 160, 120)
         }
         const dummyStream = canvas.captureStream()
+        applyInitialMuteState(dummyStream)
         setLocalStream(dummyStream)
       }
     }
@@ -260,22 +278,24 @@ export const useWebRTC = (isJoined: boolean) => {
 
   // Toggle Microphone
   const toggleMute = useCallback(() => {
-    if (localStream) {
-      localStream.getAudioTracks().forEach((track) => {
-        track.enabled = !track.enabled
+    setIsMuted((prev) => {
+      const next = !prev
+      localStream?.getAudioTracks().forEach((track) => {
+        track.enabled = !next
       })
-      setIsMuted((prev) => !prev)
-    }
+      return next
+    })
   }, [localStream])
 
   // Toggle Camera
   const toggleVideo = useCallback(() => {
-    if (localStream) {
-      localStream.getVideoTracks().forEach((track) => {
-        track.enabled = !track.enabled
+    setIsVideoOff((prev) => {
+      const next = !prev
+      localStream?.getVideoTracks().forEach((track) => {
+        track.enabled = !next
       })
-      setIsVideoOff((prev) => !prev)
-    }
+      return next
+    })
   }, [localStream])
 
   // Screen Sharing
@@ -284,6 +304,12 @@ export const useWebRTC = (isJoined: boolean) => {
       // Revert to camera
       try {
         const camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+        camStream.getAudioTracks().forEach((t) => {
+          t.enabled = !isMutedRef.current
+        })
+        camStream.getVideoTracks().forEach((t) => {
+          t.enabled = !isVideoOffRef.current
+        })
         const videoTrack = camStream.getVideoTracks()[0]
 
         // Replace track on all active peer connections
