@@ -247,8 +247,8 @@ export class OfficeScene extends Phaser.Scene {
     this.furnishLoungeAndGames()
 
     this.addPlant(52, 430)
-    this.addPlant(948, 430)
-    this.addPlant(1015, 430)
+    this.addPlant(930, 430)
+    this.addPlant(1030, 430)
     this.addPlant(975, 76)
     this.addPlant(1320, 820)
     this.addPlant(75, 820)
@@ -312,6 +312,10 @@ export class OfficeScene extends Phaser.Scene {
     obj.setScale(0.5)
     obj.setDepth(100 + Math.round(y / 10))
     obj.refreshBody()
+    if (texture === 'furniture-plant' && obj.body) {
+      const staticBody = obj.body as Phaser.Physics.Arcade.StaticBody
+      staticBody.setSize(18, 16, true)
+    }
     return obj
   }
 
