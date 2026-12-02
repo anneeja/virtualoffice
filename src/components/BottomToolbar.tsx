@@ -72,7 +72,7 @@ export const BottomToolbar = ({
   onToggleDance,
 }: BottomToolbarProps) => {
   return (
-    <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-2.5 bg-slate-900/90 backdrop-blur-xl px-3.5 py-2.5 rounded-2xl border border-white/10 shadow-2xl max-w-[96vw] overflow-x-auto">
+    <footer className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 sm:gap-2.5 bg-slate-900/90 backdrop-blur-xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border border-white/10 shadow-2xl max-w-[97vw] overflow-x-auto">
       {/* Connection Status Badge */}
       <div
         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold shrink-0 ${

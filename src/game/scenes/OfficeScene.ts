@@ -158,8 +158,11 @@ export class OfficeScene extends Phaser.Scene {
   private currentDirection: Direction = 'down'
   private currentAnimKey = ''
   private inputEnabled = true
+  private touchVx = 0
+  private touchVy = 0
+  private touchBoost = false
 
-  private targetZoom = 1.15
+  private targetZoom = typeof window !== 'undefined' && window.innerWidth < 768 ? 0.85 : 1.15
   private readonly DEFAULT_ZOOM = 1.15
   private readonly MIN_ZOOM = 0.55
   private readonly MAX_ZOOM = 2.2
@@ -1245,6 +1248,21 @@ export class OfficeScene extends Phaser.Scene {
     this.onBus('toggle-local-dance', () => {
       this.setDanceMode(!this.isDancing)
     })
+
+    this.onBus('touch-move-vector', (data: { vx: number; vy: number; boost: boolean }) => {
+      this.touchVx = data?.vx || 0
+      this.touchVy = data?.vy || 0
+      this.touchBoost = Boolean(data?.boost)
+    })
+
+    this.onBus('trigger-interact', () => {
+      if (this.activeStationId) {
+        const station = this.stations.find((s) => s.id === this.activeStationId)
+        if (station) EventBus.emit('open-minigame', station.gameType)
+      } else if (this.activeDeskId) {
+        EventBus.emit('open-desk-customizer', this.activeDeskId)
+      }
+    })
   }
 
   private setKartMode(enabled: boolean, notify = true) {
@@ -1651,7 +1669,7 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     const body = this.playerContainer.body as Phaser.Physics.Arcade.Body
-    const isSprinting = !this.isInputBlocked() && this.cursors.shift?.isDown
+    const isSprinting = !this.isInputBlocked() && (this.cursors.shift?.isDown || this.touchBoost)
     let activeSpeed = isSprinting ? 265 : 175
     body.setVelocity(0)
 
@@ -1682,6 +1700,17 @@ export class OfficeScene extends Phaser.Scene {
         dir = 'down'
         isMoving = true
         manualInput = true
+      }
+
+      if (!manualInput && (Math.abs(this.touchVx) > 0.05 || Math.abs(this.touchVy) > 0.05)) {
+        body.setVelocity(this.touchVx * activeSpeed, this.touchVy * activeSpeed)
+        isMoving = true
+        manualInput = true
+        if (Math.abs(this.touchVx) > Math.abs(this.touchVy)) {
+          dir = this.touchVx > 0 ? 'right' : 'left'
+        } else {
+          dir = this.touchVy > 0 ? 'down' : 'up'
+        }
       }
 
       if (manualInput && (this.followTargetId || this.runToTargetId)) {

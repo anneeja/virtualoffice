@@ -9,6 +9,7 @@ import { ArcadeModal } from './components/ArcadeModal'
 import { DecoratePanel } from './components/DecoratePanel'
 import KaraokeModal from './components/KaraokeModal'
 import { MapGameHUD } from './components/MapGameHUD'
+import { MobileControls } from './components/MobileControls'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
@@ -47,7 +48,9 @@ export function App() {
   const [isDancing, setIsDancing] = useState(false)
   const [clickedPlayerId, setClickedPlayerId] = useState<string | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
-  const [cameraZoom, setCameraZoom] = useState(1.15)
+  const [cameraZoom, setCameraZoom] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 0.85 : 1.15
+  )
 
   // WebRTC Audio/Video Hook
   const {
@@ -357,8 +360,15 @@ export function App() {
     setIsJoined(true)
   }
 
+  const isMobileModalOpen =
+    isChatOpen ||
+    isArcadeOpen ||
+    isDecorateOpen ||
+    isParticipantsOpen ||
+    (isKaraokeOpen && !isKaraokeMinimized)
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans select-none">
+    <div className="relative w-screen h-[100dvh] overflow-hidden bg-slate-950 font-sans select-none">
       {/* 1. Welcome / Setup Lobby Modal */}
       {!isJoined && <LobbyModal onJoin={handleJoin} />}
 
@@ -368,32 +378,34 @@ export function App() {
           <GameCanvas userName={userName} userAvatar={userAvatar} />
 
           {/* Top-Right Camera Zoom Controls */}
-          <div className="absolute top-4 right-4 z-30 flex items-center gap-1 bg-slate-900/90 backdrop-blur-xl px-2 py-1.5 rounded-2xl border border-white/10 shadow-xl">
+          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 flex items-center gap-0.5 sm:gap-1 bg-slate-900/90 backdrop-blur-xl px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-2xl border border-white/10 shadow-xl">
             <button
               onClick={() => EventBus.emit('step-camera-zoom', -0.15)}
-              className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
               title="Zoom Out (-)"
             >
-              <ZoomOut className="w-4 h-4" />
+              <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
-              onClick={() => EventBus.emit('set-camera-zoom', 1.15)}
-              className="px-2.5 h-8 rounded-xl hover:bg-slate-800 text-xs font-mono font-semibold text-slate-200 transition-colors cursor-pointer"
+              onClick={() =>
+                EventBus.emit('set-camera-zoom', typeof window !== 'undefined' && window.innerWidth < 768 ? 0.85 : 1.15)
+              }
+              className="px-1.5 sm:px-2.5 h-7 sm:h-8 rounded-xl hover:bg-slate-800 text-[11px] sm:text-xs font-mono font-semibold text-slate-200 transition-colors cursor-pointer"
               title="Reset Zoom (0)"
             >
               {Math.round(cameraZoom * 100)}%
             </button>
             <button
               onClick={() => EventBus.emit('step-camera-zoom', 0.15)}
-              className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
               title="Zoom In (+)"
             >
-              <ZoomIn className="w-4 h-4" />
+              <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
           {/* Top-Left Live Map Games HUD, Whisper Huddle & Auto-Follow Status Badges */}
-          <div className="absolute top-4 left-4 z-30 flex flex-col gap-2">
+          <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-30 flex flex-col gap-2 max-w-[calc(100vw-140px)] sm:max-w-md">
             <MapGameHUD
               mapGameState={mapGameState}
               mapGameClockOffsetMs={mapGameClockOffsetMs}
@@ -587,6 +599,17 @@ export function App() {
             remoteStreams={remoteStreams}
             players={players}
           />
+
+          {/* 3.5 Touch Virtual Joystick & Action Buttons (Mobile / Tablet) */}
+          {!isMobileModalOpen && (
+            <MobileControls
+              isInKart={isInKart}
+              isDancing={isDancing}
+              hasInteractTarget={Boolean(nearbyStation || nearbyDesk)}
+              onToggleKart={toggleLocalKart}
+              onToggleDance={toggleLocalDance}
+            />
+          )}
 
           {/* 4. Bottom Controls Toolbar */}
           <BottomToolbar

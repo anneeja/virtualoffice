@@ -34,7 +34,7 @@ export const ParticipantsModal = ({
     : []
 
   return (
-    <div className="absolute right-4 bottom-20 w-80 sm:w-96 z-40 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-4">
+    <div className="absolute left-2 right-2 sm:left-auto sm:right-4 bottom-20 sm:w-96 z-40 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-4">
       <div className="flex items-center justify-between pb-3 border-b border-white/10">
         <div className="flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-indigo-400" />

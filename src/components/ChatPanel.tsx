@@ -49,7 +49,7 @@ export const ChatPanel = ({
   if (!isOpen) return null
 
   return (
-    <aside className="absolute right-4 top-16 bottom-20 w-80 sm:w-96 z-40 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <aside className="absolute left-2 right-2 sm:left-auto sm:right-4 top-14 sm:top-16 bottom-20 sm:w-96 z-40 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-white/10 bg-slate-950/40 gap-1">
         <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl overflow-x-auto">

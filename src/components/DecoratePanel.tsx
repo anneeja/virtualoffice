@@ -116,7 +116,7 @@ export const DecoratePanel = ({
   const effectiveAcc = myOwnedDesk?.accessory ?? selectedAcc
 
   return (
-    <aside className="absolute left-4 top-4 bottom-24 w-80 z-40 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <aside className="absolute left-2 right-2 sm:right-auto sm:left-4 top-14 sm:top-4 bottom-20 sm:bottom-24 sm:w-80 z-40 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-slate-950/60">
         <div className="flex items-center gap-2">

@@ -45,7 +45,7 @@ const VideoTile = ({
   }, [stream])
 
   return (
-    <div className="relative rounded-xl overflow-hidden shadow-lg border border-white/10 bg-slate-900/80 backdrop-blur-md transition-all duration-300 w-48 h-36 flex flex-col justify-between p-2">
+    <div className="relative rounded-xl overflow-hidden shadow-lg border border-white/10 bg-slate-900/80 backdrop-blur-md transition-all duration-300 w-28 h-20 sm:w-48 sm:h-36 flex flex-col justify-between p-1.5 sm:p-2 shrink-0">
       {/* Video Element */}
       <video
         ref={videoRef}
@@ -60,10 +60,10 @@ const VideoTile = ({
       {/* Fallback Avatar Placeholder when camera is off */}
       {isVideoOff && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950">
-          <div className="w-12 h-12 rounded-full bg-indigo-500/30 border border-indigo-400 flex items-center justify-center text-indigo-300 font-bold text-lg">
+          <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-indigo-500/30 border border-indigo-400 flex items-center justify-center text-indigo-300 font-bold text-xs sm:text-lg">
             {name.slice(0, 2).toUpperCase()}
           </div>
-          <span className="text-xs text-slate-400 mt-2">Camera Off</span>
+          <span className="hidden sm:inline text-xs text-slate-400 mt-2">Camera Off</span>
         </div>
       )}
 
@@ -159,8 +159,8 @@ export const VideoOverlay = ({
         </div>
       )}
 
-      {/* Local Video Preview (Draggable style bottom-left) */}
-      <div className="absolute bottom-20 left-4 z-30">
+      {/* Local Video Preview (Top-right under zoom on mobile so joystick stays clear, bottom-left on desktop) */}
+      <div className="absolute top-14 right-3 sm:top-auto sm:bottom-20 sm:left-4 sm:right-auto z-30">
         <VideoTile
           stream={localStream}
           name={userName}
