@@ -9,6 +9,7 @@ import {
   Sparkles,
   MapPin,
   Gamepad2,
+  Paintbrush,
 } from 'lucide-react'
 
 interface BottomToolbarProps {
@@ -20,12 +21,14 @@ interface BottomToolbarProps {
   activeParticipantsCount: number
   isChatOpen: boolean
   isArcadeOpen: boolean
+  isDecorateOpen: boolean
   unreadCount: number
   onToggleMute: () => void
   onToggleVideo: () => void
   onToggleScreenShare: () => void
   onToggleChat: () => void
   onToggleArcade: () => void
+  onToggleDecorate: () => void
   onToggleParticipants: () => void
   onSendEmote: (emoji: string) => void
 }
@@ -46,12 +49,14 @@ export const BottomToolbar = ({
   activeParticipantsCount,
   isChatOpen,
   isArcadeOpen,
+  isDecorateOpen,
   unreadCount,
   onToggleMute,
   onToggleVideo,
   onToggleScreenShare,
   onToggleChat,
   onToggleArcade,
+  onToggleDecorate,
   onToggleParticipants,
   onSendEmote,
 }: BottomToolbarProps) => {
@@ -132,6 +137,20 @@ export const BottomToolbar = ({
           </button>
         ))}
       </div>
+
+      {/* Office Decorate & Theme Button */}
+      <button
+        onClick={onToggleDecorate}
+        className={`flex items-center gap-1.5 px-3 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
+          isDecorateOpen
+            ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/30'
+            : 'bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30'
+        }`}
+        title="Decorate Office & Style Desk"
+      >
+        <Paintbrush className="w-4 h-4" />
+        <span className="hidden md:inline">Decorate</span>
+      </button>
 
       {/* Mini-Games Arcade Button */}
       <button

@@ -88,12 +88,31 @@ export interface ReflexState {
   winnerName: string | null
 }
 
+export interface PlacedFurnitureItem {
+  id: string
+  type: string
+  x: number
+  y: number
+  placedBy: string
+}
+
+export interface DeskCustomization {
+  deskId: string
+  ownerId: string
+  ownerName: string
+  color: string
+  accessory: string
+}
+
 // In-memory state: roomId -> { [socketId]: PlayerData }
 const rooms: Record<string, Record<string, PlayerData>> = {}
 const xoStates: Record<string, XOState> = {}
 const snakeLeaderboards: Record<string, LeaderboardEntry[]> = {}
 const reflexStates: Record<string, ReflexState> = {}
 const reflexMeta: Record<string, { goTime: number | null; goTimer?: NodeJS.Timeout; endTimer?: NodeJS.Timeout }> = {}
+const officeThemes: Record<string, string> = {}
+const placedFurniture: Record<string, PlacedFurnitureItem[]> = {}
+const deskCustomizations: Record<string, Record<string, DeskCustomization>> = {}
 
 function createInitialReflex(): ReflexState {
   return {
@@ -167,6 +186,9 @@ io.on('connection', (socket) => {
     if (!snakeLeaderboards[roomId]) snakeLeaderboards[roomId] = []
     if (!reflexStates[roomId]) reflexStates[roomId] = createInitialReflex()
     if (!reflexMeta[roomId]) reflexMeta[roomId] = { goTime: null }
+    if (!officeThemes[roomId]) officeThemes[roomId] = 'warm-oak'
+    if (!placedFurniture[roomId]) placedFurniture[roomId] = []
+    if (!deskCustomizations[roomId]) deskCustomizations[roomId] = {}
 
     // Default spawn point in office lobby
     const spawnX = 1090 + Math.floor(Math.random() * 70)
@@ -194,6 +216,9 @@ io.on('connection', (socket) => {
     socket.emit('xo-state', xoStates[roomId])
     socket.emit('arcade-leaderboard', snakeLeaderboards[roomId])
     socket.emit('reflex-state', reflexStates[roomId])
+    socket.emit('office-theme-sync', officeThemes[roomId])
+    socket.emit('custom-furniture-sync', placedFurniture[roomId])
+    socket.emit('desks-sync', deskCustomizations[roomId])
 
     // Notify other players in the room
     socket.to(roomId).emit('player-joined', newPlayer)
@@ -415,6 +440,81 @@ io.on('connection', (socket) => {
       p.falseStart = false
     }
     io.to(currentRoom).emit('reflex-state', state)
+  })
+
+  // Office Theme & Decoration Handlers
+  socket.on('change-office-theme', (themeId: string) => {
+    const valid = ['warm-oak', 'cyber-neon', 'sakura-cafe', 'forest-zen']
+    if (!valid.includes(themeId)) return
+    officeThemes[currentRoom] = themeId
+    io.to(currentRoom).emit('office-theme-sync', themeId)
+  })
+
+  socket.on('place-furniture', (data: { type: string; x: number; y: number }) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    if (!player || !data?.type) return
+    if (!placedFurniture[currentRoom]) placedFurniture[currentRoom] = []
+    if (placedFurniture[currentRoom].length >= 60) return // Safe room limit
+
+    const item: PlacedFurnitureItem = {
+      id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: data.type,
+      x: Math.round(data.x),
+      y: Math.round(data.y),
+      placedBy: player.name,
+    }
+    placedFurniture[currentRoom].push(item)
+    io.to(currentRoom).emit('custom-furniture-sync', placedFurniture[currentRoom])
+  })
+
+  socket.on('remove-furniture', (itemId: string) => {
+    const list = placedFurniture[currentRoom]
+    if (!list) return
+    placedFurniture[currentRoom] = list.filter((i) => i.id !== itemId)
+    io.to(currentRoom).emit('custom-furniture-sync', placedFurniture[currentRoom])
+  })
+
+  socket.on('clear-furniture', () => {
+    placedFurniture[currentRoom] = []
+    io.to(currentRoom).emit('custom-furniture-sync', [])
+  })
+
+  // Personal Desk Claiming & Styling
+  socket.on('customize-desk', (data: { deskId: string; color: string; accessory: string }) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    const map = deskCustomizations[currentRoom]
+    if (!player || !map || !data?.deskId) return
+
+    const existing = map[data.deskId]
+    const ownerStillOnline = existing ? Boolean(rooms[currentRoom]?.[existing.ownerId]) : false
+    if (existing && existing.ownerId !== socket.id && ownerStillOnline) {
+      return // Taken by another active online teammate
+    }
+
+    // Release any previous desk held by this player so each person owns 1 primary desk
+    for (const [dId, d] of Object.entries(map)) {
+      if (d.ownerId === socket.id && dId !== data.deskId) {
+        delete map[dId]
+      }
+    }
+
+    map[data.deskId] = {
+      deskId: data.deskId,
+      ownerId: socket.id,
+      ownerName: player.name,
+      color: data.color || 'white',
+      accessory: data.accessory || 'dual',
+    }
+    io.to(currentRoom).emit('desks-sync', map)
+  })
+
+  socket.on('unclaim-desk', (deskId: string) => {
+    const map = deskCustomizations[currentRoom]
+    if (!map || !map[deskId]) return
+    if (map[deskId].ownerId === socket.id || !rooms[currentRoom]?.[map[deskId].ownerId]) {
+      delete map[deskId]
+      io.to(currentRoom).emit('desks-sync', map)
+    }
   })
 
   // Update Peer ID once WebRTC initializes

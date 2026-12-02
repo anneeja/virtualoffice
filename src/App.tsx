@@ -6,10 +6,12 @@ import { ChatPanel } from './components/ChatPanel'
 import { ParticipantsModal } from './components/ParticipantsModal'
 import { LobbyModal } from './components/LobbyModal'
 import { ArcadeModal } from './components/ArcadeModal'
+import { DecoratePanel } from './components/DecoratePanel'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { EventBus } from './game/EventBus'
-import { MapPin, Gamepad2, ZoomIn, ZoomOut } from 'lucide-react'
+import type { DecorItemType } from './game/themes'
+import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop } from 'lucide-react'
 
 interface NearbyStation {
   id: string
@@ -26,7 +28,11 @@ export function App() {
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false)
   const [isArcadeOpen, setIsArcadeOpen] = useState(false)
   const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo' | 'reflex'>('xo')
+  const [isDecorateOpen, setIsDecorateOpen] = useState(false)
+  const [decorateTab, setDecorateTab] = useState<'theme' | 'decor' | 'desk'>('theme')
+  const [activeDecorTool, setActiveDecorTool] = useState<{ mode: 'place' | 'erase'; itemType?: DecorItemType } | null>(null)
   const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
+  const [nearbyDesk, setNearbyDesk] = useState<{ deskId: string; ownerId: string | null; ownerName: string | null } | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
   const [cameraZoom, setCameraZoom] = useState(1.15)
 
@@ -56,6 +62,9 @@ export function App() {
     xoState,
     snakeLeaderboard,
     reflexState,
+    officeTheme,
+    customFurniture,
+    deskCustomizations,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -70,6 +79,10 @@ export function App() {
     startReflex,
     clickReflex,
     resetReflex,
+    changeOfficeTheme,
+    clearCustomFurniture,
+    customizeDesk,
+    unclaimDesk,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
   const unreadCount = isChatOpen ? 0 : Math.max(0, messages.length - readMsgCount)
@@ -99,6 +112,9 @@ export function App() {
       if (Object.keys(players).length > 0 && myId) {
         EventBus.emit('remote-players-sync', players, myId)
       }
+      EventBus.emit('office-theme-sync', officeTheme)
+      EventBus.emit('custom-furniture-sync', customFurniture)
+      EventBus.emit('desks-sync', deskCustomizations)
     }
 
     EventBus.on('request-players-sync', syncToScene)
@@ -110,9 +126,9 @@ export function App() {
       EventBus.off('request-players-sync', syncToScene)
       EventBus.off('scene-ready', syncToScene)
     }
-  }, [isJoined, players, myId])
+  }, [isJoined, players, myId, officeTheme, customFurniture, deskCustomizations])
 
-  // Listen to interactive mini-game station events from Phaser
+  // Listen to interactive mini-game station, desk & zoom events from Phaser
   useEffect(() => {
     const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex') => {
       setArcadeGameType(gameType || 'xo')
@@ -121,20 +137,36 @@ export function App() {
     const handleNearbyStation = (station: NearbyStation | null) => {
       setNearbyStation(station)
     }
+    const handleNearbyDesk = (desk: { deskId: string; ownerId: string | null; ownerName: string | null } | null) => {
+      setNearbyDesk(desk)
+    }
+    const handleOpenDeskCustomizer = () => {
+      setDecorateTab('desk')
+      setIsDecorateOpen(true)
+    }
     const handleZoomUpdated = (zoom: number) => {
       setCameraZoom(zoom)
     }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
     EventBus.on('nearby-station-changed', handleNearbyStation)
+    EventBus.on('nearby-desk-changed', handleNearbyDesk)
+    EventBus.on('open-desk-customizer', handleOpenDeskCustomizer)
     EventBus.on('camera-zoom-updated', handleZoomUpdated)
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
       EventBus.off('nearby-station-changed', handleNearbyStation)
+      EventBus.off('nearby-desk-changed', handleNearbyDesk)
+      EventBus.off('open-desk-customizer', handleOpenDeskCustomizer)
       EventBus.off('camera-zoom-updated', handleZoomUpdated)
     }
   }, [])
+
+  // Sync active decorate tool to Phaser
+  useEffect(() => {
+    EventBus.emit('set-decorate-tool', activeDecorTool)
+  }, [activeDecorTool])
 
   // Pause office movement keys & update status icon while playing a mini-game
   useEffect(() => {
@@ -222,6 +254,26 @@ export function App() {
             </button>
           )}
 
+          {/* Interactive Nearby Desk Banner */}
+          {!nearbyStation && nearbyDesk && !isArcadeOpen && !isDecorateOpen && (
+            <button
+              onClick={() => {
+                setDecorateTab('desk')
+                setIsDecorateOpen(true)
+              }}
+              className="absolute bottom-24 left-1/2 -translate-x-1/2 z-40 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 border border-emerald-300 transition-all cursor-pointer"
+            >
+              <Laptop className="w-4 h-4" />
+              <span>
+                {nearbyDesk.ownerId === myId
+                  ? 'Press E or Click to Style Your Desk'
+                  : nearbyDesk.ownerName
+                  ? `Desk of ${nearbyDesk.ownerName}`
+                  : 'Press E or Click to Claim & Style Desk'}
+              </span>
+            </button>
+          )}
+
           {/* 3. Floating Video Feeds (Proximity Avatars) */}
           <VideoOverlay
             localStream={localStream}
@@ -244,12 +296,19 @@ export function App() {
             activeParticipantsCount={Object.keys(players).length || 1}
             isChatOpen={isChatOpen}
             isArcadeOpen={isArcadeOpen}
+            isDecorateOpen={isDecorateOpen}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
             onToggleScreenShare={handleToggleScreenShare}
             onToggleChat={handleOpenChat}
             onToggleArcade={() => setIsArcadeOpen((prev) => !prev)}
+            onToggleDecorate={() => {
+              setIsDecorateOpen((prev) => {
+                if (prev) setActiveDecorTool(null)
+                return !prev
+              })
+            }}
             onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
             onSendEmote={sendEmote}
           />
@@ -295,6 +354,24 @@ export function App() {
             onStartReflex={startReflex}
             onClickReflex={clickReflex}
             onResetReflex={resetReflex}
+          />
+          {/* 8. Office Decorate, Themes & Desk Customizer Panel */}
+          <DecoratePanel
+            isOpen={isDecorateOpen}
+            activeTab={decorateTab}
+            onSelectTab={setDecorateTab}
+            onClose={() => setIsDecorateOpen(false)}
+            currentTheme={officeTheme}
+            onSelectTheme={changeOfficeTheme}
+            activeDecorTool={activeDecorTool}
+            onSelectDecorTool={setActiveDecorTool}
+            placedCount={customFurniture.length}
+            onClearFurniture={clearCustomFurniture}
+            myId={myId}
+            nearbyDesk={nearbyDesk}
+            deskCustomizations={deskCustomizations}
+            onCustomizeDesk={customizeDesk}
+            onUnclaimDesk={unclaimDesk}
           />
         </>
       )}

@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { EventBus } from '../game/EventBus'
+import type { OfficeThemeId, DecorItemType, DeskColorId, DeskAccessoryId } from '../game/themes'
+import type { DeskCustomizationData, PlacedFurnitureData } from '../game/scenes/OfficeScene'
 
 export interface Player {
   id: string
@@ -81,6 +83,9 @@ export const useMultiplayer = (
     players: {},
     winnerName: null,
   })
+  const [officeTheme, setOfficeTheme] = useState<OfficeThemeId>('warm-oak')
+  const [customFurniture, setCustomFurniture] = useState<PlacedFurnitureData[]>([])
+  const [deskCustomizations, setDeskCustomizations] = useState<Record<string, DeskCustomizationData>>({})
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
@@ -198,6 +203,21 @@ export const useMultiplayer = (
       setReflexState(state)
     })
 
+    newSocket.on('office-theme-sync', (themeId: OfficeThemeId) => {
+      setOfficeTheme(themeId)
+      EventBus.emit('office-theme-sync', themeId)
+    })
+
+    newSocket.on('custom-furniture-sync', (items: PlacedFurnitureData[]) => {
+      setCustomFurniture(items)
+      EventBus.emit('custom-furniture-sync', items)
+    })
+
+    newSocket.on('desks-sync', (desks: Record<string, DeskCustomizationData>) => {
+      setDeskCustomizations(desks)
+      EventBus.emit('desks-sync', desks)
+    })
+
     newSocket.on('player-zone-changed', (data: { id: string; name: string; zone: string }) => {
       if (data.id === newSocket.id) {
         setZoneNotice(`Entered: ${data.zone}`)
@@ -250,14 +270,26 @@ export const useMultiplayer = (
       }
     }
 
+    const handlePlaceFurniture = (data: { type: DecorItemType; x: number; y: number }) => {
+      socketRef.current?.emit('place-furniture', data)
+    }
+
+    const handleRemoveFurniture = (itemId: string) => {
+      socketRef.current?.emit('remove-furniture', itemId)
+    }
+
     EventBus.on('player-moved', handlePlayerMoved)
     EventBus.on('zone-changed', handleZoneChanged)
     EventBus.on('send-emote', handleSendEmote)
+    EventBus.on('place-furniture-request', handlePlaceFurniture)
+    EventBus.on('remove-furniture-request', handleRemoveFurniture)
 
     return () => {
       EventBus.off('player-moved', handlePlayerMoved)
       EventBus.off('zone-changed', handleZoneChanged)
       EventBus.off('send-emote', handleSendEmote)
+      EventBus.off('place-furniture-request', handlePlaceFurniture)
+      EventBus.off('remove-furniture-request', handleRemoveFurniture)
     }
   }, [])
 
@@ -326,6 +358,22 @@ export const useMultiplayer = (
     socketRef.current?.emit('reflex-reset')
   }, [])
 
+  const changeOfficeTheme = useCallback((themeId: OfficeThemeId) => {
+    socketRef.current?.emit('change-office-theme', themeId)
+  }, [])
+
+  const clearCustomFurniture = useCallback(() => {
+    socketRef.current?.emit('clear-furniture')
+  }, [])
+
+  const customizeDesk = useCallback((deskId: string, color: DeskColorId, accessory: DeskAccessoryId) => {
+    socketRef.current?.emit('customize-desk', { deskId, color, accessory })
+  }, [])
+
+  const unclaimDesk = useCallback((deskId: string) => {
+    socketRef.current?.emit('unclaim-desk', deskId)
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -338,6 +386,9 @@ export const useMultiplayer = (
     xoState,
     snakeLeaderboard,
     reflexState,
+    officeTheme,
+    customFurniture,
+    deskCustomizations,
     toggleMedia,
     sendMessage,
     sendEmote,
@@ -352,5 +403,9 @@ export const useMultiplayer = (
     startReflex,
     clickReflex,
     resetReflex,
+    changeOfficeTheme,
+    clearCustomFurniture,
+    customizeDesk,
+    unclaimDesk,
   }
 }

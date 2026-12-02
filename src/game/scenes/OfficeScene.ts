@@ -1,6 +1,13 @@
 import Phaser from 'phaser'
 import { EventBus } from '../EventBus'
 import type { Direction } from '../pixelArt'
+import {
+  DECOR_CATALOG,
+  type OfficeThemeId,
+  type DecorItemType,
+  type DeskColorId,
+  type DeskAccessoryId,
+} from '../themes'
 
 interface ZoneDef {
   name: string
@@ -16,6 +23,40 @@ interface InteractiveStation {
   y: number
   radius: number
   promptText: Phaser.GameObjects.Text
+}
+
+export interface DeskCustomizationData {
+  deskId: string
+  ownerId: string
+  ownerName: string
+  color: DeskColorId
+  accessory: DeskAccessoryId
+}
+
+export interface PlacedFurnitureData {
+  id: string
+  type: DecorItemType
+  x: number
+  y: number
+  placedBy: string
+}
+
+interface DeskEntity {
+  id: string
+  x: number
+  y: number
+  baseSprite: Phaser.Physics.Arcade.Image
+  accSprite: Phaser.GameObjects.Image
+  ownerText: Phaser.GameObjects.Text
+  promptText: Phaser.GameObjects.Text
+  ownerId: string | null
+  ownerName: string | null
+}
+
+interface CustomItemEntity {
+  data: PlacedFurnitureData
+  sprite: Phaser.GameObjects.Image | Phaser.Physics.Arcade.Image
+  isObstacle: boolean
 }
 
 interface RemotePlayer {
@@ -55,7 +96,23 @@ export class OfficeScene extends Phaser.Scene {
   private obstacles!: Phaser.Physics.Arcade.StaticGroup
   private zones: ZoneDef[] = []
   private stations: InteractiveStation[] = []
+  private desks = new Map<string, DeskEntity>()
+  private customItems = new Map<string, CustomItemEntity>()
+
+  // Themeable world layers
+  private currentTheme: OfficeThemeId = 'warm-oak'
+  private baseFloorTile!: Phaser.GameObjects.TileSprite
+  private boardroomTile!: Phaser.GameObjects.TileSprite
+  private quietTile!: Phaser.GameObjects.TileSprite
+  private loungeTile!: Phaser.GameObjects.TileSprite
+  private wallSprites: Phaser.Physics.Arcade.Image[] = []
+
+  // Decorate mode state
+  private decorTool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null = null
+  private ghostSprite: Phaser.GameObjects.Image | null = null
+
   private activeStationId: string | null = null
+  private activeDeskId: string | null = null
   private currentZone: string = 'Lobby'
   private remotePlayers = new Map<string, RemotePlayer>()
 
@@ -92,80 +149,53 @@ export class OfficeScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
     this.obstacles = this.physics.add.staticGroup()
 
-    // 1. Build Office Floor, Zones & Interactive Stations
     this.buildMap(WORLD_WIDTH, WORLD_HEIGHT)
-
-    // 2. Spawn Local Player
     this.createLocalPlayer(1120, 560)
-
-    // 3. Setup Input & Wheel Zoom Controls
     this.setupControls()
-    this.setupZoomControls()
+    this.setupZoomAndDecorPointer()
 
-    // 4. Setup Camera
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
     this.cameras.main.startFollow(this.playerContainer, true, 0.1, 0.1)
     this.cameras.main.setZoom(this.targetZoom)
 
-    // 5. Setup Event Listeners from React
     this.setupEventListeners()
 
-    // Notify React that the scene is ready, sync players & initial zoom
     EventBus.emit('scene-ready', this)
     EventBus.emit('request-players-sync')
     EventBus.emit('camera-zoom-updated', this.targetZoom)
   }
 
   private buildMap(width: number, height: number) {
-    // Seamless 2x supersampled Wood Plank Floor
-    this.add.tileSprite(0, 0, width, height, 'tile-wood').setOrigin(0, 0).setTileScale(0.5, 0.5).setDepth(0)
+    this.baseFloorTile = this.add
+      .tileSprite(0, 0, width, height, `tile-wood-${this.currentTheme}`)
+      .setOrigin(0, 0)
+      .setTileScale(0.5, 0.5)
+      .setDepth(0)
 
-    // Define Zones
     this.zones = [
-      {
-        name: 'Boardroom A',
-        rect: new Phaser.Geom.Rectangle(60, 60, 420, 300),
-        color: 0x3b82f6,
-      },
-      {
-        name: 'Quiet Focus Area',
-        rect: new Phaser.Geom.Rectangle(560, 60, 400, 300),
-        color: 0x10b981,
-      },
-      {
-        name: 'Coffee Lounge',
-        rect: new Phaser.Geom.Rectangle(1020, 60, 320, 360),
-        color: 0xf97316,
-      },
-      {
-        name: 'Open Workspace',
-        rect: new Phaser.Geom.Rectangle(60, 420, 900, 420),
-        color: 0x8b5cf6,
-      },
-      {
-        name: 'Lobby',
-        rect: new Phaser.Geom.Rectangle(1000, 460, 340, 380),
-        color: 0x64748b,
-      },
+      { name: 'Boardroom A', rect: new Phaser.Geom.Rectangle(60, 60, 420, 300), color: 0x3b82f6 },
+      { name: 'Quiet Focus Area', rect: new Phaser.Geom.Rectangle(560, 60, 400, 300), color: 0x10b981 },
+      { name: 'Coffee Lounge', rect: new Phaser.Geom.Rectangle(1020, 60, 320, 360), color: 0xf97316 },
+      { name: 'Open Workspace', rect: new Phaser.Geom.Rectangle(60, 420, 900, 420), color: 0x8b5cf6 },
+      { name: 'Lobby', rect: new Phaser.Geom.Rectangle(1000, 460, 340, 380), color: 0x64748b },
     ]
 
-    // Seamless Zone Carpets & Labels
     for (const zone of this.zones) {
       if (zone.name.includes('Boardroom')) {
-        this.add
-          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-carpet')
+        this.boardroomTile = this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, `tile-carpet-${this.currentTheme}`)
           .setOrigin(0, 0)
           .setTileScale(0.5, 0.5)
           .setDepth(1)
       } else if (zone.name.includes('Quiet')) {
-        this.add
-          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-quiet')
+        this.quietTile = this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, `tile-quiet-${this.currentTheme}`)
           .setOrigin(0, 0)
           .setTileScale(0.5, 0.5)
           .setDepth(1)
       } else if (zone.name.includes('Coffee')) {
-        this.add
-          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-lounge')
+        this.loungeTile = this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, `tile-lounge-${this.currentTheme}`)
           .setOrigin(0, 0)
           .setTileScale(0.5, 0.5)
           .setDepth(1)
@@ -187,26 +217,32 @@ export class OfficeScene extends Phaser.Scene {
         .setDepth(5)
     }
 
-    // Decorative rugs (2x supersampled -> scale 0.5)
     this.add.image(1180, 230, 'furniture-rug').setScale(0.5).setDepth(3)
     this.add.image(1170, 650, 'furniture-rug').setScale(0.5).setDepth(3)
 
-    // Outer Boundary Walls + Room Glass Partitions
     this.createOuterWalls(width, height)
-
-    // Furnish Zones
     this.furnishBoardroom()
     this.furnishQuietArea()
     this.furnishOpenWorkspace()
     this.furnishLoungeAndGames()
 
-    // Plants around office
     this.addPlant(52, 430)
     this.addPlant(948, 430)
     this.addPlant(1015, 430)
     this.addPlant(975, 76)
     this.addPlant(1320, 820)
     this.addPlant(75, 820)
+  }
+
+  private applyOfficeTheme(themeId: OfficeThemeId) {
+    this.currentTheme = themeId
+    this.baseFloorTile?.setTexture(`tile-wood-${themeId}`)
+    this.boardroomTile?.setTexture(`tile-carpet-${themeId}`)
+    this.quietTile?.setTexture(`tile-quiet-${themeId}`)
+    this.loungeTile?.setTexture(`tile-lounge-${themeId}`)
+    for (const wall of this.wallSprites) {
+      wall.setTexture(`tile-wall-${themeId}`)
+    }
   }
 
   private createObstacle(x: number, y: number, texture: string) {
@@ -219,24 +255,17 @@ export class OfficeScene extends Phaser.Scene {
 
   private createOuterWalls(width: number, height: number) {
     for (let x = 0; x < width; x += 32) {
-      this.createObstacle(x + 16, 16, 'tile-wall')
-      this.createObstacle(x + 16, height - 16, 'tile-wall')
+      this.wallSprites.push(this.createObstacle(x + 16, 16, `tile-wall-${this.currentTheme}`))
+      this.wallSprites.push(this.createObstacle(x + 16, height - 16, `tile-wall-${this.currentTheme}`))
     }
     for (let y = 0; y < height; y += 32) {
-      this.createObstacle(16, y + 16, 'tile-wall')
-      this.createObstacle(width - 16, y + 16, 'tile-wall')
+      this.wallSprites.push(this.createObstacle(16, y + 16, `tile-wall-${this.currentTheme}`))
+      this.wallSprites.push(this.createObstacle(width - 16, y + 16, `tile-wall-${this.currentTheme}`))
     }
 
-    // Glass partitions around Boardroom A with doorway
     for (let y = 60; y <= 360; y += 32) {
       if (y < 220 || y > 300) {
         this.createObstacle(480, y + 16, 'tile-glass')
-      }
-    }
-
-    // Glass partition around Quiet Focus Area with doorway
-    for (let y = 60; y <= 360; y += 32) {
-      if (y < 220 || y > 300) {
         this.createObstacle(560, y + 16, 'tile-glass')
       }
     }
@@ -274,19 +303,64 @@ export class OfficeScene extends Phaser.Scene {
     const startY = 490
     const colSpacing = 290
     const rowSpacing = 175
+    let deskIndex = 1
 
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 3; col++) {
         const x = startX + col * colSpacing
         const y = startY + row * rowSpacing
 
-        this.createObstacle(x, y, 'furniture-desk')
+        this.createClaimableDesk(`desk-${deskIndex++}`, x, y)
         this.add.image(x, y + 38, 'furniture-chair').setScale(0.5).setDepth(10)
 
-        this.createObstacle(x + 84, y, 'furniture-desk')
+        this.createClaimableDesk(`desk-${deskIndex++}`, x + 84, y)
         this.add.image(x + 84, y + 38, 'furniture-chair').setScale(0.5).setDepth(10)
       }
     }
+  }
+
+  private createClaimableDesk(deskId: string, x: number, y: number) {
+    const baseDepth = 100 + Math.round(y / 10)
+    const baseSprite = this.createObstacle(x, y, 'furniture-desk-white')
+    const accSprite = this.add.image(x, y, 'desk-acc-dual').setScale(0.5).setDepth(baseDepth + 1)
+
+    const ownerText = this.add
+      .text(x, y - 34, '', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#e0e7ff',
+        backgroundColor: '#312e81dd',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(baseDepth + 5)
+      .setVisible(false)
+
+    const promptText = this.add
+      .text(x, y - 50, '💻 [E] Customize Desk', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        backgroundColor: '#0f172ae6',
+        padding: { x: 7, y: 3 },
+      })
+      .setOrigin(0.5)
+      .setDepth(500)
+      .setVisible(false)
+
+    this.desks.set(deskId, {
+      id: deskId,
+      x,
+      y,
+      baseSprite,
+      accSprite,
+      ownerText,
+      promptText,
+      ownerId: null,
+      ownerName: null,
+    })
   }
 
   private furnishLoungeAndGames() {
@@ -296,7 +370,6 @@ export class OfficeScene extends Phaser.Scene {
     this.createObstacle(1095, 112, 'furniture-coffee-bar')
     this.createCoffeeSteam(1078, 92)
 
-    // 1. Animated Retro Arcade Machine
     const arcadeX = 1075
     const arcadeY = 365
     const arcadeSprite = this.physics.add.staticSprite(arcadeX, arcadeY, 'furniture-arcade-0')
@@ -315,7 +388,6 @@ export class OfficeScene extends Phaser.Scene {
       radius: 75,
     })
 
-    // 2. Interactive Board Game Table in Lobby
     const tableX = 1170
     const tableY = 650
     this.createObstacle(tableX, tableY, 'furniture-gametable')
@@ -469,12 +541,102 @@ export class OfficeScene extends Phaser.Scene {
     EventBus.emit('camera-zoom-updated', this.targetZoom)
   }
 
-  private setupZoomControls() {
+  private setupZoomAndDecorPointer() {
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _currentlyOver: any, _deltaX: number, deltaY: number) => {
       if (this.isInputBlocked()) return
       const step = deltaY > 0 ? -0.1 : 0.1
       this.setZoomLevel(this.targetZoom + step)
     })
+
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.decorTool?.mode === 'place' && this.ghostSprite) {
+        const snapX = Math.round(pointer.worldX / 16) * 16
+        const snapY = Math.round(pointer.worldY / 16) * 16
+        this.ghostSprite.setPosition(snapX, snapY)
+      } else if (this.decorTool?.mode === 'erase') {
+        // Highlight nearest placed furniture item
+        for (const item of this.customItems.values()) {
+          const d = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, item.data.x, item.data.y)
+          item.sprite.setTint(d < 36 ? 0xf87171 : 0xffffff)
+        }
+      }
+    })
+
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (!this.decorTool || pointer.rightButtonDown()) return
+
+      if (this.decorTool.mode === 'place' && this.decorTool.itemType) {
+        const snapX = Phaser.Math.Clamp(Math.round(pointer.worldX / 16) * 16, 48, 1350)
+        const snapY = Phaser.Math.Clamp(Math.round(pointer.worldY / 16) * 16, 48, 850)
+        EventBus.emit('place-furniture-request', {
+          type: this.decorTool.itemType,
+          x: snapX,
+          y: snapY,
+        })
+      } else if (this.decorTool.mode === 'erase') {
+        let closestId: string | null = null
+        let closestDist = 42
+        for (const [id, item] of this.customItems.entries()) {
+          const d = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, item.data.x, item.data.y)
+          if (d < closestDist) {
+            closestDist = d
+            closestId = id
+          }
+        }
+        if (closestId) {
+          EventBus.emit('remove-furniture-request', closestId)
+        }
+      }
+    })
+  }
+
+  private syncPlacedFurniture(items: PlacedFurnitureData[]) {
+    const incomingIds = new Set(items.map((i) => i.id))
+
+    for (const [id, entity] of this.customItems.entries()) {
+      if (!incomingIds.has(id)) {
+        if (entity.isObstacle) {
+          this.obstacles.remove(entity.sprite, true, true)
+        } else {
+          entity.sprite.destroy()
+        }
+        this.customItems.delete(id)
+      }
+    }
+
+    for (const item of items) {
+      if (this.customItems.has(item.id)) continue
+      const catalogDef = DECOR_CATALOG.find((c) => c.type === item.type)
+      const isWalkable = catalogDef?.isWalkable ?? false
+
+      if (isWalkable) {
+        const sp = this.add.image(item.x, item.y, item.type).setScale(0.5)
+        sp.setDepth(item.type === 'furniture-rug' ? 3 : 10)
+        this.customItems.set(item.id, { data: item, sprite: sp, isObstacle: false })
+      } else {
+        const sp = this.createObstacle(item.x, item.y, item.type)
+        this.customItems.set(item.id, { data: item, sprite: sp, isObstacle: true })
+      }
+    }
+  }
+
+  private syncDesks(deskMap: Record<string, DeskCustomizationData>) {
+    for (const [deskId, entity] of this.desks.entries()) {
+      const info = deskMap[deskId]
+      if (info) {
+        entity.ownerId = info.ownerId
+        entity.ownerName = info.ownerName
+        entity.baseSprite.setTexture(`furniture-desk-${info.color || 'white'}`)
+        entity.accSprite.setTexture(`desk-acc-${info.accessory || 'dual'}`)
+        entity.ownerText.setText(`✨ ${info.ownerName}'s Desk`).setVisible(true)
+      } else {
+        entity.ownerId = null
+        entity.ownerName = null
+        entity.baseSprite.setTexture('furniture-desk-white')
+        entity.accSprite.setTexture('desk-acc-dual')
+        entity.ownerText.setVisible(false)
+      }
+    }
   }
 
   private isInputBlocked(): boolean {
@@ -543,6 +705,40 @@ export class OfficeScene extends Phaser.Scene {
 
     EventBus.on('step-camera-zoom', (delta: number) => {
       this.setZoomLevel(this.targetZoom + delta)
+    })
+
+    EventBus.on('office-theme-sync', (themeId: OfficeThemeId) => {
+      if (themeId) this.applyOfficeTheme(themeId)
+    })
+
+    EventBus.on('custom-furniture-sync', (items: PlacedFurnitureData[]) => {
+      this.syncPlacedFurniture(items || [])
+    })
+
+    EventBus.on('desks-sync', (desks: Record<string, DeskCustomizationData>) => {
+      this.syncDesks(desks || {})
+    })
+
+    EventBus.on('set-decorate-tool', (tool: { mode: 'place' | 'erase'; itemType?: DecorItemType } | null) => {
+      this.decorTool = tool
+      // Clear erase tint on previous items
+      for (const item of this.customItems.values()) {
+        item.sprite.clearTint()
+      }
+
+      if (this.ghostSprite) {
+        this.ghostSprite.destroy()
+        this.ghostSprite = null
+      }
+
+      if (tool?.mode === 'place' && tool.itemType) {
+        this.ghostSprite = this.add
+          .image(this.playerContainer.x, this.playerContainer.y, tool.itemType)
+          .setScale(0.5)
+          .setAlpha(0.65)
+          .setDepth(600)
+          .setTint(0x93c5fd)
+      }
     })
 
     EventBus.on('trigger-local-emote', (emoji: string) => {
@@ -680,7 +876,6 @@ export class OfficeScene extends Phaser.Scene {
   update(time: number) {
     if (!this.playerContainer || !this.playerContainer.body) return
 
-    // Smooth camera zoom interpolation
     if (Math.abs(this.cameras.main.zoom - this.targetZoom) > 0.002) {
       this.cameras.main.zoom = Phaser.Math.Linear(this.cameras.main.zoom, this.targetZoom, 0.22)
     }
@@ -713,14 +908,15 @@ export class OfficeScene extends Phaser.Scene {
         isMoving = true
       }
 
-      if (Phaser.Input.Keyboard.JustDown(this.interactKey) && this.activeStationId) {
-        const station = this.stations.find((s) => s.id === this.activeStationId)
-        if (station) {
-          EventBus.emit('open-minigame', station.gameType)
+      if (Phaser.Input.Keyboard.JustDown(this.interactKey)) {
+        if (this.activeStationId) {
+          const station = this.stations.find((s) => s.id === this.activeStationId)
+          if (station) EventBus.emit('open-minigame', station.gameType)
+        } else if (this.activeDeskId) {
+          EventBus.emit('open-desk-customizer', this.activeDeskId)
         }
       }
 
-      // Keyboard zoom shortcuts (+, -, 0)
       if (Phaser.Input.Keyboard.JustDown(this.zoomInKey)) {
         this.setZoomLevel(this.targetZoom + 0.15)
       } else if (Phaser.Input.Keyboard.JustDown(this.zoomOutKey)) {
@@ -750,6 +946,7 @@ export class OfficeScene extends Phaser.Scene {
 
     this.checkCurrentZone()
     this.checkNearbyStations()
+    this.checkNearbyDesks()
 
     for (const rp of this.remotePlayers.values()) {
       const dx = rp.targetX - rp.container.x
@@ -820,6 +1017,39 @@ export class OfficeScene extends Phaser.Scene {
       EventBus.emit(
         'nearby-station-changed',
         nearest ? { id: nearest.id, label: nearest.label, gameType: nearest.gameType } : null
+      )
+    }
+  }
+
+  private checkNearbyDesks() {
+    const px = this.playerContainer.x
+    const py = this.playerContainer.y
+
+    let nearest: DeskEntity | null = null
+    let nearestDist = Infinity
+
+    for (const d of this.desks.values()) {
+      const dist = Phaser.Math.Distance.Between(px, py, d.x, d.y)
+      const inRange = dist <= 64
+      d.promptText.setVisible(inRange)
+      if (inRange && dist < nearestDist) {
+        nearest = d
+        nearestDist = dist
+      }
+    }
+
+    const nextId = nearest ? nearest.id : null
+    if (nextId !== this.activeDeskId) {
+      this.activeDeskId = nextId
+      EventBus.emit(
+        'nearby-desk-changed',
+        nearest
+          ? {
+              deskId: nearest.id,
+              ownerId: nearest.ownerId,
+              ownerName: nearest.ownerName,
+            }
+          : null
       )
     }
   }
