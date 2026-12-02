@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { AVATAR_STYLES, drawCharacterToCanvas, type Direction } from '../pixelArt'
+import { ensureAvatarLoaded } from '../avatarLoader'
 import { OFFICE_THEMES, DESK_COLORS, type DeskColorStyle } from '../themes'
 
 export class BootScene extends Phaser.Scene {
@@ -1092,60 +1092,12 @@ export class BootScene extends Phaser.Scene {
   }
 
   private createCharacterSprites() {
-    const directions: Direction[] = ['down', 'left', 'right', 'up']
-
-    for (const av of AVATAR_STYLES) {
-      for (const dir of directions) {
-        for (let f = 0; f < 3; f++) {
-          this.makeCanvas(`${av.id}-${dir}-idle-${f}`, 64, 80, (ctx) => {
-            drawCharacterToCanvas(ctx, av, dir, 'idle', f)
-          })
-        }
-        for (let f = 0; f < 4; f++) {
-          this.makeCanvas(`${av.id}-${dir}-walk-${f}`, 64, 80, (ctx) => {
-            drawCharacterToCanvas(ctx, av, dir, 'walk', f)
-          })
-        }
-      }
-    }
+    const data = (this.scene.settings.data as { avatar?: string } | undefined) || {}
+    ensureAvatarLoaded(this, data.avatar || 'char1')
+    ensureAvatarLoaded(this, 'char1')
   }
 
   private createAnimations() {
-    const directions: Direction[] = ['down', 'left', 'right', 'up']
-
-    for (const av of AVATAR_STYLES) {
-      for (const dir of directions) {
-        const idleKey = `${av.id}-idle-${dir}`
-        if (!this.anims.exists(idleKey)) {
-          this.anims.create({
-            key: idleKey,
-            frames: [
-              { key: `${av.id}-${dir}-idle-0`, duration: 900 },
-              { key: `${av.id}-${dir}-idle-1`, duration: 700 },
-              { key: `${av.id}-${dir}-idle-0`, duration: 800 },
-              { key: `${av.id}-${dir}-idle-2`, duration: 180 },
-            ],
-            repeat: -1,
-          })
-        }
-
-        const walkKey = `${av.id}-walk-${dir}`
-        if (!this.anims.exists(walkKey)) {
-          this.anims.create({
-            key: walkKey,
-            frames: [
-              { key: `${av.id}-${dir}-walk-0` },
-              { key: `${av.id}-${dir}-walk-1` },
-              { key: `${av.id}-${dir}-walk-2` },
-              { key: `${av.id}-${dir}-walk-3` },
-            ],
-            frameRate: 10,
-            repeat: -1,
-          })
-        }
-      }
-    }
-
     if (!this.anims.exists('arcade-glow')) {
       this.anims.create({
         key: 'arcade-glow',

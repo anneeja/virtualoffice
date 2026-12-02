@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { EventBus } from '../EventBus'
+import { ensureAvatarLoaded } from '../avatarLoader'
 import type { Direction } from '../pixelArt'
 import {
   DECOR_CATALOG,
@@ -268,13 +269,16 @@ export class OfficeScene extends Phaser.Scene {
     if (themeId !== 'christmas-wonderland' && themeId !== 'newyear-gala') return
 
     const isXmas = themeId === 'christmas-wonderland'
+    let activeCount = 0
     this.festiveTimer = this.time.addEvent({
-      delay: 180,
+      delay: 280,
       loop: true,
       callback: () => {
+        if (activeCount >= 22) return
         const cam = this.cameras.main
         const view = cam.worldView
         if (!view || view.width === 0) return
+        activeCount++
         const px = view.x + Phaser.Math.Between(-40, Math.round(view.width) + 40)
         const py = view.y - 12
         const color = isXmas
@@ -287,9 +291,12 @@ export class OfficeScene extends Phaser.Scene {
           x: px + Phaser.Math.Between(-45, 45),
           y: view.bottom + 24,
           alpha: 0.15,
-          duration: Phaser.Math.Between(3200, 5200),
+          duration: Phaser.Math.Between(3000, 4800),
           ease: 'Sine.easeInOut',
-          onComplete: () => particle.destroy(),
+          onComplete: () => {
+            activeCount = Math.max(0, activeCount - 1)
+            particle.destroy()
+          },
         })
       },
     })
@@ -558,6 +565,7 @@ export class OfficeScene extends Phaser.Scene {
 
     this.localWhisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(false)
 
+    this.playerAvatar = ensureAvatarLoaded(this, this.playerAvatar)
     this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
     this.player.setScale(0.54)
     this.player.play(`${this.playerAvatar}-idle-down`)
@@ -923,7 +931,7 @@ export class OfficeScene extends Phaser.Scene {
         this.playerNameText.setText(data.name)
       }
       if (data.avatar) {
-        this.playerAvatar = data.avatar
+        this.playerAvatar = ensureAvatarLoaded(this, data.avatar)
         this.currentAnimKey = ''
         this.player.play(`${this.playerAvatar}-idle-${this.currentDirection}`)
       }
@@ -983,9 +991,8 @@ export class OfficeScene extends Phaser.Scene {
 
     const whisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(Boolean(data.whisperId))
 
-    const rawAvatar = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
-    const avatarKey = this.textures.exists(`${rawAvatar}-${dir}-idle-0`) ? rawAvatar : 'char1'
+    const avatarKey = ensureAvatarLoaded(this, data.avatar || 'char2')
     const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
     sprite.setScale(0.54)
     sprite.setInteractive({ useHandCursor: true })

@@ -166,6 +166,7 @@ export const useMultiplayer = (
 
   const socketRef = useRef<Socket | null>(null)
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
+  const playersPosRef = useRef<Record<string, { x: number; y: number; zone: string | null }>>({})
   const peerIdRef = useRef<string | null>(peerId)
 
   useEffect(() => {
@@ -216,11 +217,21 @@ export const useMultiplayer = (
     })
 
     newSocket.on('current-players', (existingPlayers: Record<string, Player>) => {
+      const posMap: Record<string, { x: number; y: number; zone: string | null }> = {}
+      for (const [id, p] of Object.entries(existingPlayers)) {
+        posMap[id] = { x: p.x, y: p.y, zone: p.zone }
+      }
+      playersPosRef.current = posMap
       setPlayers(existingPlayers)
       EventBus.emit('remote-players-sync', existingPlayers, newSocket.id)
     })
 
     newSocket.on('player-joined', (newPlayer: Player) => {
+      playersPosRef.current[newPlayer.id] = {
+        x: newPlayer.x,
+        y: newPlayer.y,
+        zone: newPlayer.zone,
+      }
       setPlayers((prev) => {
         const updated = { ...prev, [newPlayer.id]: newPlayer }
         EventBus.emit('remote-players-sync', updated, newSocket.id)
@@ -229,6 +240,9 @@ export const useMultiplayer = (
     })
 
     newSocket.on('player-moved', (data: { id: string; x: number; y: number; direction: string; zone: string; name?: string; avatar?: string }) => {
+      playersPosRef.current[data.id] = { x: data.x, y: data.y, zone: data.zone }
+      EventBus.emit('remote-player-moved', data)
+
       setPlayers((prev) => {
         const existing = prev[data.id]
         if (!existing) {
@@ -249,6 +263,8 @@ export const useMultiplayer = (
             },
           }
         }
+        // Skip React re-render on pure x/y ticks when zone did not change
+        if (existing.zone === data.zone) return prev
         return {
           ...prev,
           [data.id]: {
@@ -260,7 +276,6 @@ export const useMultiplayer = (
           },
         }
       })
-      EventBus.emit('remote-player-moved', data)
     })
 
     newSocket.on('player-media-changed', (data: { id: string; isMuted: boolean; isVideoOff: boolean; isScreenSharing: boolean }) => {
@@ -350,10 +365,11 @@ export const useMultiplayer = (
     })
 
     newSocket.on('chat-message', (msg: ChatMessage) => {
-      setMessages((prev) => [...prev, msg])
+      setMessages((prev) => (prev.length >= 100 ? [...prev.slice(-99), msg] : [...prev, msg]))
     })
 
     newSocket.on('player-left', (id: string) => {
+      delete playersPosRef.current[id]
       setPlayers((prev) => {
         const copy = { ...prev }
         delete copy[id]
@@ -604,6 +620,7 @@ export const useMultiplayer = (
     messages,
     zoneNotice,
     localPosRef,
+    playersPosRef,
     xoState,
     snakeLeaderboard,
     reflexState,

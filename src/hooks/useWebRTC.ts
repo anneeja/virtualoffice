@@ -24,7 +24,9 @@ export const useWebRTC = (isJoined: boolean) => {
   const peerRef = useRef<Peer | null>(null)
   const callsRef = useRef<Map<string, MediaConnection>>(new Map())
   const audioContextRef = useRef<AudioContext | null>(null)
+  const sourceNodesRef = useRef<Map<string, MediaStreamAudioSourceNode>>(new Map())
   const gainNodesRef = useRef<Map<string, GainNode>>(new Map())
+  const outOfRangeSinceRef = useRef<Map<string, number>>(new Map())
   const isMutedRef = useRef(true)
   const isVideoOffRef = useRef(true)
 
@@ -136,48 +138,85 @@ export const useWebRTC = (isJoined: boolean) => {
     }
   }, [])
 
-  const setupCall = useCallback((call: MediaConnection) => {
-    const callerId = call.peer
-    callsRef.current.set(callerId, call)
+  const cleanupPeerNodes = useCallback((callerId: string) => {
+    sourceNodesRef.current.get(callerId)?.disconnect()
+    sourceNodesRef.current.delete(callerId)
+    gainNodesRef.current.get(callerId)?.disconnect()
+    gainNodesRef.current.delete(callerId)
+    outOfRangeSinceRef.current.delete(callerId)
+  }, [])
 
-    call.on('stream', (remoteStream) => {
-      // Attach to Web Audio API Gain Node
-      if (audioContextRef.current && remoteStream.getAudioTracks().length > 0) {
+  const disconnectPeerCall = useCallback(
+    (remotePeerId: string) => {
+      const existingCall = callsRef.current.get(remotePeerId)
+      if (existingCall) {
         try {
-          const source = audioContextRef.current.createMediaStreamSource(remoteStream)
-          const gainNode = audioContextRef.current.createGain()
-          gainNode.gain.value = 1.0
-          source.connect(gainNode)
-          gainNode.connect(audioContextRef.current.destination)
-          gainNodesRef.current.set(callerId, gainNode)
-        } catch (e) {
-          console.warn('Web Audio routing error:', e)
+          existingCall.close()
+        } catch {
+          // Ignore close errors
         }
+        callsRef.current.delete(remotePeerId)
       }
-
-      setRemoteStreams((prev) => ({
-        ...prev,
-        [callerId]: {
-          peerId: callerId,
-          stream: remoteStream,
-          volume: 1,
-          distance: 0,
-          isInSameZone: false,
-          isProximityActive: true,
-        },
-      }))
-    })
-
-    call.on('close', () => {
-      callsRef.current.delete(callerId)
-      gainNodesRef.current.delete(callerId)
+      cleanupPeerNodes(remotePeerId)
       setRemoteStreams((prev) => {
+        if (!prev[remotePeerId]) return prev
         const copy = { ...prev }
-        delete copy[callerId]
+        delete copy[remotePeerId]
         return copy
       })
-    })
-  }, [])
+    },
+    [cleanupPeerNodes]
+  )
+
+  const setupCall = useCallback(
+    (call: MediaConnection) => {
+      const callerId = call.peer
+      callsRef.current.set(callerId, call)
+
+      call.on('stream', (remoteStream) => {
+        // Attach to Web Audio API Gain Node
+        if (audioContextRef.current && remoteStream.getAudioTracks().length > 0) {
+          try {
+            sourceNodesRef.current.get(callerId)?.disconnect()
+            gainNodesRef.current.get(callerId)?.disconnect()
+            const source = audioContextRef.current.createMediaStreamSource(remoteStream)
+            const gainNode = audioContextRef.current.createGain()
+            gainNode.gain.value = 1.0
+            source.connect(gainNode)
+            gainNode.connect(audioContextRef.current.destination)
+            sourceNodesRef.current.set(callerId, source)
+            gainNodesRef.current.set(callerId, gainNode)
+          } catch (e) {
+            console.warn('Web Audio routing error:', e)
+          }
+        }
+
+        setRemoteStreams((prev) => ({
+          ...prev,
+          [callerId]: {
+            peerId: callerId,
+            stream: remoteStream,
+            volume: 1,
+            distance: 0,
+            isInSameZone: false,
+            isProximityActive: true,
+          },
+        }))
+      })
+
+      call.on('close', () => {
+        callsRef.current.delete(callerId)
+        cleanupPeerNodes(callerId)
+        setRemoteStreams((prev) => {
+          if (!prev[callerId]) return prev
+          const copy = { ...prev }
+          delete copy[callerId]
+          return copy
+        })
+      })
+    },
+    [cleanupPeerNodes]
+  )
 
   // Call a remote peer if not already connected
   const callPeer = useCallback(
@@ -192,41 +231,56 @@ export const useWebRTC = (isJoined: boolean) => {
     [localStream, setupCall]
   )
 
-  // Calculate Proximity Audio Volume, Zone Isolation & Whisper Huddle Isolation
+  // Calculate Proximity Audio Volume, Zone Isolation & Whisper Huddle Isolation (and gate PeerJS calls)
   const updateProximityAudio = useCallback(
     (
       localX: number,
       localY: number,
       localZone: string | null,
       players: Record<string, Player>,
-      myWhisperId?: string | null
+      myWhisperId?: string | null,
+      livePositions?: Record<string, { x: number; y: number; zone: string | null }>
     ) => {
       const PROXIMITY_RADIUS = 180 // Maximum hearing distance in pixels
+      const CONNECT_RADIUS = 260 // Connect WebRTC slightly before entering audio range
+      const DISCONNECT_DELAY_MS = 4000
+      const now = Date.now()
+      const activePeerIds = new Set<string>()
+      const pendingUiUpdates: Record<
+        string,
+        {
+          volume: number
+          distance: number
+          isInSameZone: boolean
+          isProximityActive: boolean
+          isWhisperActive: boolean
+        }
+      > = {}
 
       for (const [, player] of Object.entries(players)) {
         if (!player.peerId) continue
         const remotePeerId = player.peerId
+        activePeerIds.add(remotePeerId)
 
-        // Auto call peer if within potential range
-        if (!callsRef.current.has(remotePeerId) && peerRef.current && localStream) {
-          callPeer(remotePeerId)
-        }
+        const livePos = livePositions?.[player.id]
+        const px = livePos?.x ?? player.x
+        const py = livePos?.y ?? player.y
+        const pZone = livePos?.zone ?? player.zone
 
-        const dx = player.x - localX
-        const dy = player.y - localY
+        const dx = px - localX
+        const dy = py - localY
         const dist = Math.sqrt(dx * dx + dy * dy)
 
         const isLocalInPrivateRoom =
           localZone?.includes('Boardroom') || localZone?.includes('Quiet') || localZone?.includes('Karaoke')
         const isRemoteInPrivateRoom =
-          player.zone?.includes('Boardroom') || player.zone?.includes('Quiet') || player.zone?.includes('Karaoke')
+          pZone?.includes('Boardroom') || pZone?.includes('Quiet') || pZone?.includes('Karaoke')
 
         let targetVolume = 0
         let isSameZone = false
         let isWhisperActive = false
 
         if (myWhisperId || player.whisperId) {
-          // Whisper Huddle isolation: only members of the exact same whisper huddle hear each other
           if (myWhisperId && player.whisperId === myWhisperId) {
             targetVolume = 1.0
             isWhisperActive = true
@@ -234,19 +288,33 @@ export const useWebRTC = (isJoined: boolean) => {
             targetVolume = 0.0
           }
         } else if (isLocalInPrivateRoom || isRemoteInPrivateRoom) {
-          // If in private meeting room: must be in the exact same room
-          if (localZone === player.zone) {
-            targetVolume = 1.0 // crystal clear
+          if (localZone === pZone) {
+            targetVolume = 1.0
             isSameZone = true
           } else {
-            targetVolume = 0.0 // soundproof glass wall!
-          }
-        } else {
-          // Common Area / Open Workspace: distance-based linear attenuation
-          if (dist <= PROXIMITY_RADIUS) {
-            targetVolume = Math.max(0, 1 - dist / PROXIMITY_RADIUS)
-          } else {
             targetVolume = 0.0
+          }
+        } else if (dist <= PROXIMITY_RADIUS) {
+          targetVolume = Math.max(0, 1 - dist / PROXIMITY_RADIUS)
+        }
+
+        const shouldConnect =
+          isWhisperActive ||
+          isSameZone ||
+          (!isLocalInPrivateRoom && !isRemoteInPrivateRoom && dist <= CONNECT_RADIUS)
+
+        if (shouldConnect) {
+          outOfRangeSinceRef.current.delete(remotePeerId)
+          if (!callsRef.current.has(remotePeerId) && peerRef.current && localStream) {
+            callPeer(remotePeerId)
+          }
+        } else if (callsRef.current.has(remotePeerId)) {
+          const firstOut = outOfRangeSinceRef.current.get(remotePeerId)
+          if (firstOut === undefined) {
+            outOfRangeSinceRef.current.set(remotePeerId, now)
+          } else if (now - firstOut >= DISCONNECT_DELAY_MS) {
+            disconnectPeerCall(remotePeerId)
+            continue
           }
         }
 
@@ -256,24 +324,49 @@ export const useWebRTC = (isJoined: boolean) => {
           gainNode.gain.setTargetAtTime(targetVolume, audioContextRef.current.currentTime, 0.05)
         }
 
-        // Update state for UI video bubble visibility
-        setRemoteStreams((prev) => {
-          if (!prev[remotePeerId]) return prev
-          return {
-            ...prev,
-            [remotePeerId]: {
-              ...prev[remotePeerId],
-              volume: targetVolume,
-              distance: Math.round(dist),
-              isInSameZone: isSameZone,
-              isProximityActive: targetVolume > 0.05,
-              isWhisperActive,
-            },
-          }
-        })
+        pendingUiUpdates[remotePeerId] = {
+          volume: targetVolume,
+          distance: Math.round(dist),
+          isInSameZone: isSameZone,
+          isProximityActive: targetVolume > 0.05,
+          isWhisperActive,
+        }
       }
+
+      // Close stale peer calls for players who left
+      for (const existingPeerId of Array.from(callsRef.current.keys())) {
+        if (!activePeerIds.has(existingPeerId)) {
+          disconnectPeerCall(existingPeerId)
+        }
+      }
+
+      // Batched immutable state update only when visible audio/proximity values actually changed
+      setRemoteStreams((prev) => {
+        let changed = false
+        const next: Record<string, PeerStreamData> = { ...prev }
+
+        for (const [remotePeerId, info] of Object.entries(pendingUiUpdates)) {
+          const cur = prev[remotePeerId]
+          if (!cur) continue
+          const sameVol = Math.abs(cur.volume - info.volume) < 0.02
+          const sameDist = Math.abs(cur.distance - info.distance) < 4
+          if (
+            sameVol &&
+            sameDist &&
+            cur.isInSameZone === info.isInSameZone &&
+            cur.isProximityActive === info.isProximityActive &&
+            cur.isWhisperActive === info.isWhisperActive
+          ) {
+            continue
+          }
+          next[remotePeerId] = { ...cur, ...info }
+          changed = true
+        }
+
+        return changed ? next : prev
+      })
     },
-    [callPeer, localStream]
+    [callPeer, disconnectPeerCall, localStream]
   )
 
   // Toggle Microphone

@@ -69,6 +69,7 @@ export function App() {
     messages,
     zoneNotice,
     localPosRef,
+    playersPosRef,
     xoState,
     snakeLeaderboard,
     reflexState,
@@ -148,17 +149,33 @@ export function App() {
     setIsChatOpen((prev) => !prev)
   }
 
-  // Periodic Proximity Check Loop (every 150ms)
+  const playersRef = useRef(players)
+  const myWhisperIdRef = useRef(myWhisperId)
+  const myIdRef = useRef(myId)
+  const officeThemeRef = useRef(officeTheme)
+  const customFurnitureRef = useRef(customFurniture)
+  const deskCustomizationsRef = useRef(deskCustomizations)
+
+  useEffect(() => {
+    playersRef.current = players
+    myWhisperIdRef.current = myWhisperId
+    myIdRef.current = myId
+    officeThemeRef.current = officeTheme
+    customFurnitureRef.current = customFurniture
+    deskCustomizationsRef.current = deskCustomizations
+  }, [players, myWhisperId, myId, officeTheme, customFurniture, deskCustomizations])
+
+  // Periodic Proximity Check Loop (every 150ms) without tearing down timer on state updates
   useEffect(() => {
     if (!isJoined) return
 
     const interval = setInterval(() => {
       const { x, y, zone } = localPosRef.current
-      updateProximityAudio(x, y, zone, players, myWhisperId)
+      updateProximityAudio(x, y, zone, playersRef.current, myWhisperIdRef.current, playersPosRef.current)
     }, 150)
 
     return () => clearInterval(interval)
-  }, [isJoined, players, myWhisperId, updateProximityAudio, localPosRef])
+  }, [isJoined, updateProximityAudio, localPosRef, playersPosRef])
 
   // Sync local whisper ring visual in Phaser
   useEffect(() => {
@@ -166,29 +183,45 @@ export function App() {
     EventBus.emit('local-whisper-sync', myWhisperId)
   }, [isJoined, myWhisperId])
 
-  // Continuously sync remote players to Phaser Game Scene
+  // Sync Phaser scene when ready or when individual scene state updates
   useEffect(() => {
     if (!isJoined) return
-
-    const syncToScene = () => {
-      if (Object.keys(players).length > 0 && myId) {
-        EventBus.emit('remote-players-sync', players, myId)
+    const syncAll = () => {
+      if (Object.keys(playersRef.current).length > 0 && myIdRef.current) {
+        EventBus.emit('remote-players-sync', playersRef.current, myIdRef.current)
       }
-      EventBus.emit('office-theme-sync', officeTheme)
-      EventBus.emit('custom-furniture-sync', customFurniture)
-      EventBus.emit('desks-sync', deskCustomizations)
+      EventBus.emit('office-theme-sync', officeThemeRef.current)
+      EventBus.emit('custom-furniture-sync', customFurnitureRef.current)
+      EventBus.emit('desks-sync', deskCustomizationsRef.current)
     }
 
-    EventBus.on('request-players-sync', syncToScene)
-    EventBus.on('scene-ready', syncToScene)
-
-    syncToScene()
-
+    EventBus.on('request-players-sync', syncAll)
+    EventBus.on('scene-ready', syncAll)
     return () => {
-      EventBus.off('request-players-sync', syncToScene)
-      EventBus.off('scene-ready', syncToScene)
+      EventBus.off('request-players-sync', syncAll)
+      EventBus.off('scene-ready', syncAll)
     }
-  }, [isJoined, players, myId, officeTheme, customFurniture, deskCustomizations])
+  }, [isJoined])
+
+  useEffect(() => {
+    if (!isJoined || !myId || Object.keys(players).length === 0) return
+    EventBus.emit('remote-players-sync', players, myId)
+  }, [isJoined, players, myId])
+
+  useEffect(() => {
+    if (!isJoined) return
+    EventBus.emit('office-theme-sync', officeTheme)
+  }, [isJoined, officeTheme])
+
+  useEffect(() => {
+    if (!isJoined) return
+    EventBus.emit('custom-furniture-sync', customFurniture)
+  }, [isJoined, customFurniture])
+
+  useEffect(() => {
+    if (!isJoined) return
+    EventBus.emit('desks-sync', deskCustomizations)
+  }, [isJoined, deskCustomizations])
 
   // Listen to interactive mini-game station, desk & zoom events from Phaser
   useEffect(() => {
