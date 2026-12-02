@@ -74,6 +74,7 @@ export interface PlayerData {
   isScreenSharing: boolean
   activeGame?: string | null
   whisperId?: string | null
+  inKart?: boolean
 }
 
 export interface XOState {
@@ -151,12 +152,13 @@ export interface MapGamePlayerScore {
 }
 
 export interface MapGameState {
-  mode: 'idle' | 'star-rush' | 'tag'
+  mode: 'idle' | 'star-rush' | 'tag' | 'race'
   phase: 'idle' | 'playing' | 'finished'
   startedAt: number
   endsAt: number
   serverNow: number
   stars: MapStar[]
+  checkpoints: Array<{ x: number; y: number }>
   scores: Record<string, MapGamePlayerScore>
   itPlayerId: string | null
   itImmuneUntil: number
@@ -180,6 +182,17 @@ const mapGameTimers: Record<string, { endTimer?: NodeJS.Timeout; resetTimer?: No
 const roomHasSavedState: Record<string, boolean> = {}
 
 const MAP_GAME_DURATION_MS = 45_000
+const RACE_DURATION_MS = 60_000
+const RACE_CHECKPOINTS: Array<{ x: number; y: number }> = [
+  { x: 1270, y: 520 },
+  { x: 1475, y: 430 },
+  { x: 1240, y: 355 },
+  { x: 980, y: 240 },
+  { x: 520, y: 275 },
+  { x: 145, y: 385 },
+  { x: 400, y: 575 },
+  { x: 1075, y: 785 },
+]
 const WALKABLE_MAP_SPOTS: Array<{ x: number; y: number }> = [
   { x: 140, y: 220 },
   { x: 400, y: 220 },
@@ -227,6 +240,7 @@ function createInitialMapGameState(): MapGameState {
     endsAt: 0,
     serverNow: Date.now(),
     stars: [],
+    checkpoints: [],
     scores: {},
     itPlayerId: null,
     itImmuneUntil: 0,
@@ -293,6 +307,18 @@ function finishMapGame(roomId: string) {
       st.winnerName = null
       st.winnerSummary = 'จบเกม Tag!'
     }
+  } else if (st.mode === 'race') {
+    const ranked = Object.values(st.scores).sort((a, b) => b.score - a.score)
+    const top = ranked[0]
+    const total = st.checkpoints.length || RACE_CHECKPOINTS.length
+    const elapsedSec = ((Date.now() - st.startedAt) / 1000).toFixed(1)
+    st.winnerName = top ? top.name : null
+    st.winnerSummary =
+      top && top.score >= total
+        ? `🏁 ${top.name} เข้าเส้นชัย Go-Kart ใน ${elapsedSec}s!`
+        : top
+          ? `🏎️ ${top.name} นำสูงสุด (${top.score}/${total} จุด)!`
+          : 'จบการแข่ง Go-Kart!'
   }
 
   emitMapGameState(roomId)
@@ -335,6 +361,30 @@ function handleMapGameProximity(roomId: string, moverId: string, maxStarDist = 3
         kind: star.kind,
       })
       emitMapGameState(roomId)
+    }
+    return
+  }
+
+  if (st.mode === 'race' && st.checkpoints.length > 0) {
+    const curIdx = st.scores[moverId].score
+    if (curIdx < st.checkpoints.length) {
+      const target = st.checkpoints[curIdx]
+      if (Math.hypot(target.x - mover.x, target.y - mover.y) <= Math.max(48, maxStarDist)) {
+        st.scores[moverId].score = curIdx + 1
+        io.to(roomId).emit('mapgame-event', {
+          type: 'checkpoint',
+          playerId: moverId,
+          playerName: mover.name,
+          x: target.x,
+          y: target.y,
+          points: curIdx + 1,
+        })
+        if (st.scores[moverId].score >= st.checkpoints.length) {
+          finishMapGame(roomId)
+        } else {
+          emitMapGameState(roomId)
+        }
+      }
     }
     return
   }
@@ -680,6 +730,7 @@ io.on('connection', (socket) => {
       isScreenSharing: false,
       activeGame: null,
       whisperId: null,
+      inKart: false,
     }
 
     rooms[roomId][socket.id] = newPlayer
@@ -754,14 +805,14 @@ io.on('connection', (socket) => {
     }
   })
 
-  // Live On-Map Character Mini-Games (Star Rush & Tag!)
-  socket.on('mapgame-start', (mode: 'star-rush' | 'tag') => {
+  // Live On-Map Character Mini-Games (Star Rush, Tag!, Go-Kart Race)
+  socket.on('mapgame-start', (mode: 'star-rush' | 'tag' | 'race') => {
     const roomPlayers = rooms[currentRoom]
     if (!roomPlayers || !roomPlayers[socket.id]) return
     const playerIds = Object.keys(roomPlayers)
 
     if (mode === 'tag' && playerIds.length < 2) {
-      socket.emit('mapgame-notice', '🏃 Tag! ต้องมีเพื่อนในออฟฟิศอย่างน้อย 2 คน (หรือเล่น ⭐ Star Rush คนเดียวได้เลย!)')
+      socket.emit('mapgame-notice', '🏃 Tag! ต้องมีเพื่อนในออฟฟิศอย่างน้อย 2 คน (หรือเล่น ⭐ Star Rush / 🏎️ Go-Kart คนเดียวได้เลย!)')
       return
     }
 
@@ -770,6 +821,10 @@ io.on('connection', (socket) => {
     const scores: Record<string, MapGamePlayerScore> = {}
     for (const p of Object.values(roomPlayers)) {
       scores[p.id] = { id: p.id, name: p.name, avatar: p.avatar, score: 0 }
+      if (mode === 'race' && !p.inKart) {
+        p.inKart = true
+        io.to(currentRoom).emit('player-updated', p)
+      }
     }
 
     const stars: MapStar[] = []
@@ -780,14 +835,16 @@ io.on('connection', (socket) => {
 
     const itPlayerId =
       mode === 'tag' ? playerIds[Math.floor(Math.random() * playerIds.length)] : null
+    const duration = mode === 'race' ? RACE_DURATION_MS : MAP_GAME_DURATION_MS
 
     mapGameStates[currentRoom] = {
       mode,
       phase: 'playing',
       startedAt: now,
-      endsAt: now + MAP_GAME_DURATION_MS,
+      endsAt: now + duration,
       serverNow: now,
       stars,
+      checkpoints: mode === 'race' ? RACE_CHECKPOINTS : [],
       scores,
       itPlayerId,
       itImmuneUntil: now + 2500,
@@ -797,8 +854,15 @@ io.on('connection', (socket) => {
 
     emitMapGameState(currentRoom)
     mapGameTimers[currentRoom] = {
-      endTimer: setTimeout(() => finishMapGame(currentRoom), MAP_GAME_DURATION_MS),
+      endTimer: setTimeout(() => finishMapGame(currentRoom), duration),
     }
+  })
+
+  socket.on('player-kart', (inKart: boolean) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    if (!player) return
+    player.inKart = Boolean(inKart)
+    io.to(currentRoom).emit('player-updated', player)
   })
 
   socket.on('mapgame-stop', () => {

@@ -1089,6 +1089,103 @@ export class BootScene extends Phaser.Scene {
       ctx.lineWidth = 2
       ctx.stroke()
     })
+
+    // 17. Go-Kart Sprites (4 directions @2x + parked pit kart)
+    this.makeCanvas('gokart-down', 72, 60, (ctx) => {
+      // Drop shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+      ctx.beginPath()
+      ctx.ellipse(36, 48, 28, 9, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // 4 Racing tires
+      this.rr(ctx, 6, 16, 12, 16, 4, '#18181b', '#09090b', 2)
+      this.rr(ctx, 54, 16, 12, 16, 4, '#18181b', '#09090b', 2)
+      this.rr(ctx, 4, 34, 14, 18, 5, '#18181b', '#09090b', 2)
+      this.rr(ctx, 54, 34, 14, 18, 5, '#18181b', '#09090b', 2)
+      // Rear spoiler
+      this.rr(ctx, 14, 6, 44, 10, 3, '#b91c1c', '#7f1d1d', 2)
+      // Chassis body + cockpit seat
+      this.rr(ctx, 16, 14, 40, 34, 10, '#ef4444', '#7f1d1d', 2)
+      this.rr(ctx, 22, 18, 28, 16, 6, '#1e293b', '#0f172a', 1.5)
+      // Front bumper & racing stripe
+      this.rr(ctx, 14, 42, 44, 10, 5, '#f8fafc', '#475569', 2)
+      this.rr(ctx, 32, 30, 8, 20, 2, '#facc15')
+      // Steering wheel
+      this.rr(ctx, 29, 28, 14, 5, 2, '#0f172a', '#94a3b8', 1.5)
+    })
+
+    this.makeCanvas('gokart-up', 72, 60, (ctx) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+      ctx.beginPath()
+      ctx.ellipse(36, 48, 28, 9, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // Front & rear wheels
+      this.rr(ctx, 6, 12, 12, 15, 4, '#18181b', '#09090b', 2)
+      this.rr(ctx, 54, 12, 12, 15, 4, '#18181b', '#09090b', 2)
+      this.rr(ctx, 4, 30, 14, 19, 5, '#18181b', '#09090b', 2)
+      this.rr(ctx, 54, 30, 14, 19, 5, '#18181b', '#09090b', 2)
+      // Body & exhaust pipes
+      this.rr(ctx, 16, 12, 40, 36, 9, '#ef4444', '#7f1d1d', 2)
+      this.rr(ctx, 22, 16, 28, 16, 6, '#1e293b', '#0f172a', 1.5)
+      this.rr(ctx, 22, 42, 7, 10, 3, '#94a3b8', '#334155', 1.5)
+      this.rr(ctx, 43, 42, 7, 10, 3, '#94a3b8', '#334155', 1.5)
+      // Rear racing wing
+      this.rr(ctx, 12, 32, 48, 11, 3, '#f8fafc', '#7f1d1d', 2)
+      this.rr(ctx, 32, 34, 8, 7, 2, '#facc15')
+    })
+
+    const drawSideKart = (facingRight: boolean) => {
+      const key = facingRight ? 'gokart-right' : 'gokart-left'
+      this.makeCanvas(key, 88, 56, (ctx) => {
+        ctx.save()
+        if (!facingRight) {
+          ctx.translate(88, 0)
+          ctx.scale(-1, 1)
+        }
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+        ctx.beginPath()
+        ctx.ellipse(44, 46, 36, 8, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // Rear spoiler & exhaust pipe (left side when facing right)
+        this.rr(ctx, 6, 30, 12, 6, 3, '#94a3b8', '#334155', 1.5)
+        this.rr(ctx, 12, 12, 8, 22, 2, '#b91c1c', '#7f1d1d', 1.8)
+        this.rr(ctx, 8, 10, 16, 7, 3, '#f8fafc', '#7f1d1d', 1.8)
+        // Main aerodynamic body + white nose bumper
+        this.rr(ctx, 14, 22, 58, 20, 8, '#ef4444', '#7f1d1d', 2)
+        this.rr(ctx, 56, 26, 22, 14, 6, '#f8fafc', '#475569', 2)
+        this.rr(ctx, 36, 28, 30, 5, 2, '#facc15')
+        // Seat & steering column
+        this.rr(ctx, 26, 16, 18, 14, 5, '#1e293b', '#0f172a', 1.5)
+        this.rr(ctx, 48, 18, 6, 12, 2, '#334155', '#0f172a', 1.5)
+        // Racing tires
+        this.rr(ctx, 14, 32, 18, 18, 9, '#18181b', '#09090b', 2)
+        this.rr(ctx, 19, 37, 8, 8, 4, '#94a3b8')
+        this.rr(ctx, 56, 34, 16, 16, 8, '#18181b', '#09090b', 2)
+        this.rr(ctx, 60, 38, 8, 8, 4, '#94a3b8')
+        ctx.restore()
+      })
+    }
+    drawSideKart(true)
+    drawSideKart(false)
+
+    // Parked Go-Kart Pit Platform (104x76 @2x)
+    this.makeCanvas('gokart-pit', 104, 76, (ctx) => {
+      this.rr(ctx, 4, 8, 96, 62, 10, '#1e293b', '#475569', 2)
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 8; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#f8fafc' : '#0f172a'
+          ctx.fillRect(10 + c * 10.5, 14 + r * 8, 10.5, 8)
+        }
+      }
+      // Mini parked side kart inside pit
+      this.rr(ctx, 22, 42, 14, 16, 7, '#18181b', '#09090b', 2)
+      this.rr(ctx, 66, 44, 14, 14, 7, '#18181b', '#09090b', 2)
+      this.rr(ctx, 20, 32, 60, 18, 7, '#ef4444', '#7f1d1d', 2)
+      this.rr(ctx, 60, 35, 22, 13, 5, '#f8fafc', '#475569', 1.8)
+      this.rr(ctx, 16, 22, 12, 12, 3, '#b91c1c', '#7f1d1d', 1.5)
+      this.rr(ctx, 36, 26, 16, 12, 4, '#1e293b')
+      this.rr(ctx, 36, 38, 28, 4, 2, '#facc15')
+    })
   }
 
   private createCharacterSprites() {

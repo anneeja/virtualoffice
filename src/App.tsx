@@ -18,7 +18,7 @@ import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X, M
 interface NearbyStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke'
+  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart'
 }
 
 export function App() {
@@ -43,6 +43,7 @@ export function App() {
   const [nearbyStation, setNearbyStation] = useState<NearbyStation | null>(null)
   const [nearbyDesk, setNearbyDesk] = useState<{ deskId: string; ownerId: string | null; ownerName: string | null } | null>(null)
   const [autoNav, setAutoNav] = useState<{ mode: 'follow' | 'run'; targetId: string } | null>(null)
+  const [isInKart, setIsInKart] = useState(false)
   const [clickedPlayerId, setClickedPlayerId] = useState<string | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
   const [cameraZoom, setCameraZoom] = useState(1.15)
@@ -115,6 +116,7 @@ export function App() {
     syncKaraoke,
     startMapGame,
     stopMapGame,
+    toggleLocalKart,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
   const currentTrackRef = useRef(karaokeState.currentTrack)
@@ -231,7 +233,11 @@ export function App() {
 
   // Listen to interactive mini-game station, desk & zoom events from Phaser
   useEffect(() => {
-    const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex' | 'karaoke') => {
+    const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart') => {
+      if (gameType === 'gokart') {
+        toggleLocalKart()
+        return
+      }
       if (gameType === 'karaoke') {
         dismissedTrackIdRef.current = null
         triggerKaraokeSeekSync()
@@ -280,6 +286,9 @@ export function App() {
     const handleClearDecorTool = () => {
       setActiveDecorTool(null)
     }
+    const handleLocalKartSynced = (enabled: boolean) => {
+      setIsInKart(Boolean(enabled))
+    }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
     EventBus.on('zone-changed', handleZoneEntered)
@@ -290,6 +299,7 @@ export function App() {
     EventBus.on('auto-nav-changed', handleAutoNavChanged)
     EventBus.on('player-clicked', handlePlayerClicked)
     EventBus.on('clear-decor-tool', handleClearDecorTool)
+    EventBus.on('local-kart-synced', handleLocalKartSynced)
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
@@ -301,8 +311,9 @@ export function App() {
       EventBus.off('auto-nav-changed', handleAutoNavChanged)
       EventBus.off('player-clicked', handlePlayerClicked)
       EventBus.off('clear-decor-tool', handleClearDecorTool)
+      EventBus.off('local-kart-synced', handleLocalKartSynced)
     }
-  }, [syncKaraoke, triggerKaraokeSeekSync])
+  }, [syncKaraoke, triggerKaraokeSeekSync, toggleLocalKart])
 
   // Sync active decorate tool to Phaser
   useEffect(() => {
@@ -382,6 +393,8 @@ export function App() {
               mapGameNotice={mapGameNotice}
               myId={myId}
               players={players}
+              isInKart={isInKart}
+              onToggleKart={toggleLocalKart}
               onStartGame={startMapGame}
               onStopGame={stopMapGame}
             />
@@ -499,7 +512,9 @@ export function App() {
             !(nearbyStation.gameType === 'karaoke' && isKaraokeOpen && !isKaraokeMinimized) && (
               <button
                 onClick={() => {
-                  if (nearbyStation.gameType === 'karaoke') {
+                  if (nearbyStation.gameType === 'gokart') {
+                    toggleLocalKart()
+                  } else if (nearbyStation.gameType === 'karaoke') {
                     dismissedTrackIdRef.current = null
                     triggerKaraokeSeekSync()
                     setIsKaraokeOpen(true)
@@ -510,9 +525,11 @@ export function App() {
                   }
                 }}
                 className={`absolute bottom-24 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 border transition-all cursor-pointer animate-bounce ${
-                  nearbyStation.gameType === 'karaoke'
-                    ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-white border-fuchsia-300'
-                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
+                  nearbyStation.gameType === 'gokart'
+                    ? 'bg-red-500 hover:bg-red-400 text-white border-red-300'
+                    : nearbyStation.gameType === 'karaoke'
+                      ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-white border-fuchsia-300'
+                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
                 }`}
               >
                 {nearbyStation.gameType === 'karaoke' ? (
@@ -521,9 +538,13 @@ export function App() {
                   <Gamepad2 className="w-4 h-4" />
                 )}
                 <span>
-                  {nearbyStation.gameType === 'karaoke'
-                    ? `Press E or Click to Open: ${nearbyStation.label}`
-                    : `Press E or Click to Play: ${nearbyStation.label}`}
+                  {nearbyStation.gameType === 'gokart'
+                    ? isInKart
+                      ? 'Press E or Click to Park Go-Kart'
+                      : `Press E or Click to Drive: ${nearbyStation.label}`
+                    : nearbyStation.gameType === 'karaoke'
+                      ? `Press E or Click to Open: ${nearbyStation.label}`
+                      : `Press E or Click to Play: ${nearbyStation.label}`}
                 </span>
               </button>
             )}

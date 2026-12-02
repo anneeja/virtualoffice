@@ -18,6 +18,7 @@ export interface Player {
   isScreenSharing: boolean
   activeGame?: string | null
   whisperId?: string | null
+  inKart?: boolean
 }
 
 export interface XOState {
@@ -85,12 +86,13 @@ export interface MapGamePlayerScore {
 }
 
 export interface MapGameState {
-  mode: 'idle' | 'star-rush' | 'tag'
+  mode: 'idle' | 'star-rush' | 'tag' | 'race'
   phase: 'idle' | 'playing' | 'finished'
   startedAt: number
   endsAt: number
   serverNow: number
   stars: MapStar[]
+  checkpoints: Array<{ x: number; y: number }>
   scores: Record<string, MapGamePlayerScore>
   itPlayerId: string | null
   itImmuneUntil: number
@@ -99,7 +101,7 @@ export interface MapGameState {
 }
 
 export interface MapGameEvent {
-  type: 'star-collected' | 'tagged'
+  type: 'star-collected' | 'tagged' | 'checkpoint'
   playerId?: string
   playerName?: string
   byId?: string
@@ -212,6 +214,7 @@ export const useMultiplayer = (
     endsAt: 0,
     serverNow: 0,
     stars: [],
+    checkpoints: [],
     scores: {},
     itPlayerId: null,
     itImmuneUntil: 0,
@@ -517,12 +520,17 @@ export const useMultiplayer = (
       socketRef.current?.emit('mapgame-collect')
     }
 
+    const handlePlayerKartChanged = (inKart: boolean) => {
+      socketRef.current?.emit('player-kart', inKart)
+    }
+
     EventBus.on('player-moved', handlePlayerMoved)
     EventBus.on('zone-changed', handleZoneChanged)
     EventBus.on('send-emote', handleSendEmote)
     EventBus.on('place-furniture-request', handlePlaceFurniture)
     EventBus.on('remove-furniture-request', handleRemoveFurniture)
     EventBus.on('mapgame-collect-request', handleMapGameCollect)
+    EventBus.on('player-kart-changed', handlePlayerKartChanged)
 
     return () => {
       EventBus.off('player-moved', handlePlayerMoved)
@@ -531,6 +539,7 @@ export const useMultiplayer = (
       EventBus.off('place-furniture-request', handlePlaceFurniture)
       EventBus.off('remove-furniture-request', handleRemoveFurniture)
       EventBus.off('mapgame-collect-request', handleMapGameCollect)
+      EventBus.off('player-kart-changed', handlePlayerKartChanged)
     }
   }, [])
 
@@ -691,12 +700,16 @@ export const useMultiplayer = (
     socketRef.current?.emit('karaoke-request-state')
   }, [])
 
-  const startMapGame = useCallback((mode: 'star-rush' | 'tag') => {
+  const startMapGame = useCallback((mode: 'star-rush' | 'tag' | 'race') => {
     socketRef.current?.emit('mapgame-start', mode)
   }, [])
 
   const stopMapGame = useCallback(() => {
     socketRef.current?.emit('mapgame-stop')
+  }, [])
+
+  const toggleLocalKart = useCallback(() => {
+    EventBus.emit('toggle-local-kart')
   }, [])
 
   return {
@@ -753,5 +766,6 @@ export const useMultiplayer = (
     syncKaraoke,
     startMapGame,
     stopMapGame,
+    toggleLocalKart,
   }
 }

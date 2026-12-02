@@ -20,7 +20,7 @@ interface ZoneDef {
 interface InteractiveStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke'
+  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart'
   x: number
   y: number
   radius: number
@@ -64,6 +64,7 @@ interface CustomItemEntity {
 interface RemotePlayer {
   container: Phaser.GameObjects.Container
   sprite: Phaser.GameObjects.Sprite
+  kartSprite: Phaser.GameObjects.Image
   nameText: Phaser.GameObjects.Text
   statusIcon: Phaser.GameObjects.Text
   emoteBubble: Phaser.GameObjects.Text
@@ -72,6 +73,7 @@ interface RemotePlayer {
   itBadge: Phaser.GameObjects.Text
   avatarKey: string
   requestedAvatarId: string
+  inKart: boolean
   direction: Direction
   targetX: number
   targetY: number
@@ -81,6 +83,7 @@ interface RemotePlayer {
 
 export class OfficeScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite
+  private localKartSprite!: Phaser.GameObjects.Image
   private playerContainer!: Phaser.GameObjects.Container
   private playerNameText!: Phaser.GameObjects.Text
   private localEmoteBubble!: Phaser.GameObjects.Text
@@ -89,8 +92,13 @@ export class OfficeScene extends Phaser.Scene {
   private localItBadge!: Phaser.GameObjects.Text
   private localEmoteTimeout?: number
   private myPlayerId: string = ''
+  private inKart = false
+  private kartVelX = 0
+  private kartVelY = 0
+  private lastExhaustTime = 0
   private mapGameState: MapGameState | null = null
   private mapStarObjects = new Map<string, Phaser.GameObjects.Container>()
+  private raceCheckpointMarker: Phaser.GameObjects.Container | null = null
   private lastCollectEmitTime = 0
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys
@@ -101,6 +109,7 @@ export class OfficeScene extends Phaser.Scene {
     right: Phaser.Input.Keyboard.Key
   }
   private interactKey!: Phaser.Input.Keyboard.Key
+  private kartKey!: Phaser.Input.Keyboard.Key
   private zoomInKey!: Phaser.Input.Keyboard.Key
   private zoomOutKey!: Phaser.Input.Keyboard.Key
   private zoomResetKey!: Phaser.Input.Keyboard.Key
@@ -516,6 +525,17 @@ export class OfficeScene extends Phaser.Scene {
       y: stageY + 45,
       radius: 95,
     })
+
+    // 4. Lobby Go-Kart Pit Station (parked kart mat)
+    this.add.image(1075, 785, 'gokart-pit').setScale(0.55).setDepth(5)
+    this.registerStation({
+      id: 'gokart-pit',
+      label: 'Go-Kart Pit 🏎️',
+      gameType: 'gokart',
+      x: 1075,
+      y: 785,
+      radius: 68,
+    })
   }
 
   private createCoffeeSteam(x: number, y: number) {
@@ -593,6 +613,7 @@ export class OfficeScene extends Phaser.Scene {
     })
 
     this.playerAvatar = ensureAvatarLoaded(this, this.playerAvatar)
+    this.localKartSprite = this.add.image(0, 11, 'gokart-down').setScale(0.62).setVisible(false)
     this.player = this.physics.add.sprite(0, 0, `${this.playerAvatar}-down-idle-0`)
     this.player.setScale(this.playerAvatar.startsWith('codex_') ? 0.32 : 0.54)
     this.player.play(`${this.playerAvatar}-idle-down`)
@@ -632,6 +653,7 @@ export class OfficeScene extends Phaser.Scene {
     this.playerContainer.add([
       this.localWhisperRing,
       this.localItRing,
+      this.localKartSprite,
       this.player,
       this.playerNameText,
       this.localItBadge,
@@ -669,6 +691,7 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     this.interactKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E, false)
+    this.kartKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K, false)
     this.zoomInKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.PLUS, false)
     this.zoomOutKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.MINUS, false)
     this.zoomResetKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ZERO, false)
@@ -1061,6 +1084,49 @@ export class OfficeScene extends Phaser.Scene {
     this.onBus('mapgame-fx', (evt: MapGameEvent) => {
       this.handleMapGameFx(evt)
     })
+
+    this.onBus('toggle-local-kart', () => {
+      this.setKartMode(!this.inKart)
+    })
+
+    this.onBus('set-local-kart', (enabled: boolean) => {
+      this.setKartMode(Boolean(enabled))
+    })
+  }
+
+  private setKartMode(enabled: boolean, notify = true) {
+    if (this.inKart === enabled) return
+    this.inKart = enabled
+    if (!enabled) {
+      this.kartVelX = 0
+      this.kartVelY = 0
+    }
+    if (this.localKartSprite && this.player) {
+      this.localKartSprite.setVisible(enabled)
+      this.localKartSprite.setTexture(`gokart-${this.currentDirection}`)
+      this.player.y = enabled ? -4 : 0
+    }
+    this.playMapGameTone(enabled ? 360 : 520, enabled ? 620 : 320)
+    EventBus.emit('local-kart-synced', enabled)
+    if (notify) {
+      EventBus.emit('player-kart-changed', enabled)
+    }
+  }
+
+  private spawnKartExhaust(x: number, y: number, dir: Direction, turbo: boolean) {
+    const ox = dir === 'left' ? 18 : dir === 'right' ? -18 : Phaser.Math.Between(-5, 5)
+    const oy = dir === 'up' ? 18 : dir === 'down' ? -4 : 12
+    const color = turbo ? (Math.random() < 0.5 ? 0x38bdf8 : 0xf97316) : 0xe2e8f0
+    const puff = this.add.circle(x + ox, y + oy, turbo ? 4.5 : 3.2, color, turbo ? 0.8 : 0.45).setDepth(95)
+    this.tweens.add({
+      targets: puff,
+      x: puff.x + ox * 0.45,
+      y: puff.y + (dir === 'up' ? 8 : -5),
+      alpha: 0,
+      scale: turbo ? 1.9 : 1.5,
+      duration: turbo ? 260 : 340,
+      onComplete: () => puff.destroy(),
+    })
   }
 
   private syncMapGameVisuals(state: MapGameState) {
@@ -1096,6 +1162,46 @@ export class OfficeScene extends Phaser.Scene {
           })
           this.mapStarObjects.set(star.id, box)
         }
+      }
+    }
+
+    if (state.phase === 'playing' && state.mode === 'race' && !this.inKart) {
+      this.setKartMode(true)
+    }
+
+    if (this.raceCheckpointMarker) {
+      this.raceCheckpointMarker.destroy()
+      this.raceCheckpointMarker = null
+    }
+
+    if (state.phase === 'playing' && state.mode === 'race' && state.checkpoints?.length > 0) {
+      const idx = (this.myPlayerId && state.scores[this.myPlayerId]?.score) || 0
+      if (idx < state.checkpoints.length) {
+        const cp = state.checkpoints[idx]
+        const isLast = idx === state.checkpoints.length - 1
+        const ring = this.add
+          .circle(0, 0, 28, isLast ? 0xfacc15 : 0x22c55e, 0.24)
+          .setStrokeStyle(3, isLast ? 0xfef08a : 0x4ade80, 0.95)
+        const tag = this.add
+          .text(0, -34, isLast ? '🏁 เส้นชัย!' : `🏁 จุด #${idx + 1}/${state.checkpoints.length}`, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: '#ffffff',
+            backgroundColor: isLast ? '#ca8a04ee' : '#15803dee',
+            padding: { x: 7, y: 2 },
+          })
+          .setOrigin(0.5)
+        const marker = this.add.container(cp.x, cp.y, [ring, tag]).setDepth(185)
+        this.tweens.add({
+          targets: ring,
+          scale: 1.22,
+          alpha: 0.55,
+          duration: 480,
+          yoyo: true,
+          repeat: -1,
+        })
+        this.raceCheckpointMarker = marker
       }
     }
 
@@ -1182,6 +1288,29 @@ export class OfficeScene extends Phaser.Scene {
         onComplete: () => txt.destroy(),
       })
       this.playMapGameTone(440, 260)
+    } else if (evt.type === 'checkpoint') {
+      const txt = this.add
+        .text(evt.x, evt.y - 18, `🏁 ${evt.playerName || ''} ผ่านจุด #${evt.points || 1}!`, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#dcfce7',
+          backgroundColor: '#16a34aee',
+          padding: { x: 7, y: 3 },
+        })
+        .setOrigin(0.5)
+        .setDepth(650)
+      this.tweens.add({
+        targets: txt,
+        y: evt.y - 52,
+        alpha: 0,
+        duration: 850,
+        ease: 'Cubic.easeOut',
+        onComplete: () => txt.destroy(),
+      })
+      if (evt.playerId === this.myPlayerId) {
+        this.playMapGameTone(580, 980)
+      }
     }
   }
 
@@ -1207,8 +1336,13 @@ export class OfficeScene extends Phaser.Scene {
 
     const requestedAvatar = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
+    const remoteInKart = Boolean(data.inKart)
+    const kartSprite = this.add
+      .image(0, 11, `gokart-${dir}`)
+      .setScale(0.62)
+      .setVisible(remoteInKart)
     const avatarKey = ensureAvatarLoaded(this, requestedAvatar)
-    const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
+    const sprite = this.add.sprite(0, remoteInKart ? -4 : 0, `${avatarKey}-${dir}-idle-0`)
     sprite.setScale(avatarKey.startsWith('codex_') ? 0.32 : 0.54)
     sprite.setInteractive({ useHandCursor: true })
     sprite.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -1256,11 +1390,12 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(isItNow)
 
-    container.add([whisperRing, itRing, sprite, nameText, statusIcon, itBadge, emoteBubble])
+    container.add([whisperRing, itRing, kartSprite, sprite, nameText, statusIcon, itBadge, emoteBubble])
 
     const rp: RemotePlayer = {
       container,
       sprite,
+      kartSprite,
       nameText,
       statusIcon,
       emoteBubble,
@@ -1269,6 +1404,7 @@ export class OfficeScene extends Phaser.Scene {
       itBadge,
       avatarKey,
       requestedAvatarId: requestedAvatar,
+      inKart: remoteInKart,
       direction: dir,
       targetX: x,
       targetY: y,
@@ -1282,12 +1418,18 @@ export class OfficeScene extends Phaser.Scene {
   private updateRemotePlayerVisuals(rp: RemotePlayer, data: any) {
     rp.nameText.setText(data.name || 'Co-worker')
     rp.whisperRing.setVisible(Boolean(data.whisperId))
+    if (typeof data.inKart === 'boolean') {
+      rp.inKart = data.inKart
+      rp.kartSprite.setVisible(rp.inKart)
+      rp.sprite.y = rp.inKart ? -4 : 0
+    }
     let status = ''
     if (data.isMuted) status += ' 🔇'
     if (data.isVideoOff) status += ' 📷❌'
     if (data.isScreenSharing) status += ' 🖥️'
     if (data.activeGame) status += ' 🎮'
     if (data.whisperId) status += ' 🤫'
+    if (rp.inKart) status += ' 🏎️'
     rp.statusIcon.setText(status.trim())
   }
 
@@ -1379,6 +1521,10 @@ export class OfficeScene extends Phaser.Scene {
         }
       }
 
+      if (Phaser.Input.Keyboard.JustDown(this.kartKey)) {
+        this.setKartMode(!this.inKart)
+      }
+
       if (Phaser.Input.Keyboard.JustDown(this.zoomInKey)) {
         this.setZoomLevel(this.targetZoom + 0.15)
       } else if (Phaser.Input.Keyboard.JustDown(this.zoomOutKey)) {
@@ -1396,9 +1542,30 @@ export class OfficeScene extends Phaser.Scene {
     }
 
     this.currentDirection = dir
-    body.velocity.normalize().scale(activeSpeed)
+    if (this.inKart) {
+      const kartTopSpeed = isSprinting ? 430 : 310
+      if (body.velocity.lengthSq() > 1) {
+        body.velocity.normalize().scale(kartTopSpeed)
+        this.kartVelX = Phaser.Math.Linear(this.kartVelX, body.velocity.x, 0.18)
+        this.kartVelY = Phaser.Math.Linear(this.kartVelY, body.velocity.y, 0.18)
+      } else {
+        this.kartVelX *= 0.88
+        this.kartVelY *= 0.88
+        if (Math.abs(this.kartVelX) < 8) this.kartVelX = 0
+        if (Math.abs(this.kartVelY) < 8) this.kartVelY = 0
+      }
+      body.setVelocity(this.kartVelX, this.kartVelY)
+      this.localKartSprite?.setTexture(`gokart-${dir}`)
 
-    const desiredAnim = `${this.playerAvatar}-${isMoving ? 'walk' : 'idle'}-${dir}`
+      if (this.kartVelX * this.kartVelX + this.kartVelY * this.kartVelY > 900 && time > this.lastExhaustTime + 65) {
+        this.lastExhaustTime = time
+        this.spawnKartExhaust(this.playerContainer.x, this.playerContainer.y, dir, Boolean(isSprinting))
+      }
+    } else {
+      body.velocity.normalize().scale(activeSpeed)
+    }
+
+    const desiredAnim = `${this.playerAvatar}-${isMoving && !this.inKart ? 'walk' : 'idle'}-${dir}`
     if (this.currentAnimKey !== desiredAnim) {
       this.currentAnimKey = desiredAnim
       this.player.play(desiredAnim, true)
@@ -1410,16 +1577,21 @@ export class OfficeScene extends Phaser.Scene {
     this.checkNearbyStations()
     this.checkNearbyDesks()
 
-    if (
-      this.mapGameState?.phase === 'playing' &&
-      this.mapGameState.mode === 'star-rush' &&
-      time > this.lastCollectEmitTime + 140
-    ) {
-      for (const star of this.mapGameState.stars) {
-        if (Phaser.Math.Distance.Between(this.playerContainer.x, this.playerContainer.y, star.x, star.y) <= 40) {
+    if (this.mapGameState?.phase === 'playing' && time > this.lastCollectEmitTime + 140) {
+      if (this.mapGameState.mode === 'star-rush') {
+        for (const star of this.mapGameState.stars) {
+          if (Phaser.Math.Distance.Between(this.playerContainer.x, this.playerContainer.y, star.x, star.y) <= 40) {
+            this.lastCollectEmitTime = time
+            EventBus.emit('mapgame-collect-request')
+            break
+          }
+        }
+      } else if (this.mapGameState.mode === 'race' && this.mapGameState.checkpoints?.length > 0) {
+        const idx = (this.myPlayerId && this.mapGameState.scores[this.myPlayerId]?.score) || 0
+        const cp = this.mapGameState.checkpoints[idx]
+        if (cp && Phaser.Math.Distance.Between(this.playerContainer.x, this.playerContainer.y, cp.x, cp.y) <= 50) {
           this.lastCollectEmitTime = time
           EventBus.emit('mapgame-collect-request')
-          break
         }
       }
     }
@@ -1439,8 +1611,11 @@ export class OfficeScene extends Phaser.Scene {
       }
 
       rp.container.setDepth(100 + Math.round(rp.container.y / 10))
+      if (rp.inKart) {
+        rp.kartSprite.setTexture(`gokart-${rp.direction}`)
+      }
 
-      const remoteAnim = `${rp.avatarKey}-${remoteMoving ? 'walk' : 'idle'}-${rp.direction}`
+      const remoteAnim = `${rp.avatarKey}-${remoteMoving && !rp.inKart ? 'walk' : 'idle'}-${rp.direction}`
       if (rp.isPlayingAnim !== remoteAnim) {
         rp.isPlayingAnim = remoteAnim
         rp.sprite.play(remoteAnim, true)
