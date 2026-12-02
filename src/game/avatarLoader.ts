@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import { AVATAR_STYLES, drawCharacterToCanvas, type Direction } from './pixelArt'
 import { EventBus } from './EventBus'
-import { loadCorsImage } from './codexPetImporter'
+import { loadCorsImage, computeSheetTrimBox } from './codexPetImporter'
 
 const DIRECTIONS: Direction[] = ['down', 'left', 'right', 'up']
 const loadingCustomKeys = new Set<string>()
@@ -62,6 +62,12 @@ function slicePackedAtlasToScene(scene: Phaser.Scene, img: HTMLImageElement, pre
   const cellW = w / cols
   const cellH = h / rows
 
+  const idleRow = 0
+  const rightRow = rows >= 2 ? 1 : 0
+  const leftRow = rows >= 3 ? 2 : rightRow
+  const sampledRows = Array.from(new Set([idleRow, rightRow, leftRow]))
+  const trim = computeSheetTrimBox(img, cellW, cellH, sampledRows, Math.min(4, cols))
+
   const writeFrame = (key: string, srcRow: number, srcCol: number) => {
     if (scene.textures.exists(key)) return
     const tex = scene.textures.createCanvas(key, 64, 80)
@@ -69,30 +75,22 @@ function slicePackedAtlasToScene(scene: Phaser.Scene, img: HTMLImageElement, pre
     const ctx = tex.context
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    if (isPacked) {
-      ctx.drawImage(img, srcCol * 64, srcRow * 80, 64, 80, 0, 0, 64, 80)
-    } else {
-      const scale = Math.min(60 / cellW, 74 / cellH)
-      const dw = cellW * scale
-      const dh = cellH * scale
-      ctx.drawImage(
-        img,
-        srcCol * cellW,
-        srcRow * cellH,
-        cellW,
-        cellH,
-        (64 - dw) / 2,
-        80 - dh - 3,
-        dw,
-        dh
-      )
-    }
+    const scale = Math.min(62 / trim.w, 76 / trim.h)
+    const dw = trim.w * scale
+    const dh = trim.h * scale
+    ctx.drawImage(
+      img,
+      srcCol * cellW + trim.x,
+      srcRow * cellH + trim.y,
+      trim.w,
+      trim.h,
+      (64 - dw) / 2,
+      80 - dh - 2,
+      dw,
+      dh
+    )
     tex.refresh()
   }
-
-  const idleRow = 0
-  const rightRow = rows >= 2 ? 1 : 0
-  const leftRow = rows >= 3 ? 2 : rightRow
 
   for (let f = 0; f < 3; f++) {
     writeFrame(`${prefix}-down-idle-${f}`, idleRow, f % cols)
