@@ -44,6 +44,7 @@ export function App() {
   const [nearbyDesk, setNearbyDesk] = useState<{ deskId: string; ownerId: string | null; ownerName: string | null } | null>(null)
   const [autoNav, setAutoNav] = useState<{ mode: 'follow' | 'run'; targetId: string } | null>(null)
   const [isInKart, setIsInKart] = useState(false)
+  const [isDancing, setIsDancing] = useState(false)
   const [clickedPlayerId, setClickedPlayerId] = useState<string | null>(null)
   const [readMsgCount, setReadMsgCount] = useState(0)
   const [cameraZoom, setCameraZoom] = useState(1.15)
@@ -117,6 +118,7 @@ export function App() {
     startMapGame,
     stopMapGame,
     toggleLocalKart,
+    toggleLocalDance,
   } = useMultiplayer(userName, userAvatar, peerId, isJoined)
 
   const currentTrackRef = useRef(karaokeState.currentTrack)
@@ -289,6 +291,9 @@ export function App() {
     const handleLocalKartSynced = (enabled: boolean) => {
       setIsInKart(Boolean(enabled))
     }
+    const handleLocalDanceSynced = (enabled: boolean) => {
+      setIsDancing(Boolean(enabled))
+    }
 
     EventBus.on('open-minigame', handleOpenMiniGame)
     EventBus.on('zone-changed', handleZoneEntered)
@@ -300,6 +305,7 @@ export function App() {
     EventBus.on('player-clicked', handlePlayerClicked)
     EventBus.on('clear-decor-tool', handleClearDecorTool)
     EventBus.on('local-kart-synced', handleLocalKartSynced)
+    EventBus.on('local-dance-synced', handleLocalDanceSynced)
 
     return () => {
       EventBus.off('open-minigame', handleOpenMiniGame)
@@ -312,6 +318,7 @@ export function App() {
       EventBus.off('player-clicked', handlePlayerClicked)
       EventBus.off('clear-decor-tool', handleClearDecorTool)
       EventBus.off('local-kart-synced', handleLocalKartSynced)
+      EventBus.off('local-dance-synced', handleLocalDanceSynced)
     }
   }, [syncKaraoke, triggerKaraokeSeekSync, toggleLocalKart])
 
@@ -594,6 +601,7 @@ export function App() {
             isDecorateOpen={isDecorateOpen}
             isKaraokeOpen={isKaraokeOpen}
             isKaraokePlaying={Boolean(karaokeState.currentTrack)}
+            isDancing={isDancing}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
@@ -621,6 +629,7 @@ export function App() {
             }}
             onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
             onSendEmote={sendEmote}
+            onToggleDance={toggleLocalDance}
           />
 
           {/* 5. Chat Sidebar / Drawer */}

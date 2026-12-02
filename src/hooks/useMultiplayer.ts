@@ -19,6 +19,7 @@ export interface Player {
   activeGame?: string | null
   whisperId?: string | null
   inKart?: boolean
+  isDancing?: boolean
 }
 
 export interface XOState {
@@ -524,6 +525,10 @@ export const useMultiplayer = (
       socketRef.current?.emit('player-kart', inKart)
     }
 
+    const handlePlayerDanceChanged = (isDancing: boolean) => {
+      socketRef.current?.emit('player-dance', isDancing)
+    }
+
     EventBus.on('player-moved', handlePlayerMoved)
     EventBus.on('zone-changed', handleZoneChanged)
     EventBus.on('send-emote', handleSendEmote)
@@ -531,6 +536,7 @@ export const useMultiplayer = (
     EventBus.on('remove-furniture-request', handleRemoveFurniture)
     EventBus.on('mapgame-collect-request', handleMapGameCollect)
     EventBus.on('player-kart-changed', handlePlayerKartChanged)
+    EventBus.on('player-dance-changed', handlePlayerDanceChanged)
 
     return () => {
       EventBus.off('player-moved', handlePlayerMoved)
@@ -540,6 +546,7 @@ export const useMultiplayer = (
       EventBus.off('remove-furniture-request', handleRemoveFurniture)
       EventBus.off('mapgame-collect-request', handleMapGameCollect)
       EventBus.off('player-kart-changed', handlePlayerKartChanged)
+      EventBus.off('player-dance-changed', handlePlayerDanceChanged)
     }
   }, [])
 
@@ -712,6 +719,10 @@ export const useMultiplayer = (
     EventBus.emit('toggle-local-kart')
   }, [])
 
+  const toggleLocalDance = useCallback(() => {
+    EventBus.emit('toggle-local-dance')
+  }, [])
+
   return {
     socket,
     isConnected,
@@ -767,5 +778,6 @@ export const useMultiplayer = (
     startMapGame,
     stopMapGame,
     toggleLocalKart,
+    toggleLocalDance,
   }
 }

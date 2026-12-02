@@ -25,6 +25,7 @@ interface BottomToolbarProps {
   isDecorateOpen: boolean
   isKaraokeOpen: boolean
   isKaraokePlaying?: boolean
+  isDancing?: boolean
   unreadCount: number
   onToggleMute: () => void
   onToggleVideo: () => void
@@ -35,6 +36,7 @@ interface BottomToolbarProps {
   onToggleKaraoke: () => void
   onToggleParticipants: () => void
   onSendEmote: (emoji: string) => void
+  onToggleDance?: () => void
 }
 
 const EMOTES = [
@@ -56,6 +58,7 @@ export const BottomToolbar = ({
   isDecorateOpen,
   isKaraokeOpen,
   isKaraokePlaying = false,
+  isDancing = false,
   unreadCount,
   onToggleMute,
   onToggleVideo,
@@ -66,6 +69,7 @@ export const BottomToolbar = ({
   onToggleKaraoke,
   onToggleParticipants,
   onSendEmote,
+  onToggleDance,
 }: BottomToolbarProps) => {
   return (
     <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-2.5 bg-slate-900/90 backdrop-blur-xl px-3.5 py-2.5 rounded-2xl border border-white/10 shadow-2xl max-w-[96vw] overflow-x-auto">
@@ -144,6 +148,22 @@ export const BottomToolbar = ({
           </button>
         ))}
       </div>
+
+      {/* Dance Toggle Button (Key Z) */}
+      {onToggleDance && (
+        <button
+          onClick={onToggleDance}
+          className={`flex items-center gap-1.5 px-2.5 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
+            isDancing
+              ? 'bg-gradient-to-r from-pink-500 to-violet-500 text-white shadow-lg shadow-pink-500/35 animate-pulse'
+              : 'bg-slate-800 hover:bg-slate-700 text-pink-300 border border-pink-500/30'
+          }`}
+          title="เต้น / หยุดเต้น (กด Z)"
+        >
+          <span className="text-base leading-none">💃</span>
+          <span className="hidden lg:inline">{isDancing ? 'Dancing!' : 'Dance (Z)'}</span>
+        </button>
+      )}
 
       {/* Office Decorate & Theme Button */}
       <button

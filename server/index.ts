@@ -75,6 +75,7 @@ export interface PlayerData {
   activeGame?: string | null
   whisperId?: string | null
   inKart?: boolean
+  isDancing?: boolean
 }
 
 export interface XOState {
@@ -731,6 +732,7 @@ io.on('connection', (socket) => {
       activeGame: null,
       whisperId: null,
       inKart: false,
+      isDancing: false,
     }
 
     rooms[roomId][socket.id] = newPlayer
@@ -862,6 +864,13 @@ io.on('connection', (socket) => {
     const player = rooms[currentRoom]?.[socket.id]
     if (!player) return
     player.inKart = Boolean(inKart)
+    io.to(currentRoom).emit('player-updated', player)
+  })
+
+  socket.on('player-dance', (isDancing: boolean) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    if (!player) return
+    player.isDancing = Boolean(isDancing)
     io.to(currentRoom).emit('player-updated', player)
   })
 

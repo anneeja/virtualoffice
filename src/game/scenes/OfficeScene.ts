@@ -70,10 +70,12 @@ interface RemotePlayer {
   emoteBubble: Phaser.GameObjects.Text
   whisperRing: Phaser.GameObjects.Arc
   itRing: Phaser.GameObjects.Arc
+  danceRing: Phaser.GameObjects.Arc
   itBadge: Phaser.GameObjects.Text
   avatarKey: string
   requestedAvatarId: string
   inKart: boolean
+  isDancing: boolean
   direction: Direction
   targetX: number
   targetY: number
@@ -89,10 +91,13 @@ export class OfficeScene extends Phaser.Scene {
   private localEmoteBubble!: Phaser.GameObjects.Text
   private localWhisperRing!: Phaser.GameObjects.Arc
   private localItRing!: Phaser.GameObjects.Arc
+  private localDanceRing!: Phaser.GameObjects.Arc
   private localItBadge!: Phaser.GameObjects.Text
   private localEmoteTimeout?: number
   private myPlayerId: string = ''
   private inKart = false
+  private isDancing = false
+  private lastMusicNoteTime = 0
   private kartVelX = 0
   private kartVelY = 0
   private lastExhaustTime = 0
@@ -110,6 +115,7 @@ export class OfficeScene extends Phaser.Scene {
   }
   private interactKey!: Phaser.Input.Keyboard.Key
   private kartKey!: Phaser.Input.Keyboard.Key
+  private danceKey!: Phaser.Input.Keyboard.Key
   private zoomInKey!: Phaser.Input.Keyboard.Key
   private zoomOutKey!: Phaser.Input.Keyboard.Key
   private zoomResetKey!: Phaser.Input.Keyboard.Key
@@ -602,6 +608,7 @@ export class OfficeScene extends Phaser.Scene {
     this.playerContainer = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
     this.localWhisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(false)
+    this.localDanceRing = this.add.circle(0, 15, 22, 0xf472b6, 0.22).setStrokeStyle(2, 0x38bdf8, 0.9).setVisible(false)
     this.localItRing = this.add.circle(0, 14, 27, 0xef4444, 0.26).setStrokeStyle(2.5, 0xf87171, 0.95).setVisible(false)
     this.tweens.add({
       targets: this.localItRing,
@@ -652,6 +659,7 @@ export class OfficeScene extends Phaser.Scene {
 
     this.playerContainer.add([
       this.localWhisperRing,
+      this.localDanceRing,
       this.localItRing,
       this.localKartSprite,
       this.player,
@@ -692,6 +700,7 @@ export class OfficeScene extends Phaser.Scene {
 
     this.interactKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E, false)
     this.kartKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K, false)
+    this.danceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z, false)
     this.zoomInKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.PLUS, false)
     this.zoomOutKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.MINUS, false)
     this.zoomResetKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ZERO, false)
@@ -1092,10 +1101,17 @@ export class OfficeScene extends Phaser.Scene {
     this.onBus('set-local-kart', (enabled: boolean) => {
       this.setKartMode(Boolean(enabled))
     })
+
+    this.onBus('toggle-local-dance', () => {
+      this.setDanceMode(!this.isDancing)
+    })
   }
 
   private setKartMode(enabled: boolean, notify = true) {
     if (this.inKart === enabled) return
+    if (enabled && this.isDancing) {
+      this.setDanceMode(false)
+    }
     this.inKart = enabled
     if (!enabled) {
       this.kartVelX = 0
@@ -1111,6 +1127,45 @@ export class OfficeScene extends Phaser.Scene {
     if (notify) {
       EventBus.emit('player-kart-changed', enabled)
     }
+  }
+
+  private setDanceMode(enabled: boolean, notify = true) {
+    if (this.isDancing === enabled) return
+    if (enabled && this.inKart) {
+      this.setKartMode(false)
+    }
+    this.isDancing = enabled
+    this.localDanceRing?.setVisible(enabled)
+    if (!enabled && this.player) {
+      const baseScale = this.playerAvatar.startsWith('codex_') ? 0.32 : 0.54
+      this.player.setScale(baseScale)
+      this.player.angle = 0
+      this.player.y = this.inKart ? -4 : 0
+    }
+    EventBus.emit('local-dance-synced', enabled)
+    if (notify) {
+      EventBus.emit('player-dance-changed', enabled)
+    }
+  }
+
+  private spawnMusicNote(x: number, y: number) {
+    const notes = ['🎵', '🎶', '✨']
+    const note = notes[Math.floor(Math.random() * notes.length)]
+    const txt = this.add
+      .text(x + Phaser.Math.Between(-14, 14), y - 24, note, {
+        fontSize: '13px',
+      })
+      .setOrigin(0.5)
+      .setDepth(640)
+    this.tweens.add({
+      targets: txt,
+      x: txt.x + Phaser.Math.Between(-10, 10),
+      y: txt.y - 26,
+      alpha: 0,
+      duration: 850,
+      ease: 'Sine.easeOut',
+      onComplete: () => txt.destroy(),
+    })
   }
 
   private spawnKartExhaust(x: number, y: number, dir: Direction, turbo: boolean) {
@@ -1320,6 +1375,8 @@ export class OfficeScene extends Phaser.Scene {
     const container = this.add.container(x, y).setDepth(100 + Math.round(y / 10))
 
     const whisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(Boolean(data.whisperId))
+    const remoteIsDancing = Boolean(data.isDancing) && !data.inKart
+    const danceRing = this.add.circle(0, 15, 22, 0xf472b6, 0.22).setStrokeStyle(2, 0x38bdf8, 0.9).setVisible(remoteIsDancing)
     const isItNow =
       this.mapGameState?.phase === 'playing' &&
       this.mapGameState.mode === 'tag' &&
@@ -1390,7 +1447,7 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(isItNow)
 
-    container.add([whisperRing, itRing, kartSprite, sprite, nameText, statusIcon, itBadge, emoteBubble])
+    container.add([whisperRing, danceRing, itRing, kartSprite, sprite, nameText, statusIcon, itBadge, emoteBubble])
 
     const rp: RemotePlayer = {
       container,
@@ -1401,10 +1458,12 @@ export class OfficeScene extends Phaser.Scene {
       emoteBubble,
       whisperRing,
       itRing,
+      danceRing,
       itBadge,
       avatarKey,
       requestedAvatarId: requestedAvatar,
       inKart: remoteInKart,
+      isDancing: remoteIsDancing,
       direction: dir,
       targetX: x,
       targetY: y,
@@ -1423,6 +1482,16 @@ export class OfficeScene extends Phaser.Scene {
       rp.kartSprite.setVisible(rp.inKart)
       rp.sprite.y = rp.inKart ? -4 : 0
     }
+    if (typeof data.isDancing === 'boolean') {
+      rp.isDancing = data.isDancing && !rp.inKart
+      rp.danceRing.setVisible(rp.isDancing)
+      if (!rp.isDancing) {
+        const baseScale = rp.avatarKey.startsWith('codex_') ? 0.32 : 0.54
+        rp.sprite.setScale(baseScale)
+        rp.sprite.angle = 0
+        rp.sprite.y = rp.inKart ? -4 : 0
+      }
+    }
     let status = ''
     if (data.isMuted) status += ' 🔇'
     if (data.isVideoOff) status += ' 📷❌'
@@ -1430,6 +1499,7 @@ export class OfficeScene extends Phaser.Scene {
     if (data.activeGame) status += ' 🎮'
     if (data.whisperId) status += ' 🤫'
     if (rp.inKart) status += ' 🏎️'
+    if (rp.isDancing) status += ' 💃'
     rp.statusIcon.setText(status.trim())
   }
 
@@ -1525,6 +1595,10 @@ export class OfficeScene extends Phaser.Scene {
         this.setKartMode(!this.inKart)
       }
 
+      if (Phaser.Input.Keyboard.JustDown(this.danceKey)) {
+        this.setDanceMode(!this.isDancing)
+      }
+
       if (Phaser.Input.Keyboard.JustDown(this.zoomInKey)) {
         this.setZoomLevel(this.targetZoom + 0.15)
       } else if (Phaser.Input.Keyboard.JustDown(this.zoomOutKey)) {
@@ -1565,10 +1639,30 @@ export class OfficeScene extends Phaser.Scene {
       body.velocity.normalize().scale(activeSpeed)
     }
 
-    const desiredAnim = `${this.playerAvatar}-${isMoving && !this.inKart ? 'walk' : 'idle'}-${dir}`
+    const desiredAnim = `${this.playerAvatar}-${(isMoving || this.isDancing) && !this.inKart ? 'walk' : 'idle'}-${dir}`
     if (this.currentAnimKey !== desiredAnim) {
       this.currentAnimKey = desiredAnim
       this.player.play(desiredAnim, true)
+    }
+
+    const localBaseScale = this.playerAvatar.startsWith('codex_') ? 0.32 : 0.54
+    if (this.isDancing && !this.inKart) {
+      const beat = time * 0.012
+      const pulse = 1 + Math.abs(Math.sin(beat)) * 0.08
+      this.player.y = -Math.abs(Math.sin(beat)) * 6
+      this.player.angle = Math.sin(beat * 0.5) * 10
+      this.player.setScale(localBaseScale * (2 - pulse), localBaseScale * pulse)
+      const ringColors = [0xf472b6, 0x38bdf8, 0xfacc15, 0xa855f7]
+      const ringStroke = ringColors[Math.floor(time / 240) % ringColors.length]
+      this.localDanceRing?.setStrokeStyle(2, ringStroke, 0.9)
+      if (time > this.lastMusicNoteTime + 580) {
+        this.lastMusicNoteTime = time
+        this.spawnMusicNote(this.playerContainer.x, this.playerContainer.y)
+      }
+    } else if (this.player.angle !== 0) {
+      this.player.angle = 0
+      this.player.y = this.inKart ? -4 : 0
+      this.player.setScale(localBaseScale)
     }
 
     this.playerContainer.setDepth(100 + Math.round(this.playerContainer.y / 10))
@@ -1615,7 +1709,20 @@ export class OfficeScene extends Phaser.Scene {
         rp.kartSprite.setTexture(`gokart-${rp.direction}`)
       }
 
-      const remoteAnim = `${rp.avatarKey}-${remoteMoving && !rp.inKart ? 'walk' : 'idle'}-${rp.direction}`
+      const rpBaseScale = rp.avatarKey.startsWith('codex_') ? 0.32 : 0.54
+      if (rp.isDancing && !rp.inKart) {
+        const beat = time * 0.012
+        const pulse = 1 + Math.abs(Math.sin(beat)) * 0.08
+        rp.sprite.y = -Math.abs(Math.sin(beat)) * 6
+        rp.sprite.angle = Math.sin(beat * 0.5) * 10
+        rp.sprite.setScale(rpBaseScale * (2 - pulse), rpBaseScale * pulse)
+      } else if (rp.sprite.angle !== 0) {
+        rp.sprite.angle = 0
+        rp.sprite.y = rp.inKart ? -4 : 0
+        rp.sprite.setScale(rpBaseScale)
+      }
+
+      const remoteAnim = `${rp.avatarKey}-${(remoteMoving || rp.isDancing) && !rp.inKart ? 'walk' : 'idle'}-${rp.direction}`
       if (rp.isPlayingAnim !== remoteAnim) {
         rp.isPlayingAnim = remoteAnim
         rp.sprite.play(remoteAnim, true)
