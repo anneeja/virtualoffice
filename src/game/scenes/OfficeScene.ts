@@ -68,6 +68,7 @@ interface RemotePlayer {
   emoteBubble: Phaser.GameObjects.Text
   whisperRing: Phaser.GameObjects.Arc
   avatarKey: string
+  requestedAvatarId: string
   direction: Direction
   targetX: number
   targetY: number
@@ -140,6 +141,7 @@ export class OfficeScene extends Phaser.Scene {
 
   private playerName: string = 'You'
   private playerAvatar: string = 'char1'
+  private requestedPlayerAvatar: string = 'char1'
 
   constructor() {
     super('OfficeScene')
@@ -147,7 +149,10 @@ export class OfficeScene extends Phaser.Scene {
 
   init(data: { name?: string; avatar?: string }) {
     if (data.name) this.playerName = data.name
-    if (data.avatar) this.playerAvatar = data.avatar
+    if (data.avatar) {
+      this.playerAvatar = data.avatar
+      this.requestedPlayerAvatar = data.avatar
+    }
   }
 
   create() {
@@ -931,9 +936,25 @@ export class OfficeScene extends Phaser.Scene {
         this.playerNameText.setText(data.name)
       }
       if (data.avatar) {
+        this.requestedPlayerAvatar = data.avatar
         this.playerAvatar = ensureAvatarLoaded(this, data.avatar)
         this.currentAnimKey = ''
         this.player.play(`${this.playerAvatar}-idle-${this.currentDirection}`)
+      }
+    })
+
+    this.onBus('custom-avatar-ready', (data: { requestedId: string; texturePrefix: string }) => {
+      if (this.requestedPlayerAvatar === data.requestedId) {
+        this.playerAvatar = data.texturePrefix
+        this.currentAnimKey = ''
+        this.player.play(`${this.playerAvatar}-idle-${this.currentDirection}`)
+      }
+      for (const rp of this.remotePlayers.values()) {
+        if (rp.requestedAvatarId === data.requestedId) {
+          rp.avatarKey = data.texturePrefix
+          rp.isPlayingAnim = ''
+          rp.sprite.play(`${rp.avatarKey}-idle-${rp.direction}`)
+        }
       }
     })
 
@@ -991,8 +1012,9 @@ export class OfficeScene extends Phaser.Scene {
 
     const whisperRing = this.add.circle(0, 14, 24, 0xa855f7, 0.25).setStrokeStyle(2, 0xc084fc, 0.85).setVisible(Boolean(data.whisperId))
 
+    const requestedAvatar = data.avatar || 'char2'
     const dir: Direction = ['down', 'left', 'right', 'up'].includes(data.direction) ? data.direction : 'down'
-    const avatarKey = ensureAvatarLoaded(this, data.avatar || 'char2')
+    const avatarKey = ensureAvatarLoaded(this, requestedAvatar)
     const sprite = this.add.sprite(0, 0, `${avatarKey}-${dir}-idle-0`)
     sprite.setScale(0.54)
     sprite.setInteractive({ useHandCursor: true })
@@ -1039,6 +1061,7 @@ export class OfficeScene extends Phaser.Scene {
       emoteBubble,
       whisperRing,
       avatarKey,
+      requestedAvatarId: requestedAvatar,
       direction: dir,
       targetX: x,
       targetY: y,

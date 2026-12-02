@@ -1,12 +1,20 @@
-import { useState, useMemo } from 'react'
-import { Video, Mic, Sparkles, Building2, Gamepad2 } from 'lucide-react'
+import { useState, useMemo, useRef, type ChangeEvent } from 'react'
+import { Video, Mic, Sparkles, Building2, Gamepad2, Upload, Link2 } from 'lucide-react'
 import { AVATAR_STYLES, getAvatarPreviewDataUrl } from '../game/pixelArt'
+import {
+  packCodexSpritesheet,
+  loadImageFile,
+  loadCorsImage,
+  type PackedCodexSheet,
+} from '../game/codexPetImporter'
+import { isCustomCodexAvatar } from '../game/avatarLoader'
 
 interface LobbyModalProps {
   onJoin: (name: string, avatar: string) => void
 }
 
 const PROFILE_STORAGE_KEY = 'virtualoffice:profile'
+const CUSTOM_PET_STORAGE_KEY = 'virtualoffice:custom-pet'
 
 function readSavedProfile(): { name: string; avatar: string } {
   if (typeof window === 'undefined') return { name: '', avatar: 'pet-kitten' }
@@ -14,12 +22,24 @@ function readSavedProfile(): { name: string; avatar: string } {
     const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY)
     if (!raw) return { name: '', avatar: 'pet-kitten' }
     const parsed = JSON.parse(raw) as { name?: string; avatar?: string }
-    const validAvatar = AVATAR_STYLES.some((a) => a.id === parsed?.avatar)
-      ? parsed.avatar!
-      : 'pet-kitten'
+    const validAvatar =
+      AVATAR_STYLES.some((a) => a.id === parsed?.avatar) || isCustomCodexAvatar(parsed?.avatar)
+        ? parsed.avatar!
+        : 'pet-kitten'
     return { name: parsed?.name || '', avatar: validAvatar }
   } catch {
     return { name: '', avatar: 'pet-kitten' }
+  }
+}
+
+function readSavedCustomPet(): PackedCodexSheet | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_PET_STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as PackedCodexSheet
+  } catch {
+    return null
   }
 }
 
@@ -27,6 +47,11 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
   const [name, setName] = useState(() => readSavedProfile().name)
   const [selectedAvatar, setSelectedAvatar] = useState(() => readSavedProfile().avatar)
   const [avatarFilter, setAvatarFilter] = useState<'all' | 'pet' | 'manga'>('all')
+  const [customPet, setCustomPet] = useState<PackedCodexSheet | null>(() => readSavedCustomPet())
+  const [showImporter, setShowImporter] = useState(false)
+  const [petUrlInput, setPetUrlInput] = useState('')
+  const [importError, setImportError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const previews = useMemo(() => {
     const map: Record<string, string> = {}
@@ -44,6 +69,44 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
       }),
     [avatarFilter]
   )
+
+  const saveCustomPet = (packed: PackedCodexSheet) => {
+    setCustomPet(packed)
+    setSelectedAvatar(packed.avatarToken)
+    setImportError(null)
+    setShowImporter(false)
+    try {
+      window.localStorage.setItem(CUSTOM_PET_STORAGE_KEY, JSON.stringify(packed))
+    } catch {
+      // Ignore storage quota error
+    }
+  }
+
+  const handleUploadCodexFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const img = await loadImageFile(file)
+      const label = file.name.replace(/\.[^/.]+$/, '') || 'Custom Codex Pet'
+      saveCustomPet(packCodexSpritesheet(img, label))
+    } catch {
+      setImportError('ไม่สามารถอ่านไฟล์รูปได้ (รองรับ .webp / .png จาก codexpets.app)')
+    }
+  }
+
+  const handleLoadCodexUrl = async () => {
+    const trimmed = petUrlInput.trim()
+    if (!trimmed) return
+    try {
+      const img = await loadCorsImage(trimmed)
+      saveCustomPet(packCodexSpritesheet(img, 'Imported Codex Pet'))
+      setPetUrlInput('')
+    } catch {
+      // Fallback: save direct URL if browser allows direct image display or warn user
+      setImportError('เว็บต้นทางบล็อกการดึงข้ามโดเมน แนะนำดาวน์โหลดไฟล์ .webp/.png แล้วกด Upload แทนครับ')
+    }
+  }
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault()
@@ -130,7 +193,31 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
+              {customPet && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedAvatar(customPet.avatarToken)}
+                  className={`flex items-center gap-3 p-2.5 rounded-2xl border text-left transition-all cursor-pointer col-span-2 ${
+                    selectedAvatar === customPet.avatarToken
+                      ? 'bg-emerald-600/25 border-emerald-400 shadow-md shadow-emerald-600/15'
+                      : 'bg-slate-800/60 border-white/5 hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="w-11 h-12 rounded-xl bg-slate-950/70 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                    <img
+                      src={customPet.previewDataUrl}
+                      alt={customPet.name}
+                      className="w-10 h-11 object-contain [image-rendering:pixelated]"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-white truncate">{customPet.name}</div>
+                    <div className="text-[10px] text-emerald-300">✨ Imported Codex Pet</div>
+                  </div>
+                </button>
+              )}
+
               {filteredAvatars.map((av) => (
                 <button
                   type="button"
@@ -147,7 +234,7 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
                       <img
                         src={previews[av.id]}
                         alt={av.name}
-                        className="w-9 h-11 object-contain"
+                        className="w-9 h-11 object-contain [image-rendering:pixelated]"
                       />
                     ) : (
                       <span className="text-xs font-bold text-white">{av.name[0]}</span>
@@ -159,6 +246,63 @@ export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
                   </div>
                 </button>
               ))}
+            </div>
+
+            {/* CodexPets.app Spritesheet Importer */}
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={() => setShowImporter((v) => !v)}
+                className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {showImporter
+                  ? 'ซ่อนตัวนำเข้าจาก codexpets.app'
+                  : 'นำเข้าตัวละครจากเว็บ codexpets.app (Spritesheet .webp/.png)'}
+              </button>
+
+              {showImporter && (
+                <div className="mt-2 p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/25 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Upload Spritesheet
+                    </button>
+                    <span className="text-[10px] text-slate-400 leading-tight">
+                      รองรับไฟล์ <code className="text-amber-200">spritesheet.webp / .png</code> ที่โหลดจาก codexpets.app
+                    </span>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/webp,image/png,image/gif"
+                      onChange={handleUploadCodexFile}
+                      className="hidden"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={petUrlInput}
+                      onChange={(e) => setPetUrlInput(e.target.value)}
+                      placeholder="หรือวาง URL รูป spritesheet..."
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleLoadCodexUrl}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Link2 className="w-3 h-3" />
+                      Load
+                    </button>
+                  </div>
+                  {importError && <p className="text-[10px] text-rose-400">{importError}</p>}
+                </div>
+              )}
             </div>
           </div>
 
