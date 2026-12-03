@@ -490,6 +490,10 @@ export interface StoredMember {
   customPet?: StoredCustomPet | null
   passwordHash: string
   salt: string
+  recoveryHint?: string
+  recoveryHash?: string
+  recoverySalt?: string
+  deviceTokens?: string[]
   createdAt: number
   updatedAt: number
   lastLoginAt: number
@@ -560,6 +564,47 @@ function verifyPassword(password: string, salt: string, expectedHex: string): bo
   }
 }
 
+function sha256Hex(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex')
+}
+
+function issueDeviceToken(member: StoredMember): string {
+  const rawToken = crypto.randomBytes(24).toString('hex')
+  const hashed = sha256Hex(rawToken)
+  const existing = Array.isArray(member.deviceTokens) ? member.deviceTokens : []
+  member.deviceTokens = [...existing.slice(-5), hashed]
+  return rawToken
+}
+
+function generateBackupCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let out = 'VO-'
+  const bytes = crypto.randomBytes(4)
+  for (let i = 0; i < 4; i++) {
+    out += alphabet[bytes[i] % alphabet.length]
+  }
+  return out
+}
+
+function setMemberRecovery(member: StoredMember, rawAnswer: string, rawHint?: string) {
+  const normalizedAnswer = rawAnswer.trim().toLowerCase()
+  const rSalt = crypto.randomBytes(16).toString('hex')
+  member.recoverySalt = rSalt
+  member.recoveryHash = hashPassword(normalizedAnswer, rSalt)
+  if (typeof rawHint === 'string' && rawHint.trim()) {
+    member.recoveryHint = rawHint.trim().slice(0, 60)
+  } else if (!member.recoveryHint) {
+    member.recoveryHint = 'รหัส/คำตอบกันลืมที่ตั้งไว้'
+  }
+}
+
+function verifyMemberRecovery(member: StoredMember, rawAnswer: string): boolean {
+  if (!member.recoveryHash || !member.recoverySalt) return false
+  const normalizedAnswer = rawAnswer.trim().toLowerCase()
+  if (!normalizedAnswer) return false
+  return verifyPassword(normalizedAnswer, member.recoverySalt, member.recoveryHash)
+}
+
 function issueMemberSession(username: string): string {
   const token = crypto.randomBytes(32).toString('hex')
   memberSessions[token] = { username, createdAt: Date.now() }
@@ -596,6 +641,8 @@ function toPublicMember(member: StoredMember) {
     displayName: member.displayName,
     avatar: member.avatar,
     customPet: member.customPet ?? null,
+    hasRecoverySecret: Boolean(member.recoveryHash),
+    recoveryHint: member.recoveryHint || '',
     createdAt: member.createdAt,
     updatedAt: member.updatedAt,
     lastLoginAt: member.lastLoginAt,
@@ -783,12 +830,29 @@ app.post('/api/members/register', (req, res) => {
     updatedAt: now,
     lastLoginAt: now,
   }
+
+  let backupCode: string | undefined
+  const rawRecovery = typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer.trim() : ''
+  const rawHint = typeof req.body?.recoveryHint === 'string' ? req.body.recoveryHint.trim() : ''
+  if (rawRecovery.length >= 2) {
+    setMemberRecovery(member, rawRecovery, rawHint || 'คำตอบกันลืมที่คุณตั้งไว้')
+  } else {
+    backupCode = generateBackupCode()
+    setMemberRecovery(member, backupCode, 'รหัสกู้บัญชีอัตโนมัติ (VO-XXXX)')
+  }
+
+  const deviceToken = issueDeviceToken(member)
   members[username] = member
   const token = issueMemberSession(username)
   scheduleSaveState()
 
   console.log(`[Member] Registered @${username} (${displayName}, avatar=${avatar.slice(0, 24)})`)
-  return res.status(201).json({ token, member: toPublicMember(member) })
+  return res.status(201).json({
+    token,
+    member: toPublicMember(member),
+    deviceToken,
+    backupCode,
+  })
 })
 
 app.post('/api/members/login', (req, res) => {
@@ -802,21 +866,110 @@ app.post('/api/members/login', (req, res) => {
     return res.status(404).json({ error: `ไม่พบบัญชี "@${username}" (อาจยังไม่เคยสมัคร หรือ server เพิ่งรีเซ็ต)` })
   }
   if (!verifyPassword(password, member.salt, member.passwordHash)) {
-    return res.status(401).json({ error: 'รหัสผ่านไม่ถูกต้อง' })
+    return res.status(401).json({ error: 'รหัสผ่านไม่ถูกต้อง (กด "ลืมรหัสผ่าน?" เพื่อรีเซ็ตได้)' })
   }
 
   member.lastLoginAt = Date.now()
+  const deviceToken = issueDeviceToken(member)
   const token = issueMemberSession(username)
   scheduleSaveState()
 
   console.log(`[Member] Logged in @${username}`)
-  return res.json({ token, member: toPublicMember(member) })
+  return res.json({ token, member: toPublicMember(member), deviceToken })
+})
+
+app.get('/api/members/recovery-info', (req, res) => {
+  const username = sanitizeUsername(req.query?.username)
+  if (!username) {
+    return res.json({ exists: false, hasRecoverySecret: false, recoveryHint: '' })
+  }
+  const member = members[username]
+  if (!member) {
+    return res.json({ exists: false, hasRecoverySecret: false, recoveryHint: '' })
+  }
+  return res.json({
+    exists: true,
+    hasRecoverySecret: Boolean(member.recoveryHash),
+    recoveryHint: member.recoveryHint || '',
+  })
+})
+
+app.post('/api/members/reset-password', (req, res) => {
+  const username = sanitizeUsername(req.body?.username)
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : ''
+  const recoveryAnswer = typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer : ''
+  const deviceToken = typeof req.body?.deviceToken === 'string' ? req.body.deviceToken : ''
+
+  if (!username) {
+    return res.status(400).json({ error: 'กรุณากรอก Username ให้ถูกต้อง' })
+  }
+  if (newPassword.length < 4) {
+    return res.status(400).json({ error: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร' })
+  }
+  const member = members[username]
+  if (!member) {
+    return res.status(404).json({ error: `ไม่พบบัญชี "@${username}"` })
+  }
+
+  const matchedByDevice =
+    Boolean(deviceToken) &&
+    Array.isArray(member.deviceTokens) &&
+    member.deviceTokens.includes(sha256Hex(deviceToken))
+
+  const matchedByAnswer = Boolean(recoveryAnswer) && verifyMemberRecovery(member, recoveryAnswer)
+
+  const adminKey = process.env.ADMIN_RESET_KEY
+  const matchedByAdmin = Boolean(adminKey && recoveryAnswer && recoveryAnswer === adminKey)
+
+  if (!matchedByDevice && !matchedByAnswer && !matchedByAdmin) {
+    return res.status(401).json({
+      error: member.recoveryHash
+        ? 'คำตอบกันลืม / Backup Code ไม่ถูกต้อง และเบราว์เซอร์นี้ยังไม่เคยล็อกอินบัญชีนี้มาก่อน'
+        : 'บัญชีนี้ยังไม่ได้ตั้งคำตอบกันลืม และเบราว์เซอร์นี้ยังไม่เคยล็อกอินบัญชีนี้มาก่อน',
+    })
+  }
+
+  const now = Date.now()
+  const newSalt = crypto.randomBytes(16).toString('hex')
+  member.salt = newSalt
+  member.passwordHash = hashPassword(newPassword, newSalt)
+  member.updatedAt = now
+  member.lastLoginAt = now
+
+  // Refresh trusted device & issue a fresh login session
+  const nextDeviceToken = issueDeviceToken(member)
+  const token = issueMemberSession(username)
+  scheduleSaveState()
+
+  console.log(`[Member] Reset password for @${username} (device=${matchedByDevice}, answer=${matchedByAnswer})`)
+  return res.json({ token, member: toPublicMember(member), deviceToken: nextDeviceToken })
+})
+
+app.put('/api/members/recovery', (req, res) => {
+  const auth = getAuthenticatedMember(req)
+  if (!auth) {
+    return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อนตั้งค่าคำตอบกันลืม' })
+  }
+  const recoveryAnswer = typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer.trim() : ''
+  const recoveryHint = typeof req.body?.recoveryHint === 'string' ? req.body.recoveryHint.trim() : ''
+  if (recoveryAnswer.length < 2) {
+    return res.status(400).json({ error: 'คำตอบกันลืมต้องมีอย่างน้อย 2 ตัวอักษร' })
+  }
+  setMemberRecovery(auth.member, recoveryAnswer, recoveryHint)
+  auth.member.updatedAt = Date.now()
+  scheduleSaveState()
+  return res.json({ member: toPublicMember(auth.member) })
 })
 
 app.get('/api/members/me', (req, res) => {
   const auth = getAuthenticatedMember(req)
   if (!auth) {
     return res.status(401).json({ error: 'Session หมดอายุหรือยังไม่ได้เข้าสู่ระบบ' })
+  }
+  if (req.query?.issueTrust === '1') {
+    const deviceToken = issueDeviceToken(auth.member)
+    scheduleSaveState()
+    return res.json({ member: toPublicMember(auth.member), deviceToken })
   }
   return res.json({ member: toPublicMember(auth.member) })
 })

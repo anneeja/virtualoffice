@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { X, UserCheck, User, Save, LogOut, UserPlus, LogIn, CheckCircle2 } from 'lucide-react'
+import {
+  X,
+  UserCheck,
+  User,
+  Save,
+  LogOut,
+  UserPlus,
+  LogIn,
+  CheckCircle2,
+  KeyRound,
+} from 'lucide-react'
 import { AVATAR_STYLES, getAvatarPreviewDataUrl } from '../game/pixelArt'
 import { CharacterPicker } from './CharacterPicker'
 import {
@@ -9,6 +19,7 @@ import {
   registerMember,
   loginMember,
   updateMemberProfile,
+  updateMemberRecovery,
   logoutMember,
   type MemberSession,
   type CustomPetData,
@@ -53,6 +64,12 @@ export const ProfileModal = ({
   const [upgradeMode, setUpgradeMode] = useState<'none' | 'register' | 'login'>('none')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+
+  // Recovery settings for logged-in member
+  const [showRecoveryForm, setShowRecoveryForm] = useState(false)
+  const [recoveryHint, setRecoveryHint] = useState(() => memberSession?.member.recoveryHint || '')
+  const [recoveryAnswer, setRecoveryAnswer] = useState('')
+  const [recoverySavedMsg, setRecoverySavedMsg] = useState<string | null>(null)
 
   if (!isOpen) return null
 
@@ -140,6 +157,30 @@ export const ProfileModal = ({
     await logoutMember(memberSession?.token)
     onMemberSessionChange(null)
     onSwitchAccount()
+  }
+
+  const handleSaveRecovery = async () => {
+    if (!memberSession || recoveryAnswer.trim().length < 2) {
+      setError('กรุณากรอกคำตอบกันลืมอย่างน้อย 2 ตัวอักษร')
+      return
+    }
+    setError(null)
+    setIsSaving(true)
+    try {
+      const updated = await updateMemberRecovery(memberSession.token, {
+        recoveryAnswer,
+        recoveryHint: recoveryHint.trim() || undefined,
+      })
+      onMemberSessionChange({ token: memberSession.token, member: updated })
+      setRecoveryAnswer('')
+      setRecoverySavedMsg('ตั้งค่ารหัสกันลืมเรียบร้อย!')
+      setShowRecoveryForm(false)
+      window.setTimeout(() => setRecoverySavedMsg(null), 2500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'บันทึกคำตอบกันลืมไม่สำเร็จ')
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const currentAvatarInfo = AVATAR_STYLES.find((a) => a.id === selectedAvatar)
@@ -259,6 +300,69 @@ export const ProfileModal = ({
                   {upgradeMode === 'register' ? 'สมัคร & ผูกบัญชี' : 'ล็อกอิน'}
                 </button>
               </form>
+            )}
+          </div>
+        )}
+
+        {memberSession && (
+          <div className="mb-4 p-3 rounded-2xl bg-slate-950/70 border border-white/10 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 text-xs">
+                <KeyRound className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="font-semibold text-slate-200">
+                  การกู้คืนบัญชีเมื่อลืมรหัส:
+                </span>
+                {memberSession.member.hasRecoverySecret ? (
+                  <span className="text-emerald-300 font-semibold">ตั้งค่าไว้แล้ว</span>
+                ) : (
+                  <span className="text-amber-300">ยังไม่ตั้งคำตอบกันลืม</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRecoveryForm((v) => !v)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-[11px] font-semibold text-amber-300 cursor-pointer"
+              >
+                {showRecoveryForm ? 'ซ่อน' : memberSession.member.hasRecoverySecret ? 'เปลี่ยนคำตอบกันลืม' : 'ตั้งค่าคำตอบกันลืม'}
+              </button>
+            </div>
+
+            {memberSession.backupCode && (
+              <div className="text-[11px] text-amber-200 flex items-center justify-between gap-2 bg-amber-500/10 border border-amber-400/25 rounded-xl px-2.5 py-1.5">
+                <span>Backup Code ของคุณ:</span>
+                <code className="font-mono font-bold text-amber-300">{memberSession.backupCode}</code>
+              </div>
+            )}
+
+            {recoverySavedMsg && (
+              <div className="text-[11px] text-emerald-300 font-semibold">{recoverySavedMsg}</div>
+            )}
+
+            {showRecoveryForm && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                <input
+                  type="text"
+                  value={recoveryAnswer}
+                  onChange={(e) => setRecoveryAnswer(e.target.value)}
+                  placeholder="คำตอบกันลืมใหม่ (2+ ตัว)"
+                  className="bg-slate-900 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <input
+                  type="text"
+                  value={recoveryHint}
+                  onChange={(e) => setRecoveryHint(e.target.value)}
+                  placeholder="คำใบ้ (ไว้ดูตอนลืม)"
+                  className="bg-slate-900 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveRecovery}
+                  disabled={isSaving}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+                >
+                  บันทึกรหัสกันลืม
+                </button>
+              </div>
             )}
           </div>
         )}

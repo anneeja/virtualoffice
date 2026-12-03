@@ -10,6 +10,9 @@ import {
   UserPlus,
   LogOut,
   User,
+  KeyRound,
+  ShieldCheck,
+  ArrowLeft,
 } from 'lucide-react'
 import { AVATAR_STYLES, getAvatarPreviewDataUrl } from '../game/pixelArt'
 import { isCustomCodexAvatar } from '../game/avatarLoader'
@@ -21,10 +24,14 @@ import {
   saveLocalCustomPet,
   registerMember,
   loginMember,
+  fetchRecoveryInfo,
+  resetMemberPassword,
+  getTrustedDeviceToken,
   updateMemberProfile,
   logoutMember,
   type MemberSession,
   type CustomPetData,
+  type RecoveryInfo,
 } from '../utils/memberApi'
 
 interface LobbyModalProps {
@@ -34,7 +41,7 @@ interface LobbyModalProps {
   onJoin: (name: string, avatar: string, session: MemberSession | null) => void
 }
 
-type AuthTab = 'login' | 'register' | 'guest'
+type AuthTab = 'login' | 'register' | 'guest' | 'forgot'
 
 function resolveValidAvatar(avatar?: string | null): string {
   if (!avatar) return 'pet-kitten'
@@ -64,8 +71,15 @@ export const LobbyModal = ({
 
   const [username, setUsername] = useState(() => memberSession?.member.username || '')
   const [password, setPassword] = useState('')
+  const [recoveryHint, setRecoveryHint] = useState('')
+  const [recoveryAnswer, setRecoveryAnswer] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [recoveryInfo, setRecoveryInfo] = useState<RecoveryInfo | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [authSuccess, setAuthSuccess] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const trustedDeviceToken = getTrustedDeviceToken(username)
 
   const handleCustomPetChange = (pet: CustomPetData) => {
     setCustomPet(pet)
@@ -82,6 +96,7 @@ export const LobbyModal = ({
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setAuthError(null)
+    setAuthSuccess(null)
     setIsSubmitting(true)
     try {
       const session = await loginMember({ username, password })
@@ -105,6 +120,7 @@ export const LobbyModal = ({
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setAuthError(null)
+    setAuthSuccess(null)
     setIsSubmitting(true)
     try {
       const finalName = name.trim() || username.trim() || 'Alex'
@@ -113,14 +129,65 @@ export const LobbyModal = ({
         password,
         displayName: finalName,
         avatar: selectedAvatar,
-        customPet: selectedAvatar.startsWith('codexdata:') ? customPet : customPet,
+        customPet,
+        recoveryAnswer: recoveryAnswer.trim() || undefined,
+        recoveryHint: recoveryHint.trim() || undefined,
       })
       onMemberSessionChange(session)
       saveLocalProfile(finalName, selectedAvatar)
       setPassword('')
-      onJoin(finalName, selectedAvatar, session)
+      setRecoveryAnswer('')
+      setRecoveryHint('')
+      if (!session.backupCode) {
+        onJoin(finalName, selectedAvatar, session)
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'สมัครสมาชิกไม่สำเร็จ')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleCheckRecoveryInfo = async (targetUser: string) => {
+    const clean = targetUser.trim().toLowerCase()
+    if (!clean) {
+      setRecoveryInfo(null)
+      return
+    }
+    try {
+      const info = await fetchRecoveryInfo(clean)
+      setRecoveryInfo(info)
+    } catch {
+      setRecoveryInfo(null)
+    }
+  }
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setAuthError(null)
+    setAuthSuccess(null)
+    setIsSubmitting(true)
+    try {
+      const session = await resetMemberPassword({
+        username,
+        newPassword,
+        recoveryAnswer: recoveryAnswer.trim() || undefined,
+        deviceToken: trustedDeviceToken,
+      })
+      onMemberSessionChange(session)
+      setName(session.member.displayName)
+      const validAv = resolveValidAvatar(session.member.avatar)
+      setSelectedAvatar(validAv)
+      if (session.member.customPet) {
+        setCustomPet(session.member.customPet)
+        saveLocalCustomPet(session.member.customPet)
+      }
+      saveLocalProfile(session.member.displayName, validAv)
+      setNewPassword('')
+      setRecoveryAnswer('')
+      setAuthSuccess('รีเซ็ตรหัสผ่านและเข้าสู่ระบบเรียบร้อย!')
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'ไม่สามารถรีเซ็ตรหัสผ่านได้')
     } finally {
       setIsSubmitting(false)
     }
@@ -234,6 +301,20 @@ export const LobbyModal = ({
               </button>
             </div>
 
+                {memberSession.backupCode && (
+                  <div className="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-amber-300">🔑 Backup Code (จดไว้เผื่อลืมรหัสผ่าน)</div>
+                      <div className="text-[11px] text-amber-200/80">
+                        ใช้รีเซ็ตรหัสผ่านได้จากทุกเครื่อง หรือตั้งคำตอบกันลืมเองในหน้าโปรไฟล์
+                      </div>
+                    </div>
+                    <code className="px-2.5 py-1 rounded-lg bg-slate-950/90 border border-amber-400/40 text-amber-300 font-mono font-bold text-sm shrink-0">
+                      {memberSession.backupCode}
+                    </code>
+                  </div>
+                )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
                 Display Name (ชื่อในออฟฟิศ)
@@ -339,9 +420,24 @@ export const LobbyModal = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Password / PIN (4+ ตัวอักษร)
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                      Password / PIN (4+ ตัวอักษร)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab('forgot')
+                        setAuthError(null)
+                        setAuthSuccess(null)
+                        handleCheckRecoveryInfo(username)
+                      }}
+                      className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      ลืมรหัสผ่าน?
+                    </button>
+                  </div>
                   <input
                     type="password"
                     required
@@ -356,6 +452,12 @@ export const LobbyModal = ({
                 {authError && (
                   <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">
                     {authError}
+                  </p>
+                )}
+
+                {authSuccess && (
+                  <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+                    {authSuccess}
                   </p>
                 )}
 
@@ -378,6 +480,116 @@ export const LobbyModal = ({
                     สมัครสมาชิกเพื่อบันทึกตัวละครไว้ใช้ทุกเครื่อง
                   </button>
                 </p>
+              </form>
+            )}
+
+            {authTab === 'forgot' && (
+              <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                    <KeyRound className="w-4 h-4" />
+                    <span>รีเซ็ตรหัสผ่าน / กู้คืนบัญชี</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthTab('login')
+                      setAuthError(null)
+                    }}
+                    className="text-xs text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    กลับหน้าเข้าสู่ระบบ
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Username ของคุณ
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      onBlur={() => handleCheckRecoveryInfo(username)}
+                      placeholder="เช่น alex.dev"
+                      className="flex-1 bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCheckRecoveryInfo(username)}
+                      className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer shrink-0"
+                    >
+                      ตรวจสอบ
+                    </button>
+                  </div>
+                </div>
+
+                {trustedDeviceToken && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-200 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>พบสิทธิ์อุปกรณ์ที่เคยเข้าสู่ระบบบนเครื่องนี้ — ตั้งรหัสผ่านใหม่ได้ทันที</span>
+                  </div>
+                )}
+
+                {recoveryInfo && !recoveryInfo.exists && username.trim() && (
+                  <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-400/25 text-xs text-amber-200">
+                    ไม่พบบัญชี &quot;@{username.trim().toLowerCase()}&quot; บนเซิร์ฟเวอร์ (อาจถูกตั้งใหม่หลัง deploy — สามารถกดแท็บ &quot;สมัครสมาชิก&quot; ด้วยชื่อเดิมได้เลย ตัวละครล่าสุดยังถูกจำไว้ในเครื่องนี้!)
+                  </div>
+                )}
+
+                {!trustedDeviceToken && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                      คำตอบกันลืม / Backup Code (VO-XXXX)
+                    </label>
+                    {recoveryInfo?.recoveryHint && (
+                      <div className="mb-1.5 text-[11px] text-amber-300">
+                        คำใบ้: <span className="font-semibold">{recoveryInfo.recoveryHint}</span>
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      required={!trustedDeviceToken}
+                      value={recoveryAnswer}
+                      onChange={(e) => setRecoveryAnswer(e.target.value)}
+                      placeholder="กรอกคำตอบกันลืม หรือ Backup Code (เช่น VO-7K3M)"
+                      className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                    New Password / PIN (รหัสผ่านใหม่ 4+ ตัว)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={4}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="ตั้งรหัสผ่านใหม่"
+                    className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                {authError && (
+                  <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-3.5 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-60 text-slate-950 font-bold rounded-2xl shadow-lg shadow-amber-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  {isSubmitting ? 'กำลังรีเซ็ตรหัสผ่าน...' : 'ตั้งรหัสผ่านใหม่และเข้าสู่ระบบ'}
+                </button>
               </form>
             )}
 
@@ -427,6 +639,33 @@ export const LobbyModal = ({
                     placeholder="e.g. Alex Chen"
                     className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 rounded-2xl bg-slate-950/60 border border-white/10">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-amber-300 uppercase tracking-wider mb-1">
+                      คำตอบกันลืม (ไม่บังคับ)
+                    </label>
+                    <input
+                      type="text"
+                      value={recoveryAnswer}
+                      onChange={(e) => setRecoveryAnswer(e.target.value)}
+                      placeholder="เช่น ชื่อแมว / เลขลับ (เว้นได้)"
+                      className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                      คำใบ้ (ไว้ดูตอนลืมรหัส)
+                    </label>
+                    <input
+                      type="text"
+                      value={recoveryHint}
+                      onChange={(e) => setRecoveryHint(e.target.value)}
+                      placeholder="เช่น ชื่อสัตว์เลี้ยงตัวแรก"
+                      className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
                 </div>
 
                 <CharacterPicker
