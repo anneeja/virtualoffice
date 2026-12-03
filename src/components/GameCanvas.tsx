@@ -11,6 +11,7 @@ interface GameCanvasProps {
 export const GameCanvas = ({ userName, userAvatar }: GameCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const gameRef = useRef<Phaser.Game | null>(null)
+  const initialProfileRef = useRef({ name: userName, avatar: userAvatar })
 
   useEffect(() => {
     const el = containerRef.current
@@ -21,8 +22,8 @@ export const GameCanvas = ({ userName, userAvatar }: GameCanvasProps) => {
       gameRef.current = new Phaser.Game(config)
 
       gameRef.current.scene.start('BootScene', {
-        name: userName,
-        avatar: userAvatar,
+        name: initialProfileRef.current.name,
+        avatar: initialProfileRef.current.avatar,
       })
     }
 
@@ -67,6 +68,10 @@ export const GameCanvas = ({ userName, userAvatar }: GameCanvasProps) => {
         gameRef.current = null
       }
     }
+  }, [])
+
+  useEffect(() => {
+    EventBus.emit('update-local-profile', { name: userName, avatar: userAvatar })
   }, [userName, userAvatar])
 
   return (

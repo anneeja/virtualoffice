@@ -11,10 +11,18 @@ import KaraokeModal from './components/KaraokeModal'
 import { MapGameHUD } from './components/MapGameHUD'
 import { MobileControls } from './components/MobileControls'
 import { BgmPopover } from './components/BgmPopover'
+import { ProfileModal } from './components/ProfileModal'
 import { useMultiplayer } from './hooks/useMultiplayer'
 import { useWebRTC } from './hooks/useWebRTC'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { EventBus } from './game/EventBus'
+import {
+  readStoredMemberSession,
+  saveStoredMemberSession,
+  fetchCurrentMember,
+  type MemberSession,
+  type CustomPetData,
+} from './utils/memberApi'
 import type { DecorItemType } from './game/themes'
 import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X, Mic2 } from 'lucide-react'
 
@@ -28,6 +36,9 @@ export function App() {
   const [isJoined, setIsJoined] = useState(false)
   const [userName, setUserName] = useState('')
   const [userAvatar, setUserAvatar] = useState('char1')
+  const [memberSession, setMemberSession] = useState<MemberSession | null>(() => readStoredMemberSession())
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null)
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
 
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false)
@@ -125,7 +136,33 @@ export function App() {
     stopMapGame,
     toggleLocalKart,
     toggleLocalDance,
-  } = useMultiplayer(userName, userAvatar, peerId, isJoined)
+    updateProfile,
+  } = useMultiplayer(userName, userAvatar, peerId, isJoined, memberSession?.token)
+
+  useEffect(() => {
+    const initialToken = readStoredMemberSession()?.token
+    if (!initialToken) return
+    let cancelled = false
+    fetchCurrentMember(initialToken)
+      .then((member) => {
+        if (cancelled) return
+        if (member) {
+          setMemberSession({ token: initialToken, member })
+        } else {
+          saveStoredMemberSession(null)
+          setMemberSession(null)
+          setSessionNotice(
+            'เซสชันเดิมหมดอายุหรือเซิร์ฟเวอร์เพิ่งรีเซ็ต — กรุณาเข้าสู่ระบบหรือสมัครใหม่ (ชื่อและตัวละครล่าสุดยังคงจำไว้ให้แล้ว)'
+          )
+        }
+      })
+      .catch(() => {
+        // Keep cached session if offline/reconnecting
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const {
     bgmConfig,
@@ -346,13 +383,13 @@ export function App() {
     EventBus.emit('set-decorate-tool', activeDecorTool)
   }, [activeDecorTool])
 
-  // Pause office movement keys & update status icon while playing a mini-game or typing in Karaoke modal
+  // Pause office movement keys & update status icon while playing a mini-game or typing in modals
   useEffect(() => {
     if (!isJoined) return
     const isKaraokeBlocking = isKaraokeOpen && !isKaraokeMinimized
-    EventBus.emit('set-game-input-enabled', !isArcadeOpen && !isKaraokeBlocking)
+    EventBus.emit('set-game-input-enabled', !isArcadeOpen && !isKaraokeBlocking && !isProfileOpen)
     setActiveGameStatus(isArcadeOpen ? arcadeGameType : null)
-  }, [isArcadeOpen, arcadeGameType, isKaraokeOpen, isKaraokeMinimized, isJoined, setActiveGameStatus])
+  }, [isArcadeOpen, arcadeGameType, isKaraokeOpen, isKaraokeMinimized, isProfileOpen, isJoined, setActiveGameStatus])
 
   // Sync mute / video state changes to socket
   const handleToggleMute = () => {
@@ -370,10 +407,40 @@ export function App() {
     toggleMedia({ isScreenSharing: !isScreenSharing })
   }
 
-  const handleJoin = (name: string, avatar: string) => {
+  const handleJoin = (name: string, avatar: string, session: MemberSession | null) => {
     setUserName(name)
     setUserAvatar(avatar)
+    setMemberSession(session)
+    setSessionNotice(null)
     setIsJoined(true)
+  }
+
+  const handleApplyProfile = (
+    name: string,
+    avatar: string,
+    customPet: CustomPetData | null,
+    session: MemberSession | null
+  ) => {
+    setUserName(name)
+    setUserAvatar(avatar)
+    setMemberSession(session)
+    updateProfile({
+      name,
+      avatar,
+      customPet,
+      memberToken: session?.token || null,
+    })
+  }
+
+  const handleSwitchAccount = () => {
+    setIsProfileOpen(false)
+    setIsChatOpen(false)
+    setIsArcadeOpen(false)
+    setIsDecorateOpen(false)
+    setIsParticipantsOpen(false)
+    setIsKaraokeOpen(false)
+    setIsBgmOpen(false)
+    setIsJoined(false)
   }
 
   const isMobileModalOpen =
@@ -382,12 +449,20 @@ export function App() {
     isDecorateOpen ||
     isParticipantsOpen ||
     isBgmOpen ||
+    isProfileOpen ||
     (isKaraokeOpen && !isKaraokeMinimized)
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-hidden bg-slate-950 font-sans select-none">
       {/* 1. Welcome / Setup Lobby Modal */}
-      {!isJoined && <LobbyModal onJoin={handleJoin} />}
+      {!isJoined && (
+        <LobbyModal
+          memberSession={memberSession}
+          sessionNotice={sessionNotice}
+          onMemberSessionChange={setMemberSession}
+          onJoin={handleJoin}
+        />
+      )}
 
       {/* 2. Main 2D Virtual Office Canvas (Phaser 3) */}
       {isJoined && (
@@ -644,6 +719,8 @@ export function App() {
             isDancing={isDancing}
             isBgmEnabled={isBgmEnabled}
             isBgmOpen={isBgmOpen}
+            isProfileOpen={isProfileOpen}
+            memberUsername={memberSession?.member.username || null}
             unreadCount={unreadCount}
             onToggleMute={handleToggleMute}
             onToggleVideo={handleToggleVideo}
@@ -674,6 +751,7 @@ export function App() {
             onToggleDance={toggleLocalDance}
             onToggleBgm={toggleBgm}
             onToggleBgmPanel={() => setIsBgmOpen((prev) => !prev)}
+            onToggleProfile={() => setIsProfileOpen((prev) => !prev)}
           />
 
           <BgmPopover
@@ -686,6 +764,18 @@ export function App() {
             onSelectPreset={selectBgmPreset}
             onUploadFile={setBgmCustomFile}
             onSubmitUrl={setBgmCustomUrl}
+          />
+
+          <ProfileModal
+            key={`${isProfileOpen}-${memberSession?.member.username || 'guest'}`}
+            isOpen={isProfileOpen}
+            onClose={() => setIsProfileOpen(false)}
+            currentName={userName}
+            currentAvatar={userAvatar}
+            memberSession={memberSession}
+            onMemberSessionChange={setMemberSession}
+            onApplyProfile={handleApplyProfile}
+            onSwitchAccount={handleSwitchAccount}
           />
 
           {activeYoutubeEmbedUrl && (

@@ -14,6 +14,7 @@ import {
   Volume2,
   VolumeX,
   SlidersHorizontal,
+  UserCog,
 } from 'lucide-react'
 
 interface BottomToolbarProps {
@@ -31,6 +32,8 @@ interface BottomToolbarProps {
   isDancing?: boolean
   isBgmEnabled?: boolean
   isBgmOpen?: boolean
+  isProfileOpen?: boolean
+  memberUsername?: string | null
   unreadCount: number
   onToggleMute: () => void
   onToggleVideo: () => void
@@ -44,6 +47,7 @@ interface BottomToolbarProps {
   onToggleDance?: () => void
   onToggleBgm?: () => void
   onToggleBgmPanel?: () => void
+  onToggleProfile?: () => void
 }
 
 const EMOTES = [
@@ -68,6 +72,8 @@ export const BottomToolbar = ({
   isDancing = false,
   isBgmEnabled = true,
   isBgmOpen = false,
+  isProfileOpen = false,
+  memberUsername = null,
   unreadCount,
   onToggleMute,
   onToggleVideo,
@@ -81,6 +87,7 @@ export const BottomToolbar = ({
   onToggleDance,
   onToggleBgm,
   onToggleBgmPanel,
+  onToggleProfile,
 }: BottomToolbarProps) => {
   return (
     <footer className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 sm:gap-2.5 bg-slate-900/90 backdrop-blur-xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border border-white/10 shadow-2xl max-w-[97vw] overflow-x-auto">
@@ -279,6 +286,24 @@ export const BottomToolbar = ({
         <Users className="w-4 h-4 text-indigo-400" />
         <span>{activeParticipantsCount}</span>
       </button>
+
+      {/* Member / Switch Character Button */}
+      {onToggleProfile && (
+        <button
+          onClick={onToggleProfile}
+          className={`flex items-center gap-1.5 px-3 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
+            isProfileOpen
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
+              : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10'
+          }`}
+          title={memberUsername ? `Member @${memberUsername} — เปลี่ยนตัวละคร / ออกจากระบบ` : 'เปลี่ยนตัวละคร / เข้าสู่ระบบสมาชิก'}
+        >
+          <UserCog className={`w-4 h-4 ${memberUsername ? 'text-emerald-400' : 'text-indigo-300'}`} />
+          <span className="hidden md:inline max-w-[90px] truncate">
+            {memberUsername ? `@${memberUsername}` : 'ตัวละคร'}
+          </span>
+        </button>
+      )}
 
       {/* Keyboard Controls Hint */}
       <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-white/5 text-[11px] text-slate-400 shrink-0">

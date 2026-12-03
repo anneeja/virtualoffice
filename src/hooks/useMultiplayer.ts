@@ -3,11 +3,13 @@ import { io, Socket } from 'socket.io-client'
 import { EventBus } from '../game/EventBus'
 import type { OfficeThemeId, DecorItemType, DeskColorId, DeskAccessoryId } from '../game/themes'
 import type { DeskCustomizationData, PlacedFurnitureData } from '../game/scenes/OfficeScene'
+import type { CustomPetData } from '../utils/memberApi'
 
 export interface Player {
   id: string
   name: string
   avatar: string
+  memberUsername?: string | null
   x: number
   y: number
   direction: 'up' | 'down' | 'left' | 'right'
@@ -173,7 +175,8 @@ export const useMultiplayer = (
   userName: string,
   userAvatar: string,
   peerId: string | null,
-  isJoined: boolean
+  isJoined: boolean,
+  memberToken?: string | null
 ) => {
   const [socket, setSocket] = useState<Socket | null>(null)
   const [isConnected, setIsConnected] = useState<boolean>(false)
@@ -229,10 +232,19 @@ export const useMultiplayer = (
   const localPosRef = useRef({ x: 1120, y: 560, zone: 'Lobby' })
   const playersPosRef = useRef<Record<string, { x: number; y: number; zone: string | null }>>({})
   const peerIdRef = useRef<string | null>(peerId)
+  const userNameRef = useRef(userName)
+  const userAvatarRef = useRef(userAvatar)
+  const memberTokenRef = useRef<string | null | undefined>(memberToken)
 
   useEffect(() => {
     peerIdRef.current = peerId
   }, [peerId])
+
+  useEffect(() => {
+    userNameRef.current = userName
+    userAvatarRef.current = userAvatar
+    memberTokenRef.current = memberToken
+  }, [userName, userAvatar, memberToken])
 
   // Initialize Socket.io connection
   useEffect(() => {
@@ -258,8 +270,9 @@ export const useMultiplayer = (
 
       newSocket.emit('join-room', {
         roomId: 'main-office',
-        name: userName,
-        avatar: userAvatar,
+        name: userNameRef.current,
+        avatar: userAvatarRef.current,
+        memberToken: memberTokenRef.current || undefined,
         peerId: peerIdRef.current,
         isMuted: true,
         isVideoOff: true,
@@ -459,7 +472,7 @@ export const useMultiplayer = (
     return () => {
       newSocket.disconnect()
     }
-  }, [isJoined, userName, userAvatar])
+  }, [isJoined])
 
   // Update peerId when available
   useEffect(() => {
@@ -723,6 +736,23 @@ export const useMultiplayer = (
     EventBus.emit('toggle-local-dance')
   }, [])
 
+  const updateProfile = useCallback(
+    (payload: {
+      name?: string
+      avatar?: string
+      customPet?: CustomPetData | null
+      memberToken?: string | null
+    }) => {
+      socketRef.current?.emit('player-update-profile', {
+        name: payload.name,
+        avatar: payload.avatar,
+        customPet: payload.customPet,
+        memberToken: payload.memberToken || undefined,
+      })
+    },
+    []
+  )
+
   return {
     socket,
     isConnected,
@@ -779,5 +809,6 @@ export const useMultiplayer = (
     stopMapGame,
     toggleLocalKart,
     toggleLocalDance,
+    updateProfile,
   }
 }

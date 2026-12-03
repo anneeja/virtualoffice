@@ -8,6 +8,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
 import os from 'os'
+import crypto from 'crypto'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -15,7 +16,7 @@ const __dirname = path.dirname(__filename)
 const app = express()
 app.set('trust proxy', 1)
 app.use(cors())
-app.use(express.json())
+app.use(express.json({ limit: '2mb' }))
 
 const server = http.createServer(app)
 
@@ -44,7 +45,11 @@ const distPath = path.join(__dirname, '../dist')
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath))
   app.use((req, res, next) => {
-    if (req.path.startsWith('/socket.io') || req.path.startsWith('/peerjs')) {
+    if (
+      req.path.startsWith('/socket.io') ||
+      req.path.startsWith('/peerjs') ||
+      req.path.startsWith('/api')
+    ) {
       return next()
     }
     res.sendFile(path.join(distPath, 'index.html'))
@@ -64,6 +69,7 @@ export interface PlayerData {
   id: string
   name: string
   avatar: string
+  memberUsername?: string | null
   x: number
   y: number
   direction: 'up' | 'down' | 'left' | 'right'
@@ -447,6 +453,132 @@ export interface RoomSnapshotPayload {
   snakeLeaderboard?: LeaderboardEntry[]
 }
 
+export interface StoredCustomPet {
+  name: string
+  avatarToken: string
+  previewDataUrl: string
+  detectedGrid?: string
+}
+
+export interface StoredMember {
+  username: string
+  displayName: string
+  avatar: string
+  customPet?: StoredCustomPet | null
+  passwordHash: string
+  salt: string
+  createdAt: number
+  updatedAt: number
+  lastLoginAt: number
+}
+
+export interface StoredMemberSession {
+  username: string
+  createdAt: number
+}
+
+const members: Record<string, StoredMember> = {}
+const memberSessions: Record<string, StoredMemberSession> = {}
+const socketMemberMap: Record<string, string> = {}
+
+const MEMBER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30 // 30 days
+
+function sanitizeUsername(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const normalized = raw.trim().toLowerCase()
+  if (!/^[a-z0-9._-]{2,24}$/.test(normalized)) return null
+  return normalized
+}
+
+function sanitizeDisplayName(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback
+  const trimmed = raw.trim().slice(0, 32)
+  return trimmed || fallback
+}
+
+function sanitizeAvatar(raw: unknown, fallback = 'char1'): string {
+  if (typeof raw !== 'string') return fallback
+  const trimmed = raw.trim()
+  if (!trimmed) return fallback
+  if (trimmed.length > 600_000) return fallback
+  return trimmed
+}
+
+function sanitizeCustomPet(raw: unknown): StoredCustomPet | null {
+  if (!raw || typeof raw !== 'object') return null
+  const pet = raw as Record<string, unknown>
+  if (typeof pet.avatarToken !== 'string' || !pet.avatarToken.startsWith('codexdata:')) {
+    return null
+  }
+  if (pet.avatarToken.length > 600_000) return null
+  return {
+    name: typeof pet.name === 'string' ? pet.name.trim().slice(0, 40) || 'My Codex Pet' : 'My Codex Pet',
+    avatarToken: pet.avatarToken,
+    previewDataUrl:
+      typeof pet.previewDataUrl === 'string' && pet.previewDataUrl.length < 300_000
+        ? pet.previewDataUrl
+        : '',
+    detectedGrid: typeof pet.detectedGrid === 'string' ? pet.detectedGrid.slice(0, 20) : undefined,
+  }
+}
+
+function hashPassword(password: string, salt: string): string {
+  return crypto.scryptSync(password, salt, 64).toString('hex')
+}
+
+function verifyPassword(password: string, salt: string, expectedHex: string): boolean {
+  try {
+    const derived = crypto.scryptSync(password, salt, 64)
+    const expected = Buffer.from(expectedHex, 'hex')
+    if (derived.length !== expected.length) return false
+    return crypto.timingSafeEqual(derived, expected)
+  } catch {
+    return false
+  }
+}
+
+function issueMemberSession(username: string): string {
+  const token = crypto.randomBytes(32).toString('hex')
+  memberSessions[token] = { username, createdAt: Date.now() }
+  return token
+}
+
+function getBearerToken(req: express.Request): string | null {
+  const header = req.headers.authorization
+  if (typeof header !== 'string') return null
+  const match = header.match(/^Bearer\s+(.+)$/i)
+  return match ? match[1].trim() : null
+}
+
+function getAuthenticatedMember(req: express.Request): { token: string; member: StoredMember } | null {
+  const token = getBearerToken(req)
+  if (!token) return null
+  const sess = memberSessions[token]
+  if (!sess) return null
+  if (Date.now() - sess.createdAt > MEMBER_SESSION_TTL_MS) {
+    delete memberSessions[token]
+    return null
+  }
+  const member = members[sess.username]
+  if (!member) {
+    delete memberSessions[token]
+    return null
+  }
+  return { token, member }
+}
+
+function toPublicMember(member: StoredMember) {
+  return {
+    username: member.username,
+    displayName: member.displayName,
+    avatar: member.avatar,
+    customPet: member.customPet ?? null,
+    createdAt: member.createdAt,
+    updatedAt: member.updatedAt,
+    lastLoginAt: member.lastLoginAt,
+  }
+}
+
 const STATE_FILE_PATH =
   process.env.OFFICE_STATE_PATH ||
   (process.env.NODE_ENV === 'production'
@@ -463,6 +595,8 @@ interface PersistedFileSchema {
       snakeLeaderboard?: LeaderboardEntry[]
     }
   >
+  members?: Record<string, StoredMember>
+  sessions?: Record<string, StoredMemberSession>
 }
 
 function loadPersistedState() {
@@ -470,6 +604,24 @@ function loadPersistedState() {
     if (!fs.existsSync(STATE_FILE_PATH)) return
     const raw = fs.readFileSync(STATE_FILE_PATH, 'utf8')
     const parsed = JSON.parse(raw) as PersistedFileSchema
+
+    if (parsed?.members && typeof parsed.members === 'object') {
+      for (const [uname, m] of Object.entries(parsed.members)) {
+        if (m && typeof m.username === 'string' && typeof m.passwordHash === 'string' && typeof m.salt === 'string') {
+          members[uname] = m
+        }
+      }
+    }
+
+    if (parsed?.sessions && typeof parsed.sessions === 'object') {
+      const now = Date.now()
+      for (const [tok, s] of Object.entries(parsed.sessions)) {
+        if (s && typeof s.username === 'string' && members[s.username] && now - s.createdAt <= MEMBER_SESSION_TTL_MS) {
+          memberSessions[tok] = s
+        }
+      }
+    }
+
     if (!parsed?.rooms) return
 
     for (const [rId, data] of Object.entries(parsed.rooms)) {
@@ -487,7 +639,9 @@ function loadPersistedState() {
       }
       roomHasSavedState[rId] = true
     }
-    console.log(`[State] Loaded persisted office state from ${STATE_FILE_PATH}`)
+    console.log(
+      `[State] Loaded persisted office state from ${STATE_FILE_PATH} (${Object.keys(members).length} members)`
+    )
   } catch (err) {
     console.warn('[State] Failed to load persisted office state:', err)
   }
@@ -504,7 +658,18 @@ function scheduleSaveState() {
         ...Object.keys(deskCustomizations),
         ...Object.keys(snakeLeaderboards),
       ])
-      const payload: PersistedFileSchema = { rooms: {} }
+      const now = Date.now()
+      const activeSessions: Record<string, StoredMemberSession> = {}
+      for (const [tok, s] of Object.entries(memberSessions)) {
+        if (members[s.username] && now - s.createdAt <= MEMBER_SESSION_TTL_MS) {
+          activeSessions[tok] = s
+        }
+      }
+      const payload: PersistedFileSchema = {
+        rooms: {},
+        members,
+        sessions: activeSessions,
+      }
       for (const rId of roomIds) {
         payload.rooms[rId] = {
           officeTheme: officeThemes[rId] || 'warm-oak',
@@ -560,6 +725,122 @@ function applyRoomSnapshot(roomId: string, snap: RoomSnapshotPayload) {
 }
 
 loadPersistedState()
+
+// Member Authentication & Character Persistence REST API
+app.post('/api/members/register', (req, res) => {
+  const username = sanitizeUsername(req.body?.username)
+  const password = typeof req.body?.password === 'string' ? req.body.password : ''
+  if (!username) {
+    return res
+      .status(400)
+      .json({ error: 'Username ต้องเป็นภาษาอังกฤษ/ตัวเลข 2-24 ตัว (ใช้ . _ - ได้)' })
+  }
+  if (password.length < 4) {
+    return res.status(400).json({ error: 'รหัสผ่านหรือ PIN ต้องมีอย่างน้อย 4 ตัวอักษร' })
+  }
+  if (members[username]) {
+    return res.status(409).json({ error: `ชื่อผู้ใช้ "${username}" ถูกใช้แล้ว กรุณาเข้าสู่ระบบหรือเลือกชื่ออื่น` })
+  }
+
+  const now = Date.now()
+  const salt = crypto.randomBytes(16).toString('hex')
+  const passwordHash = hashPassword(password, salt)
+  const customPet = sanitizeCustomPet(req.body?.customPet)
+  const displayName = sanitizeDisplayName(req.body?.displayName, username)
+  const avatar = sanitizeAvatar(req.body?.avatar, 'char1')
+
+  const member: StoredMember = {
+    username,
+    displayName,
+    avatar,
+    customPet,
+    passwordHash,
+    salt,
+    createdAt: now,
+    updatedAt: now,
+    lastLoginAt: now,
+  }
+  members[username] = member
+  const token = issueMemberSession(username)
+  scheduleSaveState()
+
+  console.log(`[Member] Registered @${username} (${displayName}, avatar=${avatar.slice(0, 24)})`)
+  return res.status(201).json({ token, member: toPublicMember(member) })
+})
+
+app.post('/api/members/login', (req, res) => {
+  const username = sanitizeUsername(req.body?.username)
+  const password = typeof req.body?.password === 'string' ? req.body.password : ''
+  if (!username || !password) {
+    return res.status(400).json({ error: 'กรุณากรอก Username และรหัสผ่าน' })
+  }
+  const member = members[username]
+  if (!member) {
+    return res.status(404).json({ error: `ไม่พบบัญชี "@${username}" (อาจยังไม่เคยสมัคร หรือ server เพิ่งรีเซ็ต)` })
+  }
+  if (!verifyPassword(password, member.salt, member.passwordHash)) {
+    return res.status(401).json({ error: 'รหัสผ่านไม่ถูกต้อง' })
+  }
+
+  member.lastLoginAt = Date.now()
+  const token = issueMemberSession(username)
+  scheduleSaveState()
+
+  console.log(`[Member] Logged in @${username}`)
+  return res.json({ token, member: toPublicMember(member) })
+})
+
+app.get('/api/members/me', (req, res) => {
+  const auth = getAuthenticatedMember(req)
+  if (!auth) {
+    return res.status(401).json({ error: 'Session หมดอายุหรือยังไม่ได้เข้าสู่ระบบ' })
+  }
+  return res.json({ member: toPublicMember(auth.member) })
+})
+
+app.put('/api/members/profile', (req, res) => {
+  const auth = getAuthenticatedMember(req)
+  if (!auth) {
+    return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกก่อนบันทึกตัวละคร' })
+  }
+  const { member } = auth
+
+  if (req.body?.displayName !== undefined) {
+    member.displayName = sanitizeDisplayName(req.body.displayName, member.displayName)
+  }
+  if (req.body?.avatar !== undefined) {
+    member.avatar = sanitizeAvatar(req.body.avatar, member.avatar)
+  }
+  if (req.body?.customPet !== undefined) {
+    member.customPet = sanitizeCustomPet(req.body.customPet)
+  }
+  member.updatedAt = Date.now()
+  scheduleSaveState()
+
+  // Also propagate updated profile to any active socket belonging to this member
+  for (const [sId, uname] of Object.entries(socketMemberMap)) {
+    if (uname !== member.username) continue
+    for (const [roomId, roomPlayers] of Object.entries(rooms)) {
+      const player = roomPlayers?.[sId]
+      if (player) {
+        player.name = member.displayName
+        player.avatar = member.avatar
+        io.to(roomId).emit('player-updated', player)
+      }
+    }
+  }
+
+  return res.json({ member: toPublicMember(member) })
+})
+
+app.post('/api/members/logout', (req, res) => {
+  const token = getBearerToken(req)
+  if (token && memberSessions[token]) {
+    delete memberSessions[token]
+    scheduleSaveState()
+  }
+  return res.json({ ok: true })
+})
 
 function leaveWhisperGroup(roomId: string, socketId: string, dissolveIfSingle = true) {
   const roomPlayers = rooms[roomId]
@@ -655,6 +936,7 @@ io.on('connection', (socket) => {
       roomId = 'main-office',
       name,
       avatar,
+      memberToken,
       peerId,
       isMuted = true,
       isVideoOff = true,
@@ -663,6 +945,7 @@ io.on('connection', (socket) => {
       roomId: string
       name: string
       avatar: string
+      memberToken?: string
       peerId?: string
       isMuted?: boolean
       isVideoOff?: boolean
@@ -670,6 +953,15 @@ io.on('connection', (socket) => {
     }) => {
     currentRoom = roomId
     socket.join(roomId)
+
+    let linkedMember: StoredMember | null = null
+    if (typeof memberToken === 'string' && memberToken) {
+      const sess = memberSessions[memberToken]
+      if (sess && Date.now() - sess.createdAt <= MEMBER_SESSION_TTL_MS && members[sess.username]) {
+        linkedMember = members[sess.username]
+        socketMemberMap[socket.id] = linkedMember.username
+      }
+    }
 
     if (!rooms[roomId]) rooms[roomId] = {}
     if (!xoStates[roomId]) xoStates[roomId] = createInitialXO()
@@ -720,7 +1012,8 @@ io.on('connection', (socket) => {
     const newPlayer: PlayerData = {
       id: socket.id,
       name: finalName,
-      avatar: avatar || 'char1',
+      avatar: avatar || linkedMember?.avatar || 'char1',
+      memberUsername: linkedMember?.username || null,
       x: spawnX,
       y: spawnY,
       direction: 'down',
@@ -873,6 +1166,54 @@ io.on('connection', (socket) => {
     player.isDancing = Boolean(isDancing)
     io.to(currentRoom).emit('player-updated', player)
   })
+
+  socket.on(
+    'player-update-profile',
+    (data: { name?: string; avatar?: string; customPet?: StoredCustomPet | null; memberToken?: string }) => {
+      const player = rooms[currentRoom]?.[socket.id]
+      if (!player) return
+
+      if (typeof data?.memberToken === 'string' && data.memberToken) {
+        const sess = memberSessions[data.memberToken]
+        if (sess && Date.now() - sess.createdAt <= MEMBER_SESSION_TTL_MS && members[sess.username]) {
+          socketMemberMap[socket.id] = sess.username
+          player.memberUsername = sess.username
+        }
+      }
+
+      if (typeof data?.name === 'string' && data.name.trim()) {
+        player.name = sanitizeDisplayName(data.name, player.name)
+        // Keep owned personal desk display name synchronized
+        let deskChanged = false
+        for (const desk of Object.values(deskCustomizations[currentRoom] || {})) {
+          if (desk.ownerId === socket.id) {
+            desk.ownerName = player.name
+            deskChanged = true
+          }
+        }
+        if (deskChanged) {
+          scheduleSaveState()
+          io.to(currentRoom).emit('desks-sync', deskCustomizations[currentRoom])
+        }
+      }
+      if (typeof data?.avatar === 'string' && data.avatar.trim()) {
+        player.avatar = sanitizeAvatar(data.avatar, player.avatar)
+      }
+
+      const username = socketMemberMap[socket.id]
+      if (username && members[username]) {
+        members[username].displayName = player.name
+        members[username].avatar = player.avatar
+        if (data?.customPet !== undefined) {
+          members[username].customPet = sanitizeCustomPet(data.customPet)
+        }
+        members[username].updatedAt = Date.now()
+        scheduleSaveState()
+      }
+
+      io.to(currentRoom).emit('player-updated', player)
+    }
+  )
 
   socket.on('mapgame-stop', () => {
     if (!rooms[currentRoom]?.[socket.id]) return
@@ -1400,6 +1741,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on('disconnect', () => {
+    delete socketMemberMap[socket.id]
     leaveWhisperGroup(currentRoom, socket.id, true)
     const state = xoStates[currentRoom]
     if (state) {

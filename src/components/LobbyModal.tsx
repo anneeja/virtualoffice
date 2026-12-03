@@ -1,378 +1,513 @@
-import { useState, useMemo, useRef, type ChangeEvent } from 'react'
-import { Video, Mic, Sparkles, Building2, Gamepad2, Upload, Link2 } from 'lucide-react'
-import { AVATAR_STYLES, getAvatarPreviewDataUrl } from '../game/pixelArt'
+import { useState } from 'react'
 import {
-  packCodexSpritesheet,
-  loadImageFile,
-  loadCorsImage,
-  type CodexLayoutMode,
-  type PackedCodexSheet,
-} from '../game/codexPetImporter'
+  Video,
+  Mic,
+  Sparkles,
+  Building2,
+  Gamepad2,
+  UserCheck,
+  LogIn,
+  UserPlus,
+  LogOut,
+  User,
+} from 'lucide-react'
+import { AVATAR_STYLES, getAvatarPreviewDataUrl } from '../game/pixelArt'
 import { isCustomCodexAvatar } from '../game/avatarLoader'
+import { CharacterPicker } from './CharacterPicker'
+import {
+  readSavedProfile,
+  readSavedCustomPet,
+  saveLocalProfile,
+  saveLocalCustomPet,
+  registerMember,
+  loginMember,
+  updateMemberProfile,
+  logoutMember,
+  type MemberSession,
+  type CustomPetData,
+} from '../utils/memberApi'
 
 interface LobbyModalProps {
-  onJoin: (name: string, avatar: string) => void
+  memberSession: MemberSession | null
+  sessionNotice?: string | null
+  onMemberSessionChange: (session: MemberSession | null) => void
+  onJoin: (name: string, avatar: string, session: MemberSession | null) => void
 }
 
-const PROFILE_STORAGE_KEY = 'virtualoffice:profile'
-const CUSTOM_PET_STORAGE_KEY = 'virtualoffice:custom-pet'
+type AuthTab = 'login' | 'register' | 'guest'
 
-function readSavedProfile(): { name: string; avatar: string } {
-  if (typeof window === 'undefined') return { name: '', avatar: 'pet-kitten' }
-  try {
-    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY)
-    if (!raw) return { name: '', avatar: 'pet-kitten' }
-    const parsed = JSON.parse(raw) as { name?: string; avatar?: string }
-    const validAvatar =
-      AVATAR_STYLES.some((a) => a.id === parsed?.avatar) || isCustomCodexAvatar(parsed?.avatar)
-        ? parsed.avatar!
-        : 'pet-kitten'
-    return { name: parsed?.name || '', avatar: validAvatar }
-  } catch {
-    return { name: '', avatar: 'pet-kitten' }
+function resolveValidAvatar(avatar?: string | null): string {
+  if (!avatar) return 'pet-kitten'
+  if (AVATAR_STYLES.some((a) => a.id === avatar) || isCustomCodexAvatar(avatar)) {
+    return avatar
   }
+  return 'pet-kitten'
 }
 
-function readSavedCustomPet(): PackedCodexSheet | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(CUSTOM_PET_STORAGE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as PackedCodexSheet
-  } catch {
-    return null
-  }
-}
+export const LobbyModal = ({
+  memberSession,
+  sessionNotice,
+  onMemberSessionChange,
+  onJoin,
+}: LobbyModalProps) => {
+  const [authTab, setAuthTab] = useState<AuthTab>('login')
 
-export const LobbyModal = ({ onJoin }: LobbyModalProps) => {
-  const [name, setName] = useState(() => readSavedProfile().name)
-  const [selectedAvatar, setSelectedAvatar] = useState(() => readSavedProfile().avatar)
-  const [avatarFilter, setAvatarFilter] = useState<'all' | 'pet' | 'manga'>('all')
-  const [customPet, setCustomPet] = useState<PackedCodexSheet | null>(() => readSavedCustomPet())
-  const [showImporter, setShowImporter] = useState(false)
-  const [layoutMode, setLayoutMode] = useState<CodexLayoutMode>('auto')
-  const [petUrlInput, setPetUrlInput] = useState('')
-  const [importError, setImportError] = useState<string | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const lastImportedImgRef = useRef<{ img: HTMLImageElement; label: string } | null>(null)
-
-  const previews = useMemo(() => {
-    const map: Record<string, string> = {}
-    for (const av of AVATAR_STYLES) {
-      map[av.id] = getAvatarPreviewDataUrl(av.id)
-    }
-    return map
-  }, [])
-
-  const filteredAvatars = useMemo(
-    () =>
-      AVATAR_STYLES.filter((av) => {
-        const cat = av.category || 'manga'
-        return avatarFilter === 'all' || cat === avatarFilter
-      }),
-    [avatarFilter]
+  const [name, setName] = useState(() =>
+    memberSession?.member.displayName || readSavedProfile().name
+  )
+  const [selectedAvatar, setSelectedAvatar] = useState(() =>
+    resolveValidAvatar(memberSession?.member.avatar || readSavedProfile().avatar)
+  )
+  const [customPet, setCustomPet] = useState<CustomPetData | null>(
+    () => memberSession?.member.customPet ?? readSavedCustomPet()
   )
 
-  const saveCustomPet = (packed: PackedCodexSheet, closeImporter = true) => {
-    setCustomPet(packed)
-    setSelectedAvatar(packed.avatarToken)
-    setImportError(null)
-    if (closeImporter) setShowImporter(false)
+  const [username, setUsername] = useState(() => memberSession?.member.username || '')
+  const [password, setPassword] = useState('')
+  const [authError, setAuthError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleCustomPetChange = (pet: CustomPetData) => {
+    setCustomPet(pet)
+    saveLocalCustomPet(pet)
+  }
+
+  const getCurrentPreviewUrl = () => {
+    if (customPet && selectedAvatar === customPet.avatarToken && customPet.previewDataUrl) {
+      return customPet.previewDataUrl
+    }
+    return getAvatarPreviewDataUrl(selectedAvatar)
+  }
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setAuthError(null)
+    setIsSubmitting(true)
     try {
-      window.localStorage.setItem(CUSTOM_PET_STORAGE_KEY, JSON.stringify(packed))
-    } catch {
-      // Ignore storage quota error
+      const session = await loginMember({ username, password })
+      onMemberSessionChange(session)
+      setName(session.member.displayName)
+      const validAv = resolveValidAvatar(session.member.avatar)
+      setSelectedAvatar(validAv)
+      if (session.member.customPet) {
+        setCustomPet(session.member.customPet)
+        saveLocalCustomPet(session.member.customPet)
+      }
+      saveLocalProfile(session.member.displayName, validAv)
+      setPassword('')
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
-  const handleUploadCodexFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setAuthError(null)
+    setIsSubmitting(true)
     try {
-      const img = await loadImageFile(file)
-      const label = file.name.replace(/\.[^/.]+$/, '') || 'Custom Codex Pet'
-      lastImportedImgRef.current = { img, label }
-      saveCustomPet(packCodexSpritesheet(img, label, layoutMode))
-    } catch {
-      setImportError('ไม่สามารถอ่านไฟล์รูปได้ (รองรับ .webp / .png / .jpg)')
+      const finalName = name.trim() || username.trim() || 'Alex'
+      const session = await registerMember({
+        username,
+        password,
+        displayName: finalName,
+        avatar: selectedAvatar,
+        customPet: selectedAvatar.startsWith('codexdata:') ? customPet : customPet,
+      })
+      onMemberSessionChange(session)
+      saveLocalProfile(finalName, selectedAvatar)
+      setPassword('')
+      onJoin(finalName, selectedAvatar, session)
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'สมัครสมาชิกไม่สำเร็จ')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
-  const handleLoadCodexUrl = async () => {
-    const trimmed = petUrlInput.trim()
-    if (!trimmed) return
+  const handleEnterAsLoggedInMember = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!memberSession) return
+    setAuthError(null)
+    setIsSubmitting(true)
+    const finalName = name.trim() || memberSession.member.displayName || memberSession.member.username
+    let nextSession = memberSession
     try {
-      const img = await loadCorsImage(trimmed)
-      lastImportedImgRef.current = { img, label: 'Imported Codex Pet' }
-      saveCustomPet(packCodexSpritesheet(img, 'Imported Codex Pet', layoutMode))
-      setPetUrlInput('')
+      const updatedMember = await updateMemberProfile(memberSession.token, {
+        displayName: finalName,
+        avatar: selectedAvatar,
+        customPet,
+      })
+      nextSession = { token: memberSession.token, member: updatedMember }
+      onMemberSessionChange(nextSession)
     } catch {
-      // Fallback: save direct URL if browser allows direct image display or warn user
-      setImportError('เว็บต้นทางบล็อกการดึงข้ามโดเมน แนะนำดาวน์โหลดไฟล์ .webp/.png แล้วกด Upload แทนครับ')
+      // Keep local fallback even if network hiccups
+    } finally {
+      setIsSubmitting(false)
     }
+    saveLocalProfile(finalName, selectedAvatar)
+    onJoin(finalName, selectedAvatar, nextSession)
   }
 
-  const handleChangeLayoutMode = (mode: CodexLayoutMode) => {
-    setLayoutMode(mode)
-    if (lastImportedImgRef.current) {
-      const { img, label } = lastImportedImgRef.current
-      saveCustomPet(packCodexSpritesheet(img, label, mode), false)
-    }
-  }
-
-  const handleJoin = (e: React.FormEvent) => {
+  const handleGuestJoin = (e: React.FormEvent) => {
     e.preventDefault()
     const finalName = name.trim() || 'Alex'
-    try {
-      window.localStorage.setItem(
-        PROFILE_STORAGE_KEY,
-        JSON.stringify({ name: finalName, avatar: selectedAvatar })
-      )
-    } catch {
-      // Ignore storage quota errors
-    }
-    onJoin(finalName, selectedAvatar)
+    saveLocalProfile(finalName, selectedAvatar)
+    onJoin(finalName, selectedAvatar, null)
   }
 
+  const handleLogout = async () => {
+    const token = memberSession?.token
+    onMemberSessionChange(null)
+    setAuthError(null)
+    setAuthTab('login')
+    await logoutMember(token)
+  }
+
+  const currentAvatarInfo = AVATAR_STYLES.find((a) => a.id === selectedAvatar)
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
-      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-slate-900 border border-white/10 rounded-3xl shadow-2xl p-4 sm:p-8">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
-            <Building2 className="w-6 h-6" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+      <div className="w-full max-w-lg max-h-[94dvh] overflow-y-auto bg-slate-900 border border-white/10 rounded-3xl shadow-2xl p-5 sm:p-7 text-slate-100 my-auto">
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30 shrink-0">
+            <Building2 className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-              Virtual Office{' '}
-              <span className="text-xs bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full font-medium">
-                Gather Clone
-              </span>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Virtual Office HQ
             </h1>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Enter your name and pick a pixel character to join
+            <p className="text-xs sm:text-sm text-slate-400">
+              ระบบสมาชิก &amp; จดจำตัวละครอัตโนมัติพร้อมลุยงานกับทีม
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleJoin} className="space-y-6">
-          {/* Name Input */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Your Name
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Alex Chen"
-              className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+        {sessionNotice && !memberSession && (
+          <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs">
+            {sessionNotice}
           </div>
+        )}
 
-          {/* Avatar Selector (Manga Cast & Codex Pets) */}
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                Choose Character ({AVATAR_STYLES.length})
-              </label>
-              <div className="flex items-center gap-1">
-                {[
-                  { id: 'all' as const, label: `✨ All (${AVATAR_STYLES.length})` },
-                  {
-                    id: 'pet' as const,
-                    label: `🐾 Codex Pets (${AVATAR_STYLES.filter((a) => a.category === 'pet').length})`,
-                  },
-                  {
-                    id: 'manga' as const,
-                    label: `🎨 Manga (${AVATAR_STYLES.filter((a) => (a.category || 'manga') === 'manga').length})`,
-                  },
-                ].map((tab) => (
-                  <button
-                    type="button"
-                    key={tab.id}
-                    onClick={() => setAvatarFilter(tab.id)}
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition cursor-pointer ${
-                      avatarFilter === tab.id
-                        ? 'bg-indigo-600 text-white border-indigo-400'
-                        : 'bg-slate-800/80 text-slate-400 border-white/10 hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+        {/* Logged-in Member View */}
+        {memberSession ? (
+          <form onSubmit={handleEnterAsLoggedInMember} className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-600/20 to-emerald-600/15 border border-indigo-400/35 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
+                  <img
+                    src={getCurrentPreviewUrl()}
+                    alt={name || memberSession.member.username}
+                    className="w-10 h-11 object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="text-xs font-bold text-emerald-300 truncate">
+                      @{memberSession.member.username}
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-white truncate">
+                    {name || memberSession.member.displayName}
+                  </div>
+                  <div className="text-[11px] text-slate-300 truncate">
+                    ตัวละครที่จำไว้:{' '}
+                    <span className="text-indigo-200 font-semibold">
+                      {customPet && selectedAvatar === customPet.avatarToken
+                        ? customPet.name
+                        : currentAvatarInfo?.name || selectedAvatar}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
-              {customPet && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedAvatar(customPet.avatarToken)}
-                  className={`flex items-center gap-3 p-2.5 rounded-2xl border text-left transition-all cursor-pointer col-span-2 ${
-                    selectedAvatar === customPet.avatarToken
-                      ? 'bg-emerald-600/25 border-emerald-400 shadow-md shadow-emerald-600/15'
-                      : 'bg-slate-800/60 border-white/5 hover:bg-slate-800'
-                  }`}
-                >
-                  <div className="w-11 h-12 rounded-xl bg-slate-950/70 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                    <img
-                      src={customPet.previewDataUrl}
-                      alt={customPet.name}
-                      className="w-10 h-11 object-contain"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">{customPet.name}</div>
-                    <div className="text-[10px] text-emerald-300">
-                      ✨ Imported{customPet.detectedGrid ? ` (${customPet.detectedGrid})` : ''}
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              {filteredAvatars.map((av) => (
-                <button
-                  type="button"
-                  key={av.id}
-                  onClick={() => setSelectedAvatar(av.id)}
-                  className={`flex items-center gap-3 p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                    selectedAvatar === av.id
-                      ? 'bg-indigo-600/25 border-indigo-400 shadow-md shadow-indigo-600/15'
-                      : 'bg-slate-800/60 border-white/5 hover:bg-slate-800'
-                  }`}
-                >
-                  <div className="w-11 h-12 rounded-xl bg-slate-950/70 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                    {previews[av.id] ? (
-                      <img
-                        src={previews[av.id]}
-                        alt={av.name}
-                        className="w-9 h-11 object-contain"
-                      />
-                    ) : (
-                      <span className="text-xs font-bold text-white">{av.name[0]}</span>
-                    )}
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-white">{av.name}</div>
-                    <div className="text-[10px] text-slate-400">{av.role}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* CodexPets.app Spritesheet Importer */}
-            <div className="mt-2">
               <button
                 type="button"
-                onClick={() => setShowImporter((v) => !v)}
-                className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1.5 cursor-pointer"
+                onClick={handleLogout}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-white/10 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                title="ออกจากระบบ / สลับบัญชี"
               >
-                <Upload className="w-3.5 h-3.5" />
-                {showImporter
-                  ? 'ซ่อนตัวนำเข้าจาก codexpets.app'
-                  : 'นำเข้าตัวละครจากเว็บ codexpets.app (Spritesheet .webp/.png)'}
+                <LogOut className="w-3.5 h-3.5 text-rose-400" />
+                <span>สลับบัญชี</span>
               </button>
+            </div>
 
-              {showImporter && (
-                <div className="mt-2 p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/25 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      Upload Spritesheet
-                    </button>
-                    <span className="text-[10px] text-slate-400 leading-tight">
-                      รองรับไฟล์ <code className="text-amber-200">spritesheet.webp / .png</code> ที่โหลดจาก codexpets.app
-                    </span>
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept="image/webp,image/png,image/jpeg,image/gif"
-                      onChange={handleUploadCodexFile}
-                      className="hidden"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] text-slate-400 mr-1">Layout:</span>
-                    {(
-                      [
-                        { id: 'auto', label: 'Auto' },
-                        { id: 'codex8x9', label: 'Codex 8×9' },
-                        { id: 'codex8x11', label: 'Codex 8×11' },
-                        { id: 'single', label: 'ภาพเดี่ยว 1×1' },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => handleChangeLayoutMode(m.id)}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer transition-colors ${
-                          layoutMode === m.id
-                            ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
-                            : 'bg-slate-900 text-slate-400 border-white/10 hover:text-slate-200'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                Display Name (ชื่อในออฟฟิศ)
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Alex Chen"
+                className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <CharacterPicker
+              selectedAvatar={selectedAvatar}
+              onSelectAvatar={setSelectedAvatar}
+              customPet={customPet}
+              onChangeCustomPet={handleCustomPetChange}
+              maxHeightClass="max-h-44"
+            />
+
+            {authError && (
+              <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60 text-white font-semibold rounded-2xl shadow-lg shadow-indigo-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+            >
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              {isSubmitting ? 'กำลังบันทึกและเข้าห้อง...' : 'Enter Office Space (จำตัวละครนี้)'}
+            </button>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            {/* Auth Mode Switcher */}
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-950/80 border border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('login')
+                  setAuthError(null)
+                }}
+                className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  authTab === 'login'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>เข้าสู่ระบบ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('register')
+                  setAuthError(null)
+                }}
+                className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  authTab === 'register'
+                    ? 'bg-emerald-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>สมัครสมาชิก</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('guest')
+                  setAuthError(null)
+                }}
+                className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  authTab === 'guest'
+                    ? 'bg-slate-700 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Guest</span>
+              </button>
+            </div>
+
+            {authTab === 'login' && (
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Username (ชื่อบัญชี)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="เช่น alex.dev (a-z, 0-9, . _ -)"
+                    className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Password / PIN (4+ ตัวอักษร)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••"
+                    className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {authError && (
+                  <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60 text-white font-semibold rounded-2xl shadow-lg shadow-indigo-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+                >
+                  <LogIn className="w-4 h-4" />
+                  {isSubmitting ? 'กำลังตรวจสอบบัญชี...' : 'เข้าสู่ระบบและโหลดตัวละครที่จำไว้'}
+                </button>
+
+                <p className="text-[11px] text-slate-400 text-center">
+                  ยังไม่มีบัญชี?{' '}
+                  <button
+                    type="button"
+                    onClick={() => setAuthTab('register')}
+                    className="text-emerald-400 hover:text-emerald-300 font-semibold cursor-pointer"
+                  >
+                    สมัครสมาชิกเพื่อบันทึกตัวละครไว้ใช้ทุกเครื่อง
+                  </button>
+                </p>
+              </form>
+            )}
+
+            {authTab === 'register' && (
+              <form onSubmit={handleRegisterSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                      Username
+                    </label>
                     <input
                       type="text"
-                      value={petUrlInput}
-                      onChange={(e) => setPetUrlInput(e.target.value)}
-                      placeholder="หรือวาง URL รูป spritesheet..."
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                      required
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="เช่น siri01"
+                      className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
-                    <button
-                      type="button"
-                      onClick={handleLoadCodexUrl}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
-                    >
-                      <Link2 className="w-3 h-3" />
-                      Load
-                    </button>
                   </div>
-                  {importError && <p className="text-[10px] text-rose-400">{importError}</p>}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                      Password / PIN
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={4}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="อย่างน้อย 4 ตัว"
+                      className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* Feature highlights */}
-          <div className="p-3 bg-slate-950/60 rounded-xl border border-white/5 space-y-1.5 text-[11px] text-slate-400">
-            <div className="flex items-center gap-2 text-slate-300">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Animated pixel avatars &amp; emotes (Keys 1-4)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Mic className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Proximity Video &amp; Soundproof Meeting Rooms</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Gamepad2 className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Interactive Office Mini-Games (Snake &amp; Live XO)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Video className="w-3.5 h-3.5 text-sky-400" />
-              <span>Walk near arcade or game table &amp; press E</span>
-            </div>
-          </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Display Name (ชื่อที่แสดงในออฟฟิศ)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Alex Chen"
+                    className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
 
-          {/* Join Button */}
-          <button
-            type="submit"
-            className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold rounded-2xl shadow-lg shadow-indigo-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
-          >
-            Enter Office Space
-          </button>
-        </form>
+                <CharacterPicker
+                  selectedAvatar={selectedAvatar}
+                  onSelectAvatar={setSelectedAvatar}
+                  customPet={customPet}
+                  onChangeCustomPet={handleCustomPetChange}
+                  maxHeightClass="max-h-40"
+                />
+
+                {authError && (
+                  <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white font-semibold rounded-2xl shadow-lg shadow-emerald-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  {isSubmitting ? 'กำลังสร้างบัญชี...' : 'สมัครสมาชิก & บันทึกตัวละครเข้าออฟฟิศ'}
+                </button>
+              </form>
+            )}
+
+            {authTab === 'guest' && (
+              <form onSubmit={handleGuestJoin} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Your Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Alex Chen"
+                    className="w-full bg-slate-800/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <CharacterPicker
+                  selectedAvatar={selectedAvatar}
+                  onSelectAvatar={setSelectedAvatar}
+                  customPet={customPet}
+                  onChangeCustomPet={handleCustomPetChange}
+                  maxHeightClass="max-h-44"
+                />
+
+                <button
+                  type="submit"
+                  className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold rounded-2xl shadow-lg shadow-indigo-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+                >
+                  Enter Office Space (Guest)
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* Feature highlights */}
+        <div className="mt-4 p-3 bg-slate-950/60 rounded-xl border border-white/5 space-y-1.5 text-[11px] text-slate-400">
+          <div className="flex items-center gap-2 text-slate-300">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <span>Member บันทึกชื่อ + ตัวละคร + Codex Pet ไว้ใช้ข้ามเครื่องได้</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Mic className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Proximity Video, BGM Custom &amp; Soundproof Meeting Rooms</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Gamepad2 className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Go-Kart Racing (K), Dance (Z), Star Rush &amp; Office Arcade</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Video className="w-3.5 h-3.5 text-sky-400" />
+            <span>เปลี่ยนตัวละครหรือสลับบัญชีได้ตลอดเวลาจากแถบด้านล่าง</span>
+          </div>
+        </div>
       </div>
     </div>
   )

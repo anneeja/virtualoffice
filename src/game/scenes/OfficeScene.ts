@@ -1634,6 +1634,15 @@ export class OfficeScene extends Phaser.Scene {
 
   private updateRemotePlayerVisuals(rp: RemotePlayer, data: any) {
     rp.nameText.setText(data.name || 'Co-worker')
+    const nextRequestedAvatar = data.avatar || rp.requestedAvatarId
+    if (nextRequestedAvatar && nextRequestedAvatar !== rp.requestedAvatarId) {
+      rp.requestedAvatarId = nextRequestedAvatar
+      rp.avatarKey = ensureAvatarLoaded(this, nextRequestedAvatar)
+      const baseScale = rp.avatarKey.startsWith('codex_') ? 0.32 : 0.54
+      rp.sprite.setScale(baseScale)
+      rp.isPlayingAnim = ''
+      rp.sprite.play(`${rp.avatarKey}-idle-${rp.direction}`)
+    }
     rp.whisperRing.setVisible(Boolean(data.whisperId))
     if (typeof data.inKart === 'boolean') {
       rp.inKart = data.inKart
