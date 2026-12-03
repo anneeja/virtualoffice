@@ -20,7 +20,7 @@ interface ZoneDef {
 interface InteractiveStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart'
+  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart' | 'cinema'
   x: number
   y: number
   radius: number
@@ -221,6 +221,7 @@ export class OfficeScene extends Phaser.Scene {
       { name: 'Open Workspace', rect: new Phaser.Geom.Rectangle(60, 420, 900, 420), color: 0x8b5cf6 },
       { name: 'Lobby', rect: new Phaser.Geom.Rectangle(1000, 460, 340, 380), color: 0x64748b },
       { name: 'Karaoke Room', rect: new Phaser.Geom.Rectangle(1390, 60, 340, 460), color: 0xec4899 },
+      { name: 'Cinema Room', rect: new Phaser.Geom.Rectangle(1390, 550, 340, 290), color: 0xf43f5e },
     ]
 
     for (const zone of this.zones) {
@@ -245,6 +246,12 @@ export class OfficeScene extends Phaser.Scene {
       } else if (zone.name.includes('Karaoke')) {
         this.add
           .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-karaoke')
+          .setOrigin(0, 0)
+          .setTileScale(0.5, 0.5)
+          .setDepth(1)
+      } else if (zone.name.includes('Cinema')) {
+        this.add
+          .tileSprite(zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height, 'tile-cinema')
           .setOrigin(0, 0)
           .setTileScale(0.5, 0.5)
           .setDepth(1)
@@ -504,6 +511,13 @@ export class OfficeScene extends Phaser.Scene {
     for (let x = 1390; x <= 1730; x += 32) {
       this.createObstacle(x + 16, 520, 'tile-glass')
     }
+
+    // Soundproof Glass Partition for Cinema Room (x=1374, y=550..840) with doorway opening
+    for (let y = 550; y <= 840; y += 32) {
+      if (y < 655 || y > 745) {
+        this.createObstacle(1374, y + 16, 'tile-glass')
+      }
+    }
   }
 
   private furnishBoardroom() {
@@ -677,6 +691,30 @@ export class OfficeScene extends Phaser.Scene {
       y: 785,
       radius: 68,
     })
+
+    // 5. Cinema Theater Screen, Popcorn Bar & VIP Sofas
+    const cinemaX = 1560
+    const cinemaY = 602
+    const cinemaSprite = this.physics.add.staticSprite(cinemaX, cinemaY, 'furniture-cinema-screen-0')
+    cinemaSprite.setScale(0.5)
+    cinemaSprite.setDepth(100 + Math.round(cinemaY / 10))
+    cinemaSprite.play('cinema-glow')
+    cinemaSprite.refreshBody()
+    this.obstacles.add(cinemaSprite)
+
+    this.createObstacle(1696, 602, 'furniture-popcorn-cart')
+    this.createObstacle(1560, 718, 'furniture-sofa')
+    this.createObstacle(1430, 602, 'furniture-lamp')
+    this.createObstacle(1696, 718, 'furniture-lamp')
+
+    this.registerStation({
+      id: 'cinema-screen',
+      label: 'Cinema (Netflix / HBO / Prime / Viu / iQIYI)',
+      gameType: 'cinema',
+      x: cinemaX,
+      y: cinemaY + 50,
+      radius: 105,
+    })
   }
 
   private createCoffeeSteam(x: number, y: number) {
@@ -709,7 +747,8 @@ export class OfficeScene extends Phaser.Scene {
       repeat: -1,
     })
 
-    const labelPrefix = def.gameType === 'karaoke' ? '🎤 [E]' : '🎮 [E]'
+    const labelPrefix =
+      def.gameType === 'karaoke' ? '🎤 [E]' : def.gameType === 'cinema' ? '🎬 [E]' : '🎮 [E]'
     const promptText = this.add
       .text(def.x, def.y - 42, `${labelPrefix} ${def.label}`, {
         fontFamily: 'system-ui, sans-serif',

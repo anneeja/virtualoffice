@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import Peer from 'peerjs'
 import type { MediaConnection } from 'peerjs'
 import type { Player } from './useMultiplayer'
+import { EventBus } from '../game/EventBus'
 
 export interface PeerStreamData {
   peerId: string
@@ -272,9 +273,15 @@ export const useWebRTC = (isJoined: boolean) => {
         const dist = Math.sqrt(dx * dx + dy * dy)
 
         const isLocalInPrivateRoom =
-          localZone?.includes('Boardroom') || localZone?.includes('Quiet') || localZone?.includes('Karaoke')
+          localZone?.includes('Boardroom') ||
+          localZone?.includes('Quiet') ||
+          localZone?.includes('Karaoke') ||
+          localZone?.includes('Cinema')
         const isRemoteInPrivateRoom =
-          pZone?.includes('Boardroom') || pZone?.includes('Quiet') || pZone?.includes('Karaoke')
+          pZone?.includes('Boardroom') ||
+          pZone?.includes('Quiet') ||
+          pZone?.includes('Karaoke') ||
+          pZone?.includes('Cinema')
 
         let targetVolume = 0
         let isSameZone = false
@@ -391,56 +398,102 @@ export const useWebRTC = (isJoined: boolean) => {
     })
   }, [localStream])
 
+  const camStreamRef = useRef<MediaStream | null>(null)
+  const screenStreamRef = useRef<MediaStream | null>(null)
+  const localStreamRef = useRef<MediaStream | null>(localStream)
+
+  useEffect(() => {
+    localStreamRef.current = localStream
+  }, [localStream])
+
+  const replaceCallTracks = (stream: MediaStream) => {
+    const videoTrack = stream.getVideoTracks()[0]
+    const audioTrack = stream.getAudioTracks()[0]
+    callsRef.current.forEach((call) => {
+      const senders = (call as any).peerConnection?.getSenders?.() || []
+      if (videoTrack) {
+        const videoSender = senders.find((s: any) => s.track?.kind === 'video')
+        videoSender?.replaceTrack(videoTrack)
+      }
+      if (audioTrack) {
+        const audioSender = senders.find((s: any) => s.track?.kind === 'audio')
+        audioSender?.replaceTrack(audioTrack)
+      }
+    })
+  }
+
+  const stopScreenShare = useCallback(async () => {
+    screenStreamRef.current?.getTracks().forEach((t) => {
+      try {
+        t.onended = null
+        t.stop()
+      } catch {
+        // Ignore stop error
+      }
+    })
+    screenStreamRef.current = null
+
+    let restored = camStreamRef.current
+    if (!restored || restored.getVideoTracks().every((t) => t.readyState === 'ended')) {
+      try {
+        restored = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+        restored.getAudioTracks().forEach((t) => {
+          t.enabled = !isMutedRef.current
+        })
+        restored.getVideoTracks().forEach((t) => {
+          t.enabled = !isVideoOffRef.current
+        })
+      } catch (err) {
+        console.warn('Failed to revert camera', err)
+        restored = null
+      }
+    }
+
+    if (restored) {
+      replaceCallTracks(restored)
+      setLocalStream(restored)
+    }
+    camStreamRef.current = null
+    setIsScreenSharing(false)
+    EventBus.emit('local-screen-share-ended')
+  }, [])
+
+  const startScreenShare = useCallback(async (): Promise<boolean> => {
+    try {
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: true,
+      })
+      if (!camStreamRef.current && localStreamRef.current && localStreamRef.current !== screenStreamRef.current) {
+        camStreamRef.current = localStreamRef.current
+      }
+      screenStreamRef.current = screenStream
+      replaceCallTracks(screenStream)
+
+      const screenTrack = screenStream.getVideoTracks()[0]
+      if (screenTrack) {
+        screenTrack.onended = () => {
+          stopScreenShare()
+        }
+      }
+
+      setLocalStream(screenStream)
+      setIsScreenSharing(true)
+      return true
+    } catch (err) {
+      console.warn('Screen share canceled or failed', err)
+      return false
+    }
+  }, [stopScreenShare])
+
   // Screen Sharing
   const toggleScreenShare = useCallback(async () => {
     if (isScreenSharing) {
-      // Revert to camera
-      try {
-        const camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-        camStream.getAudioTracks().forEach((t) => {
-          t.enabled = !isMutedRef.current
-        })
-        camStream.getVideoTracks().forEach((t) => {
-          t.enabled = !isVideoOffRef.current
-        })
-        const videoTrack = camStream.getVideoTracks()[0]
-
-        // Replace track on all active peer connections
-        callsRef.current.forEach((call) => {
-          const sender = (call as any).peerConnection?.getSenders()?.find((s: any) => s.track?.kind === 'video')
-          if (sender) {
-            sender.replaceTrack(videoTrack)
-          }
-        })
-
-        setLocalStream(camStream)
-        setIsScreenSharing(false)
-      } catch (err) {
-        console.warn('Failed to revert camera', err)
-      }
+      await stopScreenShare()
     } else {
-      // Start screen sharing
-      try {
-        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true })
-        const screenTrack = screenStream.getVideoTracks()[0]
-
-        callsRef.current.forEach((call) => {
-          const sender = (call as any).peerConnection?.getSenders()?.find((s: any) => s.track?.kind === 'video')
-          if (sender) {
-            sender.replaceTrack(screenTrack)
-          }
-        })
-
-        screenTrack.onended = () => {
-          toggleScreenShare()
-        }
-
-        setIsScreenSharing(true)
-      } catch (err) {
-        console.warn('Screen share canceled or failed', err)
-      }
+      await startScreenShare()
     }
-  }, [isScreenSharing])
+  }, [isScreenSharing, startScreenShare, stopScreenShare])
 
   return {
     peerId,
@@ -452,6 +505,8 @@ export const useWebRTC = (isJoined: boolean) => {
     toggleMute,
     toggleVideo,
     toggleScreenShare,
+    startScreenShare,
+    stopScreenShare,
     updateProximityAudio,
   }
 }

@@ -258,6 +258,26 @@ export class BootScene extends Phaser.Scene {
       ctx.lineWidth = 1.5
       ctx.strokeRect(0.5, 0.5, 63, 63)
     })
+
+    // Cinema Velvet Carpet Floor (64x64 @2x)
+    this.makeCanvas('tile-cinema', 64, 64, (ctx) => {
+      ctx.fillStyle = '#190b18'
+      ctx.fillRect(0, 0, 64, 64)
+      ctx.fillStyle = '#261024'
+      ctx.fillRect(0, 0, 32, 32)
+      ctx.fillRect(32, 32, 32, 32)
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.14)'
+      ctx.beginPath()
+      ctx.moveTo(32, 8)
+      ctx.lineTo(54, 32)
+      ctx.lineTo(32, 56)
+      ctx.lineTo(10, 32)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.18)'
+      ctx.lineWidth = 1.2
+      ctx.strokeRect(1, 1, 62, 62)
+    })
   }
 
   private drawDeskBase(ctx: CanvasRenderingContext2D, style: DeskColorStyle) {
@@ -796,6 +816,80 @@ export class BootScene extends Phaser.Scene {
       ctx.strokeStyle = '#f472b6'
       ctx.lineWidth = 1.8
       ctx.stroke()
+    })
+
+    // Anime Cinema Screen & Velvet Curtains (260x132 @2x -> 130x66)
+    for (let f = 0; f < 2; f++) {
+      this.makeCanvas(`furniture-cinema-screen-${f}`, 260, 132, (ctx) => {
+        this.rr(ctx, 8, 92, 244, 34, 10, 'rgba(15, 23, 42, 0.35)')
+        // Stage / Speaker ledge
+        const ledgeGrad = ctx.createLinearGradient(0, 82, 0, 122)
+        ledgeGrad.addColorStop(0, '#3b0764')
+        ledgeGrad.addColorStop(1, '#1e1b4b')
+        this.rr(ctx, 12, 82, 236, 38, 8, ledgeGrad, '#fbbf24', 2)
+
+        // Outer Cinema Frame & Red Velvet Side Curtains
+        this.rr(ctx, 18, 6, 224, 86, 10, '#090d16', '#f43f5e', 2.5)
+        this.rr(ctx, 20, 8, 16, 82, 5, '#be123c', '#881337', 1.5)
+        this.rr(ctx, 224, 8, 16, 82, 5, '#be123c', '#881337', 1.5)
+
+        // Glowing Widescreen Projection Display
+        const scrGrad = ctx.createLinearGradient(38, 12, 222, 84)
+        scrGrad.addColorStop(0, f === 0 ? '#1e1b4b' : '#311042')
+        scrGrad.addColorStop(0.5, '#0f172a')
+        scrGrad.addColorStop(1, f === 0 ? '#4c0519' : '#1e293b')
+        this.rr(ctx, 40, 12, 180, 74, 5, scrGrad, '#38bdf8', 1.5)
+
+        // Play emblem & subtle starry film scene
+        ctx.fillStyle = f === 0 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(251, 191, 36, 0.9)'
+        ctx.beginPath()
+        ctx.arc(130, 48, 16, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.moveTo(125, 40)
+        ctx.lineTo(140, 48)
+        ctx.lineTo(125, 56)
+        ctx.closePath()
+        ctx.fill()
+
+        // Floor projector spotlight glow
+        const beam = ctx.createRadialGradient(130, 104, 6, 130, 104, 64)
+        beam.addColorStop(0, f === 0 ? 'rgba(244, 63, 94, 0.35)' : 'rgba(251, 191, 36, 0.32)')
+        beam.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = beam
+        ctx.fillRect(46, 84, 168, 38)
+      })
+    }
+
+    // Cinema Popcorn & Drinks Counter (76x84 @2x -> 38x42)
+    this.makeCanvas('furniture-popcorn-cart', 76, 84, (ctx) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'
+      ctx.beginPath()
+      ctx.ellipse(38, 74, 24, 7, 0, 0, Math.PI * 2)
+      ctx.fill()
+      // Red striped cart base
+      this.rr(ctx, 14, 42, 48, 32, 6, '#e11d48', '#1e293b', 2)
+      this.rr(ctx, 22, 44, 8, 28, 2, '#f8fafc')
+      this.rr(ctx, 46, 44, 8, 28, 2, '#f8fafc')
+      // Glass popcorn case
+      this.rr(ctx, 16, 14, 44, 30, 5, '#fef9c3', '#f59e0b', 2)
+      // Golden popcorn kernels inside
+      const dots = [
+        [26, 36], [34, 34], [42, 37], [50, 35],
+        [30, 29], [38, 28], [46, 30], [34, 23],
+      ]
+      for (const [px, py] of dots) {
+        ctx.beginPath()
+        ctx.arc(px, py, 4, 0, Math.PI * 2)
+        ctx.fillStyle = '#fde047'
+        ctx.fill()
+        ctx.strokeStyle = '#ca8a04'
+        ctx.lineWidth = 1
+        ctx.stroke()
+      }
+      // Roof canopy
+      this.rr(ctx, 12, 8, 52, 9, 4, '#fbbf24', '#1e293b', 1.8)
     })
 
     // 1. Anime Christmas Tree (2 twinkling frames @2x)
@@ -1617,6 +1711,17 @@ export class BootScene extends Phaser.Scene {
         frames: [
           { key: 'furniture-karaoke-stage-0', duration: 450 },
           { key: 'furniture-karaoke-stage-1', duration: 450 },
+        ],
+        repeat: -1,
+      })
+    }
+
+    if (!this.anims.exists('cinema-glow')) {
+      this.anims.create({
+        key: 'cinema-glow',
+        frames: [
+          { key: 'furniture-cinema-screen-0', duration: 600 },
+          { key: 'furniture-cinema-screen-1', duration: 600 },
         ],
         repeat: -1,
       })

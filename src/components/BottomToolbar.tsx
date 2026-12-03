@@ -15,6 +15,7 @@ import {
   VolumeX,
   SlidersHorizontal,
   UserCog,
+  Clapperboard,
 } from 'lucide-react'
 
 interface BottomToolbarProps {
@@ -29,6 +30,8 @@ interface BottomToolbarProps {
   isDecorateOpen: boolean
   isKaraokeOpen: boolean
   isKaraokePlaying?: boolean
+  isCinemaOpen?: boolean
+  isCinemaPlaying?: boolean
   isDancing?: boolean
   isBgmEnabled?: boolean
   isBgmOpen?: boolean
@@ -42,6 +45,7 @@ interface BottomToolbarProps {
   onToggleArcade: () => void
   onToggleDecorate: () => void
   onToggleKaraoke: () => void
+  onToggleCinema?: () => void
   onToggleParticipants: () => void
   onSendEmote: (emoji: string) => void
   onToggleDance?: () => void
@@ -69,6 +73,8 @@ export const BottomToolbar = ({
   isDecorateOpen,
   isKaraokeOpen,
   isKaraokePlaying = false,
+  isCinemaOpen = false,
+  isCinemaPlaying = false,
   isDancing = false,
   isBgmEnabled = true,
   isBgmOpen = false,
@@ -82,6 +88,7 @@ export const BottomToolbar = ({
   onToggleArcade,
   onToggleDecorate,
   onToggleKaraoke,
+  onToggleCinema,
   onToggleParticipants,
   onSendEmote,
   onToggleDance,
@@ -244,6 +251,25 @@ export const BottomToolbar = ({
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400" />
         )}
       </button>
+
+      {/* Cinema Room Button */}
+      {onToggleCinema && (
+        <button
+          onClick={onToggleCinema}
+          className={`relative flex items-center gap-1.5 px-3 h-10 sm:h-11 rounded-xl transition-all duration-200 cursor-pointer shrink-0 text-xs font-semibold ${
+            isCinemaOpen
+              ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
+              : 'bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-500/30'
+          }`}
+          title="Cinema Room (Netflix / HBO / Prime / Viu / iQIYI)"
+        >
+          <Clapperboard className="w-4 h-4" />
+          <span className="hidden md:inline">Cinema</span>
+          {isCinemaPlaying && (
+            <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse shadow-sm shadow-rose-400" />
+          )}
+        </button>
+      )}
 
       {/* Mini-Games Arcade Button */}
       <button

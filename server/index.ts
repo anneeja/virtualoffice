@@ -144,6 +144,28 @@ export interface KaraokeState {
   serverNow?: number
 }
 
+export type CinemaProvider = 'netflix' | 'hbo' | 'prime' | 'viu' | 'iqiyi' | 'youtube' | 'direct'
+
+export interface CinemaMovie {
+  id: string
+  title: string
+  provider: CinemaProvider
+  url: string
+  embedUrl?: string
+  addedBy: string
+  isPlaying: boolean
+  positionSec: number
+  updatedAt: number
+}
+
+export interface CinemaState {
+  currentMovie: CinemaMovie | null
+  queue: CinemaMovie[]
+  hostSocketId: string | null
+  hostName: string | null
+  serverNow?: number
+}
+
 export interface MapStar {
   id: string
   x: number
@@ -184,6 +206,7 @@ const placedFurniture: Record<string, PlacedFurnitureItem[]> = {}
 const deskCustomizations: Record<string, Record<string, DeskCustomization>> = {}
 const whisperGroups: Record<string, Record<string, string[]>> = {}
 const karaokeStates: Record<string, KaraokeState> = {}
+const cinemaStates: Record<string, CinemaState> = {}
 const mapGameStates: Record<string, MapGameState> = {}
 const mapGameTimers: Record<string, { endTimer?: NodeJS.Timeout; resetTimer?: NodeJS.Timeout }> = {}
 const roomHasSavedState: Record<string, boolean> = {}
@@ -973,6 +996,14 @@ io.on('connection', (socket) => {
     if (!deskCustomizations[roomId]) deskCustomizations[roomId] = {}
     if (!whisperGroups[roomId]) whisperGroups[roomId] = {}
     if (!karaokeStates[roomId]) karaokeStates[roomId] = { currentTrack: null, queue: [] }
+    if (!cinemaStates[roomId]) {
+      cinemaStates[roomId] = {
+        currentMovie: null,
+        queue: [],
+        hostSocketId: null,
+        hostName: null,
+      }
+    }
     if (!mapGameStates[roomId]) mapGameStates[roomId] = createInitialMapGameState()
 
     // If server booted fresh (e.g. Render deploy) and has no saved state yet, restore from joining client's snapshot
@@ -1048,6 +1079,7 @@ io.on('connection', (socket) => {
       socket.to(roomId).emit('desks-sync', deskCustomizations[roomId])
     }
     socket.emit('karaoke-state', { ...karaokeStates[roomId], serverNow: Date.now() })
+    socket.emit('cinema-state', { ...cinemaStates[roomId], serverNow: Date.now() })
     if (mapGameStates[roomId].phase === 'playing') {
       mapGameStates[roomId].scores[socket.id] = {
         id: newPlayer.id,
@@ -1606,6 +1638,162 @@ io.on('connection', (socket) => {
     emitKaraokeState(currentRoom)
   })
 
+  // Cinema Watch Party (Netflix, HBO/Max, Prime Video, Viu, iQIYI, YouTube, Direct) & Screen Share Host
+  const VALID_CINEMA_PROVIDERS = ['netflix', 'hbo', 'prime', 'viu', 'iqiyi', 'youtube', 'direct'] as const
+  const getLivePositionSec = (movie: CinemaMovie, now: number) => {
+    if (!movie.isPlaying) return Math.max(0, movie.positionSec)
+    const elapsedSec = Math.max(0, (now - movie.updatedAt) / 1000)
+    return Math.max(0, movie.positionSec + elapsedSec)
+  }
+
+  const emitCinemaState = (targetRoom: string, targetSocket?: typeof socket) => {
+    const cState = cinemaStates[targetRoom] || {
+      currentMovie: null,
+      queue: [],
+      hostSocketId: null,
+      hostName: null,
+    }
+    const payload: CinemaState = {
+      currentMovie: cState.currentMovie,
+      queue: cState.queue,
+      hostSocketId: cState.hostSocketId,
+      hostName: cState.hostName,
+      serverNow: Date.now(),
+    }
+    if (targetSocket) {
+      targetSocket.emit('cinema-state', payload)
+    } else {
+      io.to(targetRoom).emit('cinema-state', payload)
+    }
+  }
+
+  socket.on('cinema-request-state', () => {
+    emitCinemaState(currentRoom, socket)
+  })
+
+  socket.on(
+    'cinema-play-now',
+    (data: { title: string; provider: CinemaProvider; url: string; embedUrl?: string }) => {
+      const player = rooms[currentRoom]?.[socket.id]
+      const cState = cinemaStates[currentRoom]
+      if (!player || !cState || !data?.url || !VALID_CINEMA_PROVIDERS.includes(data.provider)) return
+
+      const now = Date.now()
+      cState.currentMovie = {
+        id: `mov_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        title: (data.title || 'Movie Watch Party').trim().slice(0, 80),
+        provider: data.provider,
+        url: data.url.slice(0, 800),
+        embedUrl: data.embedUrl ? data.embedUrl.slice(0, 800) : undefined,
+        addedBy: player.name,
+        isPlaying: true,
+        positionSec: 0,
+        updatedAt: now,
+      }
+      emitCinemaState(currentRoom)
+    }
+  )
+
+  socket.on(
+    'cinema-add-queue',
+    (data: { title: string; provider: CinemaProvider; url: string; embedUrl?: string }) => {
+      const player = rooms[currentRoom]?.[socket.id]
+      const cState = cinemaStates[currentRoom]
+      if (!player || !cState || !data?.url || !VALID_CINEMA_PROVIDERS.includes(data.provider)) return
+
+      const now = Date.now()
+      const movie: CinemaMovie = {
+        id: `mov_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        title: (data.title || 'Movie Watch Party').trim().slice(0, 80),
+        provider: data.provider,
+        url: data.url.slice(0, 800),
+        embedUrl: data.embedUrl ? data.embedUrl.slice(0, 800) : undefined,
+        addedBy: player.name,
+        isPlaying: true,
+        positionSec: 0,
+        updatedAt: now,
+      }
+
+      if (!cState.currentMovie) {
+        cState.currentMovie = movie
+      } else if (cState.queue.length < 25) {
+        cState.queue.push(movie)
+      }
+      emitCinemaState(currentRoom)
+    }
+  )
+
+  socket.on('cinema-next', () => {
+    const cState = cinemaStates[currentRoom]
+    if (!cState) return
+    const nextMovie = cState.queue.shift() || null
+    if (nextMovie) {
+      nextMovie.isPlaying = true
+      nextMovie.positionSec = 0
+      nextMovie.updatedAt = Date.now()
+    }
+    cState.currentMovie = nextMovie
+    emitCinemaState(currentRoom)
+  })
+
+  socket.on('cinema-remove-queue', (movieId: string) => {
+    const cState = cinemaStates[currentRoom]
+    if (!cState) return
+    cState.queue = cState.queue.filter((m) => m.id !== movieId)
+    emitCinemaState(currentRoom)
+  })
+
+  socket.on(
+    'cinema-control',
+    (data: { action: 'play' | 'pause' | 'seek' | 'restart'; positionSec?: number }) => {
+      const cState = cinemaStates[currentRoom]
+      if (!cState?.currentMovie) return
+      const now = Date.now()
+      const cur = cState.currentMovie
+
+      if (data.action === 'play') {
+        cur.positionSec =
+          typeof data.positionSec === 'number' ? Math.max(0, data.positionSec) : getLivePositionSec(cur, now)
+        cur.isPlaying = true
+        cur.updatedAt = now
+      } else if (data.action === 'pause') {
+        cur.positionSec =
+          typeof data.positionSec === 'number' ? Math.max(0, data.positionSec) : getLivePositionSec(cur, now)
+        cur.isPlaying = false
+        cur.updatedAt = now
+      } else if (data.action === 'seek') {
+        cur.positionSec = Math.max(0, Number(data.positionSec) || 0)
+        cur.updatedAt = now
+      } else if (data.action === 'restart') {
+        cur.positionSec = 0
+        cur.isPlaying = true
+        cur.updatedAt = now
+      }
+      emitCinemaState(currentRoom)
+    }
+  )
+
+  socket.on('cinema-host-screen', (active: boolean) => {
+    const player = rooms[currentRoom]?.[socket.id]
+    const cState = cinemaStates[currentRoom]
+    if (!player || !cState) return
+    if (active) {
+      cState.hostSocketId = socket.id
+      cState.hostName = player.name
+    } else if (cState.hostSocketId === socket.id) {
+      cState.hostSocketId = null
+      cState.hostName = null
+    }
+    emitCinemaState(currentRoom)
+  })
+
+  socket.on('cinema-stop', () => {
+    const cState = cinemaStates[currentRoom]
+    if (!cState) return
+    cState.currentMovie = null
+    emitCinemaState(currentRoom)
+  })
+
   // Update Peer ID once WebRTC initializes
   socket.on('update-peer-id', (peerId: string) => {
     if (rooms[currentRoom] && rooms[currentRoom][socket.id]) {
@@ -1620,7 +1808,15 @@ io.on('connection', (socket) => {
       const player = rooms[currentRoom][socket.id]
       if (data.isMuted !== undefined) player.isMuted = data.isMuted
       if (data.isVideoOff !== undefined) player.isVideoOff = data.isVideoOff
-      if (data.isScreenSharing !== undefined) player.isScreenSharing = data.isScreenSharing
+      if (data.isScreenSharing !== undefined) {
+        player.isScreenSharing = data.isScreenSharing
+        const cState = cinemaStates[currentRoom]
+        if (!data.isScreenSharing && cState && cState.hostSocketId === socket.id) {
+          cState.hostSocketId = null
+          cState.hostName = null
+          emitCinemaState(currentRoom)
+        }
+      }
 
       io.to(currentRoom).emit('player-media-changed', {
         id: socket.id,
@@ -1770,6 +1966,13 @@ io.on('connection', (socket) => {
       console.log(`[Socket] ${p.name} disconnected`)
       delete rooms[currentRoom][socket.id]
       socket.to(currentRoom).emit('player-left', socket.id)
+
+      const cState = cinemaStates[currentRoom]
+      if (cState && cState.hostSocketId === socket.id) {
+        cState.hostSocketId = null
+        cState.hostName = null
+        emitCinemaState(currentRoom)
+      }
 
       const mgState = mapGameStates[currentRoom]
       if (mgState && mgState.phase === 'playing') {

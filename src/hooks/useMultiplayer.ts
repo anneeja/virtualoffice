@@ -4,6 +4,7 @@ import { EventBus } from '../game/EventBus'
 import type { OfficeThemeId, DecorItemType, DeskColorId, DeskAccessoryId } from '../game/themes'
 import type { DeskCustomizationData, PlacedFurnitureData } from '../game/scenes/OfficeScene'
 import type { CustomPetData } from '../utils/memberApi'
+import type { CinemaProvider } from '../utils/cinemaLinks'
 
 export interface Player {
   id: string
@@ -71,6 +72,26 @@ export interface KaraokeTrack {
 export interface KaraokeState {
   currentTrack: KaraokeTrack | null
   queue: KaraokeTrack[]
+  serverNow?: number
+}
+
+export interface CinemaMovie {
+  id: string
+  title: string
+  provider: CinemaProvider
+  url: string
+  embedUrl?: string
+  addedBy: string
+  isPlaying: boolean
+  positionSec: number
+  updatedAt: number
+}
+
+export interface CinemaState {
+  currentMovie: CinemaMovie | null
+  queue: CinemaMovie[]
+  hostSocketId: string | null
+  hostName: string | null
   serverNow?: number
 }
 
@@ -211,6 +232,13 @@ export const useMultiplayer = (
   const [whisperNotice, setWhisperNotice] = useState<string | null>(null)
   const [karaokeState, setKaraokeState] = useState<KaraokeState>({ currentTrack: null, queue: [] })
   const [karaokeClockOffsetMs, setKaraokeClockOffsetMs] = useState(0)
+  const [cinemaState, setCinemaState] = useState<CinemaState>({
+    currentMovie: null,
+    queue: [],
+    hostSocketId: null,
+    hostName: null,
+  })
+  const [cinemaClockOffsetMs, setCinemaClockOffsetMs] = useState(0)
   const [mapGameState, setMapGameState] = useState<MapGameState>({
     mode: 'idle',
     phase: 'idle',
@@ -429,6 +457,15 @@ export const useMultiplayer = (
         setKaraokeClockOffsetMs(state.serverNow - Date.now())
       }
       setKaraokeState(state || { currentTrack: null, queue: [] })
+    })
+
+    newSocket.on('cinema-state', (state: CinemaState) => {
+      if (typeof state?.serverNow === 'number') {
+        setCinemaClockOffsetMs(state.serverNow - Date.now())
+      }
+      setCinemaState(
+        state || { currentMovie: null, queue: [], hostSocketId: null, hostName: null }
+      )
     })
 
     newSocket.on('mapgame-state', (state: MapGameState) => {
@@ -720,6 +757,47 @@ export const useMultiplayer = (
     socketRef.current?.emit('karaoke-request-state')
   }, [])
 
+  const playCinemaNow = useCallback(
+    (movie: { title: string; provider: CinemaProvider; url: string; embedUrl?: string }) => {
+      socketRef.current?.emit('cinema-play-now', movie)
+    },
+    []
+  )
+
+  const addCinemaQueue = useCallback(
+    (movie: { title: string; provider: CinemaProvider; url: string; embedUrl?: string }) => {
+      socketRef.current?.emit('cinema-add-queue', movie)
+    },
+    []
+  )
+
+  const nextCinemaMovie = useCallback(() => {
+    socketRef.current?.emit('cinema-next')
+  }, [])
+
+  const removeCinemaQueue = useCallback((movieId: string) => {
+    socketRef.current?.emit('cinema-remove-queue', movieId)
+  }, [])
+
+  const controlCinema = useCallback(
+    (action: 'play' | 'pause' | 'seek' | 'restart', positionSec?: number) => {
+      socketRef.current?.emit('cinema-control', { action, positionSec })
+    },
+    []
+  )
+
+  const setCinemaHostScreen = useCallback((active: boolean) => {
+    socketRef.current?.emit('cinema-host-screen', active)
+  }, [])
+
+  const stopCinema = useCallback(() => {
+    socketRef.current?.emit('cinema-stop')
+  }, [])
+
+  const syncCinema = useCallback(() => {
+    socketRef.current?.emit('cinema-request-state')
+  }, [])
+
   const startMapGame = useCallback((mode: 'star-rush' | 'tag' | 'race') => {
     socketRef.current?.emit('mapgame-start', mode)
   }, [])
@@ -773,6 +851,8 @@ export const useMultiplayer = (
     whisperNotice,
     karaokeState,
     karaokeClockOffsetMs,
+    cinemaState,
+    cinemaClockOffsetMs,
     mapGameState,
     mapGameNotice,
     mapGameClockOffsetMs,
@@ -805,6 +885,14 @@ export const useMultiplayer = (
     removeKaraokeQueue,
     stopKaraoke,
     syncKaraoke,
+    playCinemaNow,
+    addCinemaQueue,
+    nextCinemaMovie,
+    removeCinemaQueue,
+    controlCinema,
+    setCinemaHostScreen,
+    stopCinema,
+    syncCinema,
     startMapGame,
     stopMapGame,
     toggleLocalKart,

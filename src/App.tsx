@@ -8,6 +8,7 @@ import { LobbyModal } from './components/LobbyModal'
 import { ArcadeModal } from './components/ArcadeModal'
 import { DecoratePanel } from './components/DecoratePanel'
 import KaraokeModal from './components/KaraokeModal'
+import CinemaModal from './components/CinemaModal'
 import { MapGameHUD } from './components/MapGameHUD'
 import { MobileControls } from './components/MobileControls'
 import { BgmPopover } from './components/BgmPopover'
@@ -24,12 +25,23 @@ import {
   type CustomPetData,
 } from './utils/memberApi'
 import type { DecorItemType } from './game/themes'
-import { MapPin, Gamepad2, ZoomIn, ZoomOut, Laptop, Footprints, Navigation, X, Mic2 } from 'lucide-react'
+import {
+  MapPin,
+  Gamepad2,
+  ZoomIn,
+  ZoomOut,
+  Laptop,
+  Footprints,
+  Navigation,
+  X,
+  Mic2,
+  Clapperboard,
+} from 'lucide-react'
 
 interface NearbyStation {
   id: string
   label: string
-  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart'
+  gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart' | 'cinema'
 }
 
 export function App() {
@@ -46,6 +58,8 @@ export function App() {
   const [arcadeGameType, setArcadeGameType] = useState<'snake' | 'xo' | 'reflex'>('xo')
   const [isKaraokeOpen, setIsKaraokeOpen] = useState(false)
   const [isKaraokeMinimized, setIsKaraokeMinimized] = useState(false)
+  const [isCinemaOpen, setIsCinemaOpen] = useState(false)
+  const [isCinemaMinimized, setIsCinemaMinimized] = useState(false)
   const [karaokeSeekOverride, setKaraokeSeekOverride] = useState<{
     trackId: string
     seconds: number
@@ -77,6 +91,8 @@ export function App() {
     toggleMute,
     toggleVideo,
     toggleScreenShare,
+    startScreenShare,
+    stopScreenShare,
     updateProximityAudio,
   } = useWebRTC(isJoined)
 
@@ -100,6 +116,8 @@ export function App() {
     whisperNotice,
     karaokeState,
     karaokeClockOffsetMs,
+    cinemaState,
+    cinemaClockOffsetMs,
     mapGameState,
     mapGameNotice,
     mapGameClockOffsetMs,
@@ -132,6 +150,14 @@ export function App() {
     removeKaraokeQueue,
     stopKaraoke,
     syncKaraoke,
+    playCinemaNow,
+    addCinemaQueue,
+    nextCinemaMovie,
+    removeCinemaQueue,
+    controlCinema,
+    setCinemaHostScreen,
+    stopCinema,
+    syncCinema,
     startMapGame,
     stopMapGame,
     toggleLocalKart,
@@ -164,6 +190,9 @@ export function App() {
     }
   }, [])
 
+  const isCinemaPlaying =
+    Boolean(cinemaState.currentMovie?.isPlaying) || Boolean(cinemaState.hostSocketId)
+
   const {
     bgmConfig,
     isBgmEnabled,
@@ -175,18 +204,67 @@ export function App() {
     selectPreset: selectBgmPreset,
     setCustomAudioFile: setBgmCustomFile,
     setCustomAudioUrl: setBgmCustomUrl,
-  } = useBackgroundMusic(isJoined, Boolean(karaokeState.currentTrack))
+  } = useBackgroundMusic(isJoined, Boolean(karaokeState.currentTrack) || isCinemaPlaying)
 
   const currentTrackRef = useRef(karaokeState.currentTrack)
   const dismissedTrackIdRef = useRef<string | null>(null)
   const isKaraokeOpenRef = useRef(isKaraokeOpen)
   const karaokeClockOffsetRef = useRef(karaokeClockOffsetMs)
+  const isCinemaActiveRef = useRef(isCinemaPlaying)
+  const isCinemaOpenRef = useRef(isCinemaOpen)
+  const dismissedCinemaIdRef = useRef<string | null>(null)
+  const currentCinemaIdRef = useRef<string | null>(cinemaState.currentMovie?.id || null)
 
   useEffect(() => {
     currentTrackRef.current = karaokeState.currentTrack
     isKaraokeOpenRef.current = isKaraokeOpen
     karaokeClockOffsetRef.current = karaokeClockOffsetMs
-  }, [karaokeState.currentTrack, isKaraokeOpen, karaokeClockOffsetMs])
+    isCinemaActiveRef.current = isCinemaPlaying
+    isCinemaOpenRef.current = isCinemaOpen
+    currentCinemaIdRef.current = cinemaState.currentMovie?.id || cinemaState.hostSocketId || null
+  }, [
+    karaokeState.currentTrack,
+    isKaraokeOpen,
+    karaokeClockOffsetMs,
+    isCinemaPlaying,
+    isCinemaOpen,
+    cinemaState.currentMovie?.id,
+    cinemaState.hostSocketId,
+  ])
+
+  useEffect(() => {
+    const handleScreenEnded = () => {
+      toggleMedia({ isScreenSharing: false })
+      setCinemaHostScreen(false)
+    }
+    EventBus.on('local-screen-share-ended', handleScreenEnded)
+    return () => {
+      EventBus.off('local-screen-share-ended', handleScreenEnded)
+    }
+  }, [toggleMedia, setCinemaHostScreen])
+
+  const cinemaHostStream: MediaStream | null = (() => {
+    const hostId = cinemaState.hostSocketId
+    if (!hostId) return null
+    if (hostId === myId) return isScreenSharing ? localStream : null
+    const hostPeerId = players[hostId]?.peerId
+    if (!hostPeerId) return null
+    return remoteStreams[hostPeerId]?.stream || null
+  })()
+
+  const handleStartTheaterShare = async () => {
+    const ok = await startScreenShare()
+    if (ok) {
+      toggleMedia({ isScreenSharing: true })
+      setCinemaHostScreen(true)
+    }
+  }
+
+  const handleStopTheaterShare = async () => {
+    await stopScreenShare()
+    toggleMedia({ isScreenSharing: false })
+    setCinemaHostScreen(false)
+  }
 
   const triggerKaraokeSeekSync = useCallback(() => {
     syncKaraoke()
@@ -291,7 +369,9 @@ export function App() {
 
   // Listen to interactive mini-game station, desk & zoom events from Phaser
   useEffect(() => {
-    const handleOpenMiniGame = (gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart') => {
+    const handleOpenMiniGame = (
+      gameType: 'snake' | 'xo' | 'reflex' | 'karaoke' | 'gokart' | 'cinema'
+    ) => {
       if (gameType === 'gokart') {
         toggleLocalKart()
         return
@@ -301,6 +381,13 @@ export function App() {
         triggerKaraokeSeekSync()
         setIsKaraokeOpen(true)
         setIsKaraokeMinimized(false)
+        return
+      }
+      if (gameType === 'cinema') {
+        dismissedCinemaIdRef.current = null
+        syncCinema()
+        setIsCinemaOpen(true)
+        setIsCinemaMinimized(false)
         return
       }
       setArcadeGameType(gameType || 'xo')
@@ -319,6 +406,18 @@ export function App() {
           setIsKaraokeMinimized(true)
         } else {
           syncKaraoke()
+        }
+      } else if (zoneName?.includes('Cinema')) {
+        const curCinemaId = currentCinemaIdRef.current
+        if (
+          isCinemaActiveRef.current &&
+          curCinemaId !== dismissedCinemaIdRef.current &&
+          !isCinemaOpenRef.current
+        ) {
+          setIsCinemaOpen(true)
+          setIsCinemaMinimized(true)
+        } else {
+          syncCinema()
         }
       }
     }
@@ -376,7 +475,7 @@ export function App() {
       EventBus.off('local-kart-synced', handleLocalKartSynced)
       EventBus.off('local-dance-synced', handleLocalDanceSynced)
     }
-  }, [syncKaraoke, triggerKaraokeSeekSync, toggleLocalKart])
+  }, [syncKaraoke, syncCinema, triggerKaraokeSeekSync, toggleLocalKart])
 
   // Sync active decorate tool to Phaser
   useEffect(() => {
@@ -387,9 +486,23 @@ export function App() {
   useEffect(() => {
     if (!isJoined) return
     const isKaraokeBlocking = isKaraokeOpen && !isKaraokeMinimized
-    EventBus.emit('set-game-input-enabled', !isArcadeOpen && !isKaraokeBlocking && !isProfileOpen)
+    const isCinemaBlocking = isCinemaOpen && !isCinemaMinimized
+    EventBus.emit(
+      'set-game-input-enabled',
+      !isArcadeOpen && !isKaraokeBlocking && !isCinemaBlocking && !isProfileOpen
+    )
     setActiveGameStatus(isArcadeOpen ? arcadeGameType : null)
-  }, [isArcadeOpen, arcadeGameType, isKaraokeOpen, isKaraokeMinimized, isProfileOpen, isJoined, setActiveGameStatus])
+  }, [
+    isArcadeOpen,
+    arcadeGameType,
+    isKaraokeOpen,
+    isKaraokeMinimized,
+    isCinemaOpen,
+    isCinemaMinimized,
+    isProfileOpen,
+    isJoined,
+    setActiveGameStatus,
+  ])
 
   // Sync mute / video state changes to socket
   const handleToggleMute = () => {
@@ -439,6 +552,7 @@ export function App() {
     setIsDecorateOpen(false)
     setIsParticipantsOpen(false)
     setIsKaraokeOpen(false)
+    setIsCinemaOpen(false)
     setIsBgmOpen(false)
     setIsJoined(false)
   }
@@ -450,7 +564,8 @@ export function App() {
     isParticipantsOpen ||
     isBgmOpen ||
     isProfileOpen ||
-    (isKaraokeOpen && !isKaraokeMinimized)
+    (isKaraokeOpen && !isKaraokeMinimized) ||
+    (isCinemaOpen && !isCinemaMinimized)
 
   return (
     <div className="relative w-screen h-[100dvh] overflow-hidden bg-slate-950 font-sans select-none">
@@ -617,10 +732,11 @@ export function App() {
             </div>
           )}
 
-          {/* Interactive Nearby Game / Karaoke Station Banner */}
+          {/* Interactive Nearby Game / Karaoke / Cinema Station Banner */}
           {nearbyStation &&
             !isArcadeOpen &&
-            !(nearbyStation.gameType === 'karaoke' && isKaraokeOpen && !isKaraokeMinimized) && (
+            !(nearbyStation.gameType === 'karaoke' && isKaraokeOpen && !isKaraokeMinimized) &&
+            !(nearbyStation.gameType === 'cinema' && isCinemaOpen && !isCinemaMinimized) && (
               <button
                 onClick={() => {
                   if (nearbyStation.gameType === 'gokart') {
@@ -630,6 +746,11 @@ export function App() {
                     triggerKaraokeSeekSync()
                     setIsKaraokeOpen(true)
                     setIsKaraokeMinimized(false)
+                  } else if (nearbyStation.gameType === 'cinema') {
+                    dismissedCinemaIdRef.current = null
+                    syncCinema()
+                    setIsCinemaOpen(true)
+                    setIsCinemaMinimized(false)
                   } else {
                     setArcadeGameType(nearbyStation.gameType)
                     setIsArcadeOpen(true)
@@ -640,11 +761,15 @@ export function App() {
                     ? 'bg-red-500 hover:bg-red-400 text-white border-red-300'
                     : nearbyStation.gameType === 'karaoke'
                       ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-white border-fuchsia-300'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
+                      : nearbyStation.gameType === 'cinema'
+                        ? 'bg-rose-600 hover:bg-rose-500 text-white border-rose-300'
+                        : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
                 }`}
               >
                 {nearbyStation.gameType === 'karaoke' ? (
                   <Mic2 className="w-4 h-4" />
+                ) : nearbyStation.gameType === 'cinema' ? (
+                  <Clapperboard className="w-4 h-4" />
                 ) : (
                   <Gamepad2 className="w-4 h-4" />
                 )}
@@ -653,7 +778,7 @@ export function App() {
                     ? isInKart
                       ? 'Press E or Click to Park Go-Kart'
                       : `Press E or Click to Drive: ${nearbyStation.label}`
-                    : nearbyStation.gameType === 'karaoke'
+                    : nearbyStation.gameType === 'karaoke' || nearbyStation.gameType === 'cinema'
                       ? `Press E or Click to Open: ${nearbyStation.label}`
                       : `Press E or Click to Play: ${nearbyStation.label}`}
                 </span>
@@ -716,6 +841,8 @@ export function App() {
             isDecorateOpen={isDecorateOpen}
             isKaraokeOpen={isKaraokeOpen}
             isKaraokePlaying={Boolean(karaokeState.currentTrack)}
+            isCinemaOpen={isCinemaOpen}
+            isCinemaPlaying={isCinemaPlaying}
             isDancing={isDancing}
             isBgmEnabled={isBgmEnabled}
             isBgmOpen={isBgmOpen}
@@ -744,6 +871,19 @@ export function App() {
                 }
                 setIsKaraokeOpen(nextOpen)
                 setIsKaraokeMinimized(false)
+              }
+            }}
+            onToggleCinema={() => {
+              if (isCinemaOpen && isCinemaMinimized) {
+                setIsCinemaMinimized(false)
+              } else {
+                const nextOpen = !isCinemaOpen
+                if (nextOpen) {
+                  dismissedCinemaIdRef.current = null
+                  syncCinema()
+                }
+                setIsCinemaOpen(nextOpen)
+                setIsCinemaMinimized(false)
               }
             }}
             onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
@@ -880,6 +1020,33 @@ export function App() {
             onNext={nextKaraokeTrack}
             onRemoveQueue={removeKaraokeQueue}
             onStop={stopKaraoke}
+          />
+
+          {/* 10. Shared Cinema Watch Party Modal & Live Theater Mini-Player */}
+          <CinemaModal
+            isOpen={isCinemaOpen}
+            isMinimized={isCinemaMinimized}
+            cinemaState={cinemaState}
+            cinemaClockOffsetMs={cinemaClockOffsetMs}
+            currentZone={currentZone}
+            myId={myId}
+            isScreenSharing={isScreenSharing}
+            hostStream={cinemaHostStream}
+            onClose={() => {
+              dismissedCinemaIdRef.current =
+                cinemaState.currentMovie?.id || cinemaState.hostSocketId || null
+              setIsCinemaOpen(false)
+              setIsCinemaMinimized(false)
+            }}
+            onToggleMinimize={() => setIsCinemaMinimized((prev) => !prev)}
+            onStartTheaterShare={handleStartTheaterShare}
+            onStopTheaterShare={handleStopTheaterShare}
+            onPlayNow={playCinemaNow}
+            onAddQueue={addCinemaQueue}
+            onNext={nextCinemaMovie}
+            onRemoveQueue={removeCinemaQueue}
+            onControl={controlCinema}
+            onStop={stopCinema}
           />
         </>
       )}
