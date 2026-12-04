@@ -30,15 +30,27 @@ export interface RecoveryInfo {
   recoveryHint: string
 }
 
-export const PROFILE_STORAGE_KEY = 'virtualoffice:profile'
-export const CUSTOM_PET_STORAGE_KEY = 'virtualoffice:custom-pet'
-export const MEMBER_SESSION_STORAGE_KEY = 'virtualoffice:member-session'
-export const TRUSTED_DEVICES_STORAGE_KEY = 'virtualoffice:trusted-devices'
+export const PROFILE_STORAGE_KEY = 'atelier:profile'
+export const CUSTOM_PET_STORAGE_KEY = 'atelier:custom-pet'
+export const MEMBER_SESSION_STORAGE_KEY = 'atelier:member-session'
+export const TRUSTED_DEVICES_STORAGE_KEY = 'atelier:trusted-devices'
+
+const LEGACY_KEYS: Record<string, string> = {
+  [PROFILE_STORAGE_KEY]: 'virtualoffice:profile',
+  [CUSTOM_PET_STORAGE_KEY]: 'virtualoffice:custom-pet',
+  [MEMBER_SESSION_STORAGE_KEY]: 'virtualoffice:member-session',
+  [TRUSTED_DEVICES_STORAGE_KEY]: 'virtualoffice:trusted-devices',
+}
+
+function readStorageItem(key: string): string | null {
+  if (typeof window === 'undefined') return null
+  return window.localStorage.getItem(key) || window.localStorage.getItem(LEGACY_KEYS[key] || '')
+}
 
 export function readSavedProfile(): { name: string; avatar: string } {
   if (typeof window === 'undefined') return { name: '', avatar: 'char1' }
   try {
-    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY)
+    const raw = readStorageItem(PROFILE_STORAGE_KEY)
     if (!raw) return { name: '', avatar: 'char1' }
     const parsed = JSON.parse(raw)
     return {
@@ -62,7 +74,7 @@ export function saveLocalProfile(name: string, avatar: string) {
 export function readSavedCustomPet(): CustomPetData | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(CUSTOM_PET_STORAGE_KEY)
+    const raw = readStorageItem(CUSTOM_PET_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (typeof parsed?.avatarToken === 'string' && parsed.avatarToken.startsWith('codexdata:')) {
@@ -84,6 +96,7 @@ export function saveLocalCustomPet(pet: CustomPetData | null) {
   try {
     if (!pet) {
       window.localStorage.removeItem(CUSTOM_PET_STORAGE_KEY)
+      window.localStorage.removeItem(LEGACY_KEYS[CUSTOM_PET_STORAGE_KEY])
     } else {
       window.localStorage.setItem(CUSTOM_PET_STORAGE_KEY, JSON.stringify(pet))
     }
@@ -95,7 +108,7 @@ export function saveLocalCustomPet(pet: CustomPetData | null) {
 export function saveTrustedDeviceToken(username: string, deviceToken?: string | null) {
   if (typeof window === 'undefined' || !username || !deviceToken) return
   try {
-    const raw = window.localStorage.getItem(TRUSTED_DEVICES_STORAGE_KEY)
+    const raw = readStorageItem(TRUSTED_DEVICES_STORAGE_KEY)
     const map: Record<string, string> = raw ? JSON.parse(raw) : {}
     map[username.trim().toLowerCase()] = deviceToken
     window.localStorage.setItem(TRUSTED_DEVICES_STORAGE_KEY, JSON.stringify(map))
@@ -107,7 +120,7 @@ export function saveTrustedDeviceToken(username: string, deviceToken?: string | 
 export function getTrustedDeviceToken(username: string): string | null {
   if (typeof window === 'undefined' || !username) return null
   try {
-    const raw = window.localStorage.getItem(TRUSTED_DEVICES_STORAGE_KEY)
+    const raw = readStorageItem(TRUSTED_DEVICES_STORAGE_KEY)
     if (!raw) return null
     const map = JSON.parse(raw) as Record<string, string>
     return map[username.trim().toLowerCase()] || null
@@ -119,7 +132,7 @@ export function getTrustedDeviceToken(username: string): string | null {
 export function readStoredMemberSession(): MemberSession | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(MEMBER_SESSION_STORAGE_KEY)
+    const raw = readStorageItem(MEMBER_SESSION_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (
@@ -141,6 +154,7 @@ export function saveStoredMemberSession(session: MemberSession | null) {
   try {
     if (!session) {
       window.localStorage.removeItem(MEMBER_SESSION_STORAGE_KEY)
+      window.localStorage.removeItem(LEGACY_KEYS[MEMBER_SESSION_STORAGE_KEY])
       return
     }
     window.localStorage.setItem(MEMBER_SESSION_STORAGE_KEY, JSON.stringify(session))

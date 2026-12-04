@@ -1,4 +1,4 @@
-# 🏢 Virtual Office (Gather.town Clone)
+# 🎨 Atelier (Virtual Workspace)
 
 เว็บแอปพลิเคชันออฟฟิศเสมือน 2D Pixel Art พร้อมระบบ **Proximity Video Chat**, **Spatial Audio**, **ห้องประชุมส่วนตัว (Private Zones)** และ **ระบบผู้เล่นหลายคนแบบเรียลไทม์ (Multiplayer Sync)**
 
@@ -49,7 +49,7 @@ npm run dev
 ## 📁 โครงสร้างโปรเจกต์ (Project Structure)
 
 ```
-virtualoffice/
+atelier/
 ├── server/
 │   └── index.ts               # Express + Socket.io Server + PeerJS Signaling
 ├── src/

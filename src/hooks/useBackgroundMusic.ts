@@ -12,7 +12,8 @@ export interface BgmConfig {
   youtubeEmbedUrl?: string
 }
 
-const BGM_CONFIG_KEY = 'virtualoffice:bgm-config:v2'
+const BGM_CONFIG_KEY = 'atelier:bgm-config:v2'
+const LEGACY_BGM_CONFIG_KEY = 'virtualoffice:bgm-config:v2'
 const IDB_NAME = 'virtualoffice-bgm-db'
 const IDB_STORE = 'audio'
 const IDB_KEY = 'custom-track'
@@ -34,7 +35,9 @@ const DEEP_CHORDS: number[][] = [
 function readStoredConfig(): BgmConfig {
   if (typeof window === 'undefined') return DEFAULT_CONFIG
   try {
-    const raw = window.localStorage.getItem(BGM_CONFIG_KEY)
+    const raw =
+      window.localStorage.getItem(BGM_CONFIG_KEY) ||
+      window.localStorage.getItem(LEGACY_BGM_CONFIG_KEY)
     if (!raw) return DEFAULT_CONFIG
     const parsed = JSON.parse(raw) as Partial<BgmConfig>
     return {

@@ -653,7 +653,7 @@ const STATE_FILE_PATH =
   process.env.OFFICE_STATE_PATH ||
   (process.env.NODE_ENV === 'production'
     ? path.join(__dirname, '../.data/office-state.json')
-    : path.join(os.tmpdir(), 'virtualoffice-dev-state.json'))
+    : path.join(os.tmpdir(), 'atelier-dev-state.json'))
 
 interface PersistedFileSchema {
   rooms: Record<
@@ -2146,6 +2146,6 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3001
 server.listen(PORT, () => {
-  console.log(`🚀 Virtual Office Game & Signaling Server running on http://localhost:${PORT}`)
+  console.log(`🚀 Atelier Game & Signaling Server running on http://localhost:${PORT}`)
   console.log(`📡 PeerJS Server mounted on http://localhost:${PORT}/peerjs`)
 })

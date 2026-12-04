@@ -146,12 +146,15 @@ export interface OfficeSnapshot {
   updatedAt?: number
 }
 
-const SNAPSHOT_STORAGE_KEY = 'virtualoffice:snapshot:main-office'
+const SNAPSHOT_STORAGE_KEY = 'atelier:snapshot:main-office'
+const LEGACY_SNAPSHOT_STORAGE_KEY = 'virtualoffice:snapshot:main-office'
 
 function readStoredSnapshot(): OfficeSnapshot | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(SNAPSHOT_STORAGE_KEY)
+    const raw =
+      window.localStorage.getItem(SNAPSHOT_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_SNAPSHOT_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as OfficeSnapshot
     if (!parsed || typeof parsed !== 'object') return null

@@ -579,7 +579,7 @@ export function App() {
         />
       )}
 
-      {/* 2. Main 2D Virtual Office Canvas (Phaser 3) */}
+      {/* 2. Main 2D Atelier Canvas (Phaser 3) */}
       {isJoined && (
         <>
           <GameCanvas userName={userName} userAvatar={userAvatar} />

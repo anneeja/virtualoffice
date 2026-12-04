@@ -244,7 +244,7 @@ export const LobbyModal = ({
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              Virtual Office HQ
+              Atelier
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
               ระบบสมาชิก &amp; จดจำตัวละครอัตโนมัติพร้อมลุยงานกับทีม
